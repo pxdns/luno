@@ -15,6 +15,8 @@ libc
 miniz_oxide
 once_cell
 openssl-probe
+psl
+psl-types
 ring
 rustls
 rustls-native-certs

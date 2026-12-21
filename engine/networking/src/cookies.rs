@@ -1,8 +1,8 @@
 //! Cookie jar (RFC 6265bis subset) and HTTP date parsing.
 //!
-//! Known gaps: no public-suffix list (a site can set a cookie for a shared
-//! suffix like `co.uk`; only single-label domains are refused), and SameSite
-//! is stored but not enforced because luno makes only top-level navigations.
+//! Public suffixes (`co.uk`, `github.io`, ...) come from the `psl` crate's
+//! embedded list; cookies cannot be scoped to them. SameSite is enforced per
+//! request via [`CookieCtx`].
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cookie {
@@ -16,6 +16,35 @@ pub struct Cookie {
     pub http_only: bool,
     pub same_site: String,
     pub created: i64,
+}
+
+/// Registrable domain (eTLD+1) of a host, or the host itself when it has none
+/// (IP addresses, `localhost`, bare suffixes).
+pub fn site_of(host: &str) -> String {
+    let h = host
+        .trim_matches(['[', ']'])
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if h.parse::<std::net::IpAddr>().is_ok() {
+        return h;
+    }
+    psl::domain_str(&h).map_or(h.clone(), str::to_string)
+}
+
+/// What kind of request is asking for cookies (RFC 6265bis "same-site").
+#[derive(Clone, Copy, Debug)]
+pub struct CookieCtx {
+    /// The request's site equals the initiating page's site (or there is no initiator).
+    pub same_site: bool,
+    /// A top-level navigation (address bar, link click), not a subresource.
+    pub top_level_nav: bool,
+}
+
+impl CookieCtx {
+    pub const USER_NAVIGATION: CookieCtx = CookieCtx {
+        same_site: true,
+        top_level_nav: true,
+    };
 }
 
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -145,6 +174,10 @@ impl Jar {
                 if is_ip(&host) || !d.contains('.') || !domain_match(&host, &d) {
                     return false;
                 }
+                // A cookie must not be scoped to a public suffix (co.uk, github.io).
+                if d != host && psl::suffix_str(&d) == Some(d.as_str()) {
+                    return false;
+                }
                 (d, false)
             }
             _ => (host.clone(), true),
@@ -222,7 +255,14 @@ impl Jar {
         true
     }
 
-    pub fn header_for(&mut self, host: &str, path: &str, https: bool, now: i64) -> Option<String> {
+    pub fn header_for(
+        &mut self,
+        host: &str,
+        path: &str,
+        https: bool,
+        now: i64,
+        ctx: CookieCtx,
+    ) -> Option<String> {
         self.cookies.retain(|c| c.expires.is_none_or(|e| e > now));
         let host = host.to_ascii_lowercase();
         let mut m: Vec<&Cookie> = self
@@ -235,6 +275,13 @@ impl Jar {
                     domain_match(&host, &c.domain)
                 }) && path_match(path, &c.path)
                     && (!c.secure || https)
+                    && (ctx.same_site
+                        || match c.same_site.as_str() {
+                            "none" => true,
+                            "strict" => false,
+                            // missing or "lax": only top-level navigations
+                            _ => ctx.top_level_nav,
+                        })
             })
             .collect();
         if m.is_empty() {
@@ -339,27 +386,106 @@ mod tests {
         ));
         assert!(j.set_from_header("c=3", "www.example.com", "/", true, NOW));
         assert_eq!(
-            j.header_for("www.example.com", "/app/x", true, NOW)
-                .unwrap(),
+            j.header_for(
+                "www.example.com",
+                "/app/x",
+                true,
+                NOW,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "a=1; b=2; c=3"
         );
         assert_eq!(
-            j.header_for("www.example.com", "/other", true, NOW)
-                .unwrap(),
+            j.header_for(
+                "www.example.com",
+                "/other",
+                true,
+                NOW,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "b=2; c=3"
         );
         // subdomain gets domain cookie only; host-only cookie does not leak
         assert_eq!(
-            j.header_for("api.example.com", "/", true, NOW).unwrap(),
+            j.header_for(
+                "api.example.com",
+                "/",
+                true,
+                NOW,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "b=2"
         );
-        assert_eq!(j.header_for("example.org", "/", true, NOW), None);
+        assert_eq!(
+            j.header_for("example.org", "/", true, NOW, CookieCtx::USER_NAVIGATION),
+            None
+        );
         // "/app" must not match "/application"
         assert_eq!(
-            j.header_for("www.example.com", "/application", true, NOW)
-                .unwrap(),
+            j.header_for(
+                "www.example.com",
+                "/application",
+                true,
+                NOW,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "b=2; c=3"
         );
+    }
+
+    #[test]
+    fn public_suffix_scoping_is_refused() {
+        let mut j = Jar::default();
+        assert!(!j.set_from_header("a=1; Domain=co.uk", "shop.example.co.uk", "/", true, NOW));
+        assert!(!j.set_from_header("a=1; Domain=github.io", "user.github.io", "/", true, NOW));
+        assert!(j.set_from_header(
+            "a=1; Domain=example.co.uk",
+            "shop.example.co.uk",
+            "/",
+            true,
+            NOW
+        ));
+        // a host that *is* a suffix may set a host-only cookie on itself
+        assert!(j.set_from_header("h=1; Domain=github.io", "github.io", "/", true, NOW));
+        assert_eq!(site_of("www.example.co.uk"), "example.co.uk");
+        assert_eq!(site_of("a.b.github.io"), "b.github.io");
+        assert_eq!(site_of("localhost"), "localhost");
+        assert_eq!(site_of("127.0.0.1"), "127.0.0.1");
+    }
+
+    #[test]
+    fn samesite_is_enforced_per_request_kind() {
+        let mut j = Jar::default();
+        j.set_from_header("lax=1; SameSite=Lax", "example.com", "/", true, NOW);
+        j.set_from_header("def=1", "example.com", "/", true, NOW);
+        j.set_from_header("strict=1; SameSite=Strict", "example.com", "/", true, NOW);
+        j.set_from_header(
+            "none=1; SameSite=None; Secure",
+            "example.com",
+            "/",
+            true,
+            NOW,
+        );
+        let get = |j: &mut Jar, same_site, top_level_nav| {
+            j.header_for(
+                "example.com",
+                "/",
+                true,
+                NOW,
+                CookieCtx {
+                    same_site,
+                    top_level_nav,
+                },
+            )
+            .unwrap_or_default()
+        };
+        assert_eq!(get(&mut j, true, false), "lax=1; def=1; strict=1; none=1");
+        assert_eq!(get(&mut j, false, true), "lax=1; def=1; none=1"); // cross-site link click
+        assert_eq!(get(&mut j, false, false), "none=1"); // cross-site subresource
     }
 
     #[test]
@@ -367,8 +493,14 @@ mod tests {
         let mut j = Jar::default();
         assert!(j.set_from_header("d=1", "example.com", "/x/y", true, NOW));
         assert_eq!(j.cookies[0].path, "/x");
-        assert!(j.header_for("example.com", "/x/z", true, NOW).is_some());
-        assert!(j.header_for("example.com", "/", true, NOW).is_none());
+        assert!(
+            j.header_for("example.com", "/x/z", true, NOW, CookieCtx::USER_NAVIGATION)
+                .is_some()
+        );
+        assert!(
+            j.header_for("example.com", "/", true, NOW, CookieCtx::USER_NAVIGATION)
+                .is_none()
+        );
     }
 
     #[test]
@@ -403,10 +535,21 @@ mod tests {
     fn secure_only_over_https_and_not_overwritten_by_http() {
         let mut j = Jar::default();
         assert!(j.set_from_header("t=1; Secure", "example.com", "/", true, NOW));
-        assert_eq!(j.header_for("example.com", "/", false, NOW), None);
-        assert_eq!(j.header_for("example.com", "/", true, NOW).unwrap(), "t=1");
+        assert_eq!(
+            j.header_for("example.com", "/", false, NOW, CookieCtx::USER_NAVIGATION),
+            None
+        );
+        assert_eq!(
+            j.header_for("example.com", "/", true, NOW, CookieCtx::USER_NAVIGATION)
+                .unwrap(),
+            "t=1"
+        );
         assert!(!j.set_from_header("t=evil", "example.com", "/", false, NOW));
-        assert_eq!(j.header_for("example.com", "/", true, NOW).unwrap(), "t=1");
+        assert_eq!(
+            j.header_for("example.com", "/", true, NOW, CookieCtx::USER_NAVIGATION)
+                .unwrap(),
+            "t=1"
+        );
     }
 
     #[test]
@@ -421,13 +564,32 @@ mod tests {
             NOW,
         );
         assert_eq!(
-            j.header_for("example.com", "/", true, NOW + 50).unwrap(),
+            j.header_for(
+                "example.com",
+                "/",
+                true,
+                NOW + 50,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "a=1"
         );
-        assert_eq!(j.header_for("example.com", "/", true, NOW + 101), None);
+        assert_eq!(
+            j.header_for(
+                "example.com",
+                "/",
+                true,
+                NOW + 101,
+                CookieCtx::USER_NAVIGATION
+            ),
+            None
+        );
         j.set_from_header("c=1", "example.com", "/", true, NOW);
         j.set_from_header("c=; Max-Age=0", "example.com", "/", true, NOW);
-        assert_eq!(j.header_for("example.com", "/", true, NOW), None);
+        assert_eq!(
+            j.header_for("example.com", "/", true, NOW, CookieCtx::USER_NAVIGATION),
+            None
+        );
     }
 
     #[test]
@@ -436,7 +598,14 @@ mod tests {
         j.set_from_header("a=1", "example.com", "/", true, NOW);
         j.set_from_header("a=2", "example.com", "/", true, NOW + 1);
         assert_eq!(
-            j.header_for("example.com", "/", true, NOW + 2).unwrap(),
+            j.header_for(
+                "example.com",
+                "/",
+                true,
+                NOW + 2,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "a=2"
         );
         for i in 0..80 {
@@ -462,7 +631,14 @@ mod tests {
         let mut k = Jar::default();
         k.import(&text, NOW + 100);
         assert_eq!(
-            k.header_for("example.com", "/", true, NOW + 100).unwrap(),
+            k.header_for(
+                "example.com",
+                "/",
+                true,
+                NOW + 100,
+                CookieCtx::USER_NAVIGATION
+            )
+            .unwrap(),
             "keep=1"
         );
         assert!(k.cookies[0].secure && k.cookies[0].http_only);

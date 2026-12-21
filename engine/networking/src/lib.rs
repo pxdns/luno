@@ -10,6 +10,7 @@
 
 pub mod cache;
 pub mod cookies;
+pub mod cors;
 mod decode;
 
 use luno_security::Url;
@@ -71,6 +72,11 @@ pub struct Options {
     pub extra_roots: Vec<Vec<u8>>,
     /// Use HTTP(S)_PROXY / NO_PROXY from the environment (like Chrome's system proxy).
     pub use_env_proxy: bool,
+    /// URL of the page that initiated this request; `None` means the user
+    /// typed it (all cookies are eligible). Drives SameSite.
+    pub initiator: Option<String>,
+    /// A top-level navigation (true) or a subresource/script request (false).
+    pub top_level: bool,
 }
 
 impl Default for Options {
@@ -84,6 +90,8 @@ impl Default for Options {
             headers: vec![],
             extra_roots: vec![],
             use_env_proxy: true,
+            initiator: None,
+            top_level: true,
         }
     }
 }
@@ -255,11 +263,18 @@ impl Client {
                 }
             }
             let https = cur.scheme == "https";
+            let ctx = cookies::CookieCtx {
+                same_site: opts.initiator.as_deref().is_none_or(|i| {
+                    Url::parse(i)
+                        .is_ok_and(|u| cookies::site_of(&u.host) == cookies::site_of(&cur.host))
+                }),
+                top_level_nav: opts.top_level,
+            };
             if let Some(c) = self
                 .jar
                 .lock()
                 .unwrap()
-                .header_for(&cur.host, &cur.path, https, now)
+                .header_for(&cur.host, &cur.path, https, now, ctx)
             {
                 extra.push(("Cookie".into(), c));
             }

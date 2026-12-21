@@ -420,3 +420,38 @@ fn authorization_is_dropped_on_cross_origin_redirect() {
     assert!(rx1.recv().unwrap().contains("Authorization: Bearer secret"));
     assert!(!rx2.recv().unwrap().contains("Authorization"));
 }
+
+#[test]
+fn samesite_applies_to_cross_site_subresource_requests() {
+    let (p, rx) = serve(vec![
+        http(
+            "200 OK",
+            "Set-Cookie: lax=1; SameSite=Lax; Max-Age=999\r\n",
+            b"a",
+        ),
+        http("200 OK", "", b"b"),
+        http("200 OK", "", b"c"),
+    ]);
+    let c = Client::new();
+    let u = format!("http://127.0.0.1:{p}/");
+    c.get(&u, &local()).unwrap();
+    // cross-site subresource: Lax cookie withheld
+    let o = Options {
+        initiator: Some("http://other.test/".into()),
+        top_level: false,
+        ..local()
+    };
+    c.forget(&u);
+    c.get(&u, &o).unwrap();
+    // cross-site top-level navigation: Lax cookie sent
+    let o = Options {
+        initiator: Some("http://other.test/".into()),
+        top_level: true,
+        ..local()
+    };
+    c.forget(&u);
+    c.get(&u, &o).unwrap();
+    rx.recv().unwrap();
+    assert!(!rx.recv().unwrap().contains("Cookie:"));
+    assert!(rx.recv().unwrap().contains("Cookie: lax=1"));
+}

@@ -11,5 +11,6 @@ workspace = true
 brotli-decompressor = "6"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 luno-security = { path = "../security" }
+psl = "2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
