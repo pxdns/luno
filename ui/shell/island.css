@@ -1,3 +1,10 @@
+/* On a Mac the idle Island is the size of the MacBook notch (about 190 x 32 pt) so it reads as the real thing;
+   it grows from there. Other platforms get a slimmer sliver. */
+#island.mac.idle { width: 190px; border-radius: 0 0 14px 14px; opacity: 1; --ear: 8px; }
+#island.mac.idle #isl-pill { height: 32px; }
+#island.mac:not(.idle):not(.open) { width: 250px; }
+#island.mac #isl-pill { height: 32px; }
+
 /* Island: a notch fused to the top edge, with concave ears, like a hardware notch grown into a player */
 #island { --ear: 14px; position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 60; background: #000; color: #f4f4f6; border-radius: 0 0 22px 22px; width: 76px; transition: width .32s cubic-bezier(.3, 1.2, .4, 1), border-radius .32s; }
 #island::before, #island::after { content: ""; position: absolute; top: 0; width: var(--ear); height: var(--ear); pointer-events: none; }

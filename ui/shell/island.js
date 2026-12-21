@@ -69,7 +69,7 @@ const Island = (() => {
   const hue = (str) => { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const art = (title, size) => { const h = hue(title || "luno"); const a = el("div", { class: "isl-art", "aria-hidden": "true", style: `width:${size}px;height:${size}px;background:linear-gradient(135deg,hsl(${h} 60% 42%),hsl(${(h + 50) % 360} 65% 28%))` }); a.textContent = "♪"; return a; };
   function build() {
-    root = el("div", { id: "island", class: "idle", "aria-label": "Island" });
+    root = el("div", { id: "island", class: "idle" + (isMac ? " mac" : ""), "aria-label": "Island" });
     pill = el("button", { id: "isl-pill", type: "button", "aria-label": "Open Island", "aria-expanded": "false", onclick: () => (expanded ? collapse() : expand()) },
       el("span", { class: "isl-mini" }), el("canvas", { width: 36, height: 14, "aria-hidden": "true" }), el("span", { class: "isl-dl", "aria-hidden": "true" }));
     panel = el("div", { id: "isl-panel", role: "region", "aria-label": "Island", hidden: "" });
