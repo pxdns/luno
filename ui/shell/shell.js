@@ -68,7 +68,7 @@ const ui = {
     const r = anchor.getBoundingClientRect();
     ui.menu(r.left, r.bottom + 6, [], "Details");
     const m = $("menu-root").firstChild; m.classList.add("popover"); m.setAttribute("role", "dialog"); m.append(node);
-    const b = m.getBoundingClientRect(); m.style.left = Math.max(4, Math.min(r.left, innerWidth - b.width - 6)) + "px";
+    m.style.left = Math.max(4, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + "px";
   },
   menuAt(button, items, label) { const r = button.getBoundingClientRect(); ui.menu(r.left, r.bottom + 4, items, label); },
   dialog({ title, body, fields = [], ok = "OK", onok, danger, extra }) {
@@ -288,6 +288,18 @@ function spaceMenuAction(kind, sp) {
 }
 
 const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+// A checksum's "sigil": a mirrored 6x6 pattern and hue derived from the digest, so two files can be compared at a glance.
+function sigil(hex, px) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 6 6"); svg.setAttribute("width", px); svg.setAttribute("height", px); svg.setAttribute("class", "sigil"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("shape-rendering", "crispEdges");
+  const hue = Math.round(parseInt(hex.slice(0, 2), 16) / 255 * 360), hue2 = (hue + 40 + (parseInt(hex.slice(2, 4), 16) % 80)) % 360;
+  const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", 6); bg.setAttribute("height", 6); bg.setAttribute("fill", `hsl(${hue} 35% 18%)`); svg.append(bg);
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) {
+    const nib = parseInt(hex[4 + r * 3 + c], 16), on = nib & 8; if (!on) continue;
+    for (const x of [c, 5 - c]) { const q = document.createElementNS(NS, "rect"); q.setAttribute("x", x); q.setAttribute("y", r); q.setAttribute("width", 1); q.setAttribute("height", 1); q.setAttribute("fill", `hsl(${nib & 4 ? hue : hue2} 80% ${55 + (nib & 3) * 6}%)`); svg.append(q); }
+  }
+  return svg;
+}
 function dlNode() {
   const list = (S && S.downloads) || [];
   const urlIn = el("input", { type: "text", placeholder: "Paste a link to download", "aria-label": "Address to download", id: "dl-url" });
@@ -295,28 +307,40 @@ function dlNode() {
   urlIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
   const rows = list.map((d) => {
     const pct = d.total ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : null;
-    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)}` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.state === "cancelled" ? "Cancelled" : d.error;
-    const kids = [
+    const base = d.state === "running" && /^https?:/.test(d.name) ? (d.name.split("?")[0].split("/").pop() || "") : d.name;
+    const ext = /^[A-Za-z0-9]{1,4}$/.test(base.split(".").pop()) && base.includes(".") ? base.split(".").pop() : "···";
+    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)} · ${pct}%` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.state === "cancelled" ? "Cancelled" : d.error;
+    const tile = el("div", { class: "dl-tile", "aria-hidden": "true" }, el("div", { class: `dl-fill${d.state === "running" && pct === null ? " ind" : ""}`, style: d.state === "running" && pct !== null ? `--lvl:${pct}%` : "" }),
+      el("span", { class: "dl-ext" }, d.state === "failed" ? "!" : ext));
+    const body = [
       el("div", { class: "dl-top" }, el("div", { class: "dl-name", title: d.state === "done" ? d.path : d.url }, d.name),
-        d.state === "running" ? el("button", { class: "dl-x", type: "button", "aria-label": `Cancel ${d.name}`, title: "Cancel", onclick: async () => { await api({ op: "cancel_download", id: d.id }); dlTick(true); } }, "Cancel") : ""),
+        d.state === "running" ? el("button", { class: "dl-x", type: "button", "aria-label": `Cancel ${d.name}`, title: "Cancel", onclick: async () => { await api({ op: "cancel_download", id: d.id }); dlTick(true); } }, ic("x", 12)) : ""),
       el("div", { class: "dl-meta" }, meta)];
-    if (d.state === "running") kids.push(el("div", { class: "dl-bar", role: "progressbar", "aria-valuenow": pct ?? "" }, el("i", { style: pct === null ? "width:30%" : `width:${pct}%`, class: pct === null ? "ind" : "" })));
+    if (d.state === "running") body.push(el("div", { role: "progressbar", "aria-label": `Downloading ${d.name}`, "aria-valuenow": pct ?? "", "aria-valuemin": "0", "aria-valuemax": "100", class: "sr-only" }));
     if (d.state === "done") {
-      const hin = el("input", { type: "text", class: "dl-hash", placeholder: "Paste expected SHA-256", "aria-label": `Expected SHA-256 for ${d.name}`, spellcheck: "false" });
-      const check = async () => { if (hin.value.trim()) { await api({ op: "verify_download", id: d.id, hash: hin.value }); dlTick(true); } };
-      hin.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
-      kids.push(el("div", { class: "dl-sum" }, d.sha256 ? el("span", { class: "mono", title: d.sha256 }, `SHA-256 ${d.sha256.slice(0, 10)}…${d.sha256.slice(-6)}`) : el("span", {}, "Computing SHA-256…"),
-        d.sha256 ? el("button", { class: "dl-x", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(d.sha256); toast("SHA-256 copied"); } catch { toast("Couldn’t copy"); } } }, "Copy") : ""));
-      if (d.sha256) kids.push(el("div", { class: "dl-add" }, hin, el("button", { type: "button", class: "dl-x", onclick: check }, "Check")));
-      if (d.verified === true) kids.push(el("div", { class: "dl-ok", role: "status" }, "Matches the checksum you pasted. The file is intact."));
-      if (d.verified === false) kids.push(el("div", { class: "dl-bad", role: "alert" }, "Does NOT match. The file differs from what the publisher signed off on. Don’t open it."));
+      body.push(el("div", { class: "dl-seal" }, d.sha256 ? sigil(d.sha256, 30) : "",
+        d.sha256 ? el("span", { class: "mono", title: d.sha256 }, el("em", {}, "SHA-256"), `${d.sha256.slice(0, 8)}…${d.sha256.slice(-6)}`) : el("span", { class: "mono" }, "Computing SHA-256…"),
+        d.sha256 ? el("button", { class: "dl-b", type: "button", style: "height:24px;padding:0 9px;font-size:11px", onclick: async () => { try { await navigator.clipboard.writeText(d.sha256); toast("SHA-256 copied"); } catch { toast("Couldn’t copy"); } } }, "Copy") : ""));
+      if (d.sha256) {
+        const slot = el("span", { class: "slot", title: "Pattern of the checksum you paste. It should look identical to the file’s." });
+        if (d.verified === true) { slot.append(sigil(d.sha256, 24)); slot.className = "slot hit"; }
+        const hin = el("input", { type: "text", class: "dl-hash", placeholder: "Paste expected SHA-256", "aria-label": `Expected SHA-256 for ${d.name}`, spellcheck: "false", autocomplete: "off" });
+        const parse = () => (hin.value.match(/(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])/) || [""])[0].toLowerCase();
+        hin.oninput = () => { const h = parse(); slot.replaceChildren(h ? sigil(h, 24) : ""); slot.className = "slot" + (h ? (h === d.sha256 ? " hit" : " hit miss") : ""); };
+        const check = async () => { if (hin.value.trim()) { await api({ op: "verify_download", id: d.id, hash: hin.value }); dlTick(true); } };
+        hin.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+        body.push(el("div", { class: "dl-check" }, slot, hin, el("button", { class: "dl-b", type: "button", style: "height:28px;padding:0 10px", onclick: check }, "Check")));
+      }
+      if (d.verified === true) body.push(el("div", { class: "dl-ok", role: "status" }, "Matches the checksum you pasted. The file is intact."));
+      if (d.verified === false) body.push(el("div", { class: "dl-bad", role: "alert" }, "Does NOT match. The file differs from what the publisher signed off on. Don’t open it."));
     }
-    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state, "data-id": d.id }, ...kids);
+    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state, "data-id": d.id }, tile, el("div", { class: "dl-body" }, ...body));
   });
-  const node = el("div", { id: "dl-pop" }, el("h4", {}, "Downloads"),
-    el("div", { class: "dl-add" }, urlIn, el("button", { class: "btn", onclick: go }, "Download")),
-    rows.length ? el("div", { class: "dl-list" }, ...rows) : el("p", {}, "No downloads yet. Files are saved to your Downloads folder."),
-    list.some((d) => d.state !== "running") ? el("button", { class: "btn dl-clear", onclick: async () => { await api({ op: "clear_downloads" }); } }, "Clear finished") : "");
+  const nRun = list.filter((d) => d.state === "running").length;
+  const node = el("div", { id: "dl-pop" }, el("h4", {}, "Downloads", el("small", {}, nRun ? `${nRun} in progress` : list.length ? `${list.length} total` : "")),
+    el("div", { class: "dl-add" }, urlIn, el("button", { class: "dl-b", type: "button", onclick: go }, "Download")),
+    rows.length ? el("div", { class: "dl-list" }, ...rows) : el("div", { class: "dl-empty" }, ic("download", 26), el("p", {}, "Nothing downloaded yet."), el("p", {}, "Files that aren’t web pages land here, saved to your Downloads folder.")),
+    list.some((d) => d.state !== "running") ? el("div", { class: "dl-foot" }, el("span", {}, "Matching patterns mean matching files."), el("button", { class: "dl-b dl-clear", type: "button", style: "height:24px;padding:0 9px;font-size:11px", onclick: async () => { await api({ op: "clear_downloads" }); dlTick(true); } }, "Clear finished")) : "");
   return node;
 }
 function dlRing() {

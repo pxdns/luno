@@ -94,11 +94,17 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
     const saved = fs.readFileSync(`${dir}/data set.bin`);
     assert.equal(saved.length, 600000); assert.equal(saved.subarray(0, 9).toString(), "LUNO-FILE");
     assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith(".luno-download")), [], "no temp files left");
-    await page.waitForSelector("#dl-pop .dl-sum .mono", { timeout: 10000 });
+    await page.waitForSelector("#dl-pop .dl-seal .mono", { timeout: 10000 });
     const want = require("node:crypto").createHash("sha256").update(saved).digest("hex");
-    assert.equal(await page.locator("#dl-pop .dl-sum .mono").getAttribute("title"), want, "shown SHA-256 equals the real digest of the saved file");
+    assert.equal(await page.locator("#dl-pop .dl-seal .mono").getAttribute("title"), want, "shown SHA-256 equals the real digest of the saved file");
     await shot("dl-done");
     // Verify: a wrong digest is called out loudly, the right one (in sha256sum format) passes.
+    // Live sigil preview while typing: a different digest looks different and is flagged; the right one is not.
+    await page.fill("#dl-pop .dl-hash", "0".repeat(64));
+    await page.waitForSelector("#dl-pop .slot.miss svg.sigil");
+    await page.fill("#dl-pop .dl-hash", want);
+    await page.waitForSelector("#dl-pop .slot.hit:not(.miss) svg.sigil");
+    assert.equal(await page.locator("#dl-pop .dl-seal svg.sigil").innerHTML(), await page.locator("#dl-pop .slot svg.sigil").innerHTML(), "same digest draws the same sigil");
     await page.fill("#dl-pop .dl-hash", "0".repeat(64)); await page.keyboard.press("Enter");
     await page.waitForSelector("#dl-pop .dl-bad"); assert.match(await page.locator("#dl-pop .dl-bad").innerText(), /Does NOT match/);
     await shot("dl-mismatch");
@@ -121,7 +127,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
     await page.waitForSelector('#dl-pop .dl[data-state="running"]', { timeout: 15000 });
     assert.ok(await page.evaluate(() => document.getElementById("downloads").classList.contains("busy")), "toolbar button shows the progress ring");
     await shot("dl-ring");
-    await page.locator("#dl-pop .dl-x", { hasText: "Cancel" }).click();
+    await page.getByRole("button", { name: /Cancel/ }).click();
     await page.waitForSelector('#dl-pop .dl[data-state="cancelled"]', { timeout: 15000 });
     assert.equal(fs.readdirSync(dir).filter((f) => !f.startsWith("data set")).length, 0, "no partial files after cancel");
     await page.waitForFunction(() => !document.getElementById("downloads").classList.contains("busy"));
@@ -238,7 +244,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   // ---- toolbar popovers, footer ----
   await page.click("#omni-icon"); await page.getByText("Website", { exact: true }).waitFor(); assert.match(await page.locator(".popover").first().innerText(), /Not encrypted/); await shot("08a-site-info"); await page.keyboard.press("Escape");
   await page.mouse.click(700, 500);
-  await page.click("#downloads"); await page.getByText("No downloads").waitFor(); await page.mouse.click(700, 500);
+  await page.click("#downloads"); await page.getByText("Nothing downloaded yet").waitFor(); await page.mouse.click(700, 500);
   await page.getByRole("button", { name: "Sleep other tabs" }).click();
   await page.waitForFunction(() => document.querySelectorAll('.tab[data-state="sleeping"]').length >= 2);
   ok("site-info + downloads popovers; 'sleep other tabs' footer action");
