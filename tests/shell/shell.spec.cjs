@@ -52,10 +52,21 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.waitForSelector("#toast.show");
   assert.match(await page.locator("#toast").innerText(), /invalid url/);
   assert.equal(await page.locator('.tab .t-title:text-is("Terminal")').count(), terms);
-  await page.keyboard.press("Control+l"); await page.keyboard.type("example.com"); await page.keyboard.press("Enter");
-  await page.waitForSelector(".msg h2");
-  assert.match(await page.locator(".msg").innerText(), /networking stack is not implemented/);
-  ok("luno://terminal rejected; remote URL fails honestly");
+  // A real local HTTP server: the shell fetches it over the network stack.
+  const http = require("node:http");
+  const srv = http.createServer((q, r) => { r.setHeader("content-type", "text/html; charset=utf-8"); r.end("<title>Net page</title><h1>Hello from the network</h1><p>fetched by luno</p>"); });
+  await new Promise((res) => srv.listen(0, "127.0.0.1", res));
+  const netPort = srv.address().port;
+  await page.keyboard.press("Control+l"); await page.keyboard.type(`http://127.0.0.1:${netPort}/`); await page.keyboard.press("Enter");
+  await page.waitForSelector(".reader h1", { timeout: 15000 });
+  assert.match(await page.locator(".reader").innerText(), /fetched by luno/);
+  assert.equal(await page.locator(".reader h1").innerText(), "Net page");
+  srv.close();
+  // A closed port must produce a clear error, not a hang.
+  await page.keyboard.press("Control+l"); await page.keyboard.type("http://127.0.0.1:1/"); await page.keyboard.press("Enter");
+  await page.waitForSelector(".msg h2", { timeout: 15000 });
+  assert.match(await page.locator(".msg").innerText(), /Can.t load http:\/\/127\.0\.0\.1:1\/.*connection failed/s);
+  ok("luno://terminal rejected; http page loads from a local server; closed port errors clearly");
 
   // ---- command bar ----
   await page.keyboard.press("Control+k");
@@ -158,7 +169,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.waitForFunction(() => document.getElementById("space-name").textContent === "Home");
 
   // ---- toolbar popovers, footer ----
-  await page.click("#omni-icon"); await page.getByText("Local file").waitFor(); await shot("08a-site-info"); await page.keyboard.press("Escape");
+  await page.click("#omni-icon"); await page.getByText("Website", { exact: true }).waitFor(); assert.match(await page.locator(".popover").first().innerText(), /Not encrypted/); await shot("08a-site-info"); await page.keyboard.press("Escape");
   await page.mouse.click(700, 500);
   await page.click("#downloads"); await page.getByText("No downloads").waitFor(); await page.mouse.click(700, 500);
   await page.getByRole("button", { name: "Sleep other tabs" }).click();

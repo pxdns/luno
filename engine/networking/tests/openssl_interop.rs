@@ -17,7 +17,22 @@ impl Drop for Server {
     }
 }
 
+/// macOS ships LibreSSL, whose `s_server` differs; only genuine OpenSSL is used.
+fn real_openssl() -> bool {
+    Command::new("openssl")
+        .arg("version")
+        .output()
+        .map(|o| {
+            let v = String::from_utf8_lossy(&o.stdout).into_owned();
+            v.starts_with("OpenSSL 3") || v.starts_with("OpenSSL 1.1.1")
+        })
+        .unwrap_or(false)
+}
+
 fn start(cert: &str, key: &str, proto: &str, extra: &[&str]) -> Option<(Server, u16)> {
+    if !real_openssl() {
+        return None;
+    }
     let port = TcpListener::bind("127.0.0.1:0")
         .ok()?
         .local_addr()
@@ -141,6 +156,8 @@ fn large_multi_record_response() {
 #[test]
 fn wrong_hostname_is_rejected() {
     let (_s, p) = need!(start("leaf.pem", "leaf.key", "-tls1_3", &[]));
+    // positive control: the same server works when the name matches
+    assert!(get(&format!("https://127.0.0.1:{p}/hello.txt"), &opts(true)).is_ok());
     // cert has no DNS name "localhost"
     let e = get(&format!("https://localhost:{p}/hello.txt"), &opts(true)).unwrap_err();
     assert!(matches!(e, NetError::Tls(_)), "{e:?}");
@@ -149,6 +166,7 @@ fn wrong_hostname_is_rejected() {
 #[test]
 fn untrusted_root_is_rejected() {
     let (_s, p) = need!(start("leaf.pem", "leaf.key", "-tls1_3", &[]));
+    assert!(get(&format!("https://127.0.0.1:{p}/hello.txt"), &opts(true)).is_ok());
     let e = get(&format!("https://127.0.0.1:{p}/hello.txt"), &opts(false)).unwrap_err();
     assert!(matches!(e, NetError::Tls(_)), "{e:?}");
     assert!(e.to_string().to_lowercase().contains("unknown"), "{e}");

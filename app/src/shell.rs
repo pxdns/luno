@@ -13,10 +13,12 @@
 use luno_browser::command_bar::{self, Command, Target};
 use luno_browser::{Browser, Orientation, SpaceId, TabId, TabKind, TabState};
 use luno_json::Json;
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const INDEX: &str = include_str!("../../ui/shell/index.html");
 const CSS: &str = include_str!("../../ui/shell/shell.css");
@@ -40,12 +42,16 @@ const MARK_LIGHT: &str = include_str!("../../docs/assets/brand/luno-mark-light.s
 const APP_ICON: &str = include_str!("../../docs/assets/brand/luno-app-icon.svg");
 const MAX_PAGE_BYTES: u64 = 5 * 1024 * 1024;
 
+type NetCache = Arc<Mutex<HashMap<String, (Instant, Option<Json>)>>>;
+
 pub struct Shell {
     pub browser: Browser,
     token: String,
     port: u16,
     assets: PathBuf,
     config: PathBuf,
+    /// Background page fetches: URL -> (started, None while loading).
+    net: NetCache,
 }
 
 fn token() -> String {
@@ -100,6 +106,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         port,
         assets,
         config,
+        net: Arc::default(),
     };
     sh.fill_all_titles();
     println!(
@@ -608,6 +615,70 @@ impl Shell {
     }
 
     // ---------- state ----------
+    /// Remote pages are fetched on a background thread so a slow server can
+    /// never freeze the shell; the UI polls while a page reports "loading".
+    fn remote_view(&self, url: &str) -> Json {
+        const TTL: Duration = Duration::from_secs(30);
+        const MAX_LOADING: usize = 8;
+        let kind = |k: &str| ("kind", Json::Str(k.into()));
+        let mut net = self.net.lock().unwrap();
+        if let Some((at, state)) = net.get(url)
+            && at.elapsed() < TTL
+        {
+            return match state {
+                Some(v) => v.clone(),
+                None => Json::obj([kind("loading")]),
+            };
+        }
+        if net.values().filter(|(_, s)| s.is_none()).count() >= MAX_LOADING {
+            return Json::obj([
+                kind("error"),
+                (
+                    "message",
+                    Json::Str("Too many pages are loading at once.".into()),
+                ),
+            ]);
+        }
+        if net.len() > 64 {
+            net.retain(|_, (_, s)| s.is_none());
+        }
+        net.insert(url.to_string(), (Instant::now(), None));
+        drop(net);
+        let (shared, url) = (Arc::clone(&self.net), url.to_string());
+        std::thread::spawn(move || {
+            // The user's own browsing may reach private/LAN addresses.
+            let opts = luno_networking::Options {
+                allow_private: true,
+                max_body: MAX_PAGE_BYTES as usize,
+                total_timeout: Duration::from_secs(20),
+                ..Default::default()
+            };
+            let view = match luno_networking::get(&url, &opts) {
+                Ok(r) => {
+                    let doc = luno_html::parse(&r.text());
+                    let tree = luno_a11y::build(&doc);
+                    Json::obj([
+                        ("kind", Json::Str("reader".into())),
+                        ("title", Json::Str(doc.title())),
+                        ("text", Json::Str(doc.visible_text(doc.root()))),
+                        ("outline", Json::Str(tree.outline())),
+                        ("status", Json::Num(r.status as f64)),
+                        ("secure", Json::Bool(url.starts_with("https://"))),
+                    ])
+                }
+                Err(e) => Json::obj([
+                    ("kind", Json::Str("error".into())),
+                    ("message", Json::Str(format!("Can't load {url}: {e}"))),
+                ]),
+            };
+            shared
+                .lock()
+                .unwrap()
+                .insert(url, (Instant::now(), Some(view)));
+        });
+        Json::obj([kind("loading")])
+    }
+
     fn page_view(&self, t: &luno_browser::Tab) -> Json {
         let kind = |k: &str| ("kind", Json::Str(k.into()));
         if t.kind == TabKind::Terminal {
@@ -622,26 +693,7 @@ impl Shell {
         }
         let Some(path) = t.url.strip_prefix("file://") else {
             if t.url.starts_with("http://") || t.url.starts_with("https://") {
-                // The user's own browsing may reach private/LAN addresses.
-                let opts = luno_networking::Options {
-                    allow_private: true,
-                    max_body: MAX_PAGE_BYTES as usize,
-                    ..Default::default()
-                };
-                return match luno_networking::get(&t.url, &opts) {
-                    Ok(r) => {
-                        let doc = luno_html::parse(&r.text());
-                        let tree = luno_a11y::build(&doc);
-                        Json::obj([
-                            kind("reader"),
-                            ("title", Json::Str(doc.title())),
-                            ("text", Json::Str(doc.visible_text(doc.root()))),
-                            ("outline", Json::Str(tree.outline())),
-                            ("status", Json::Num(r.status as f64)),
-                        ])
-                    }
-                    Err(e) => err(format!("Can't load {}: {e}", t.url)),
-                };
+                return self.remote_view(&t.url);
             }
             return err(format!("Can't load {}: unsupported address.", t.url));
         };

@@ -350,10 +350,11 @@ function renderView(tab, v, s) {
     return nt;
   }
   if (v.kind === "terminal") return note("terminal", "Terminal", "The terminal tab exists in the browser model and has its own permission, but luno has no pseudo-terminal backend yet, so no shell is attached.", "Browser-level AI agents can’t see or open this tab without the terminal capability.");
+  if (v.kind === "loading") { clearTimeout(window.__loadPoll); window.__loadPoll = setTimeout(refresh, 600); return note("globe", "Loading…", "Fetching the page over the network."); }
   if (v.kind === "error") return note("globe", "Can’t open this page", v.message);
   if (v.kind === "blank") return el("div", {});
   return el("div", { class: "reader" },
-    el("div", { class: "notice" }, "Reader view — luno has no layout/render engine yet, so this shows the page’s visible text and accessibility outline."),
+    el("div", { class: "notice" }, "Reader view — luno cannot lay out or script pages in the window yet, so this shows the page’s visible text and accessibility outline."),
     v.title ? el("h1", {}, v.title) : "", el("pre", {}, v.text.trim()),
     el("details", {}, el("summary", {}, "Accessibility outline"), el("pre", {}, v.outline)));
 }
@@ -415,10 +416,10 @@ function wire() {
   };
   $("omni-icon").onclick = (e) => { const t = activeTab(); const v = t && S.views[String(t.id)]; const kind = !t ? "none" : t.terminal ? "terminal" : t.url.startsWith("file://") ? "file" : t.url === "about:newtab" ? "newtab" : "remote";
     const row = (icon, k, v2) => el("div", { class: "row" }, el("span", { class: "ic" }, ic(icon, 15)), k, el("span", { class: "v" }, v2));
-    const text = { terminal: ["luno built-in terminal", "Internal page. Not a website."], file: ["Local file", "This page was read from disk. It is not encrypted and has no network origin."], newtab: ["New Tab", "Internal page."], remote: ["Not loaded", "luno has no networking stack yet, so remote sites can’t be fetched."], none: ["No page", ""] }[kind];
-    ui.popover(e.currentTarget, el("div", {}, el("h4", {}, text[0]), el("p", {}, text[1]), el("div", { style: "height:8px" }), row("shield", "Content blocker", S.blocker ? "On" : "Off"), row("lock", "Connection", kind === "remote" ? "None" : "Local"), row("info", "Page URL", t ? hostOf(t.url).slice(0, 22) || "—" : "—")));
+    const text = { terminal: ["luno built-in terminal", "Internal page. Not a website."], file: ["Local file", "This page was read from disk. It is not encrypted and has no network origin."], newtab: ["New Tab", "Internal page."], remote: ["Website", "Fetched over the network and shown as text. luno has no JavaScript or full page layout yet."], none: ["No page", ""] }[kind];
+    ui.popover(e.currentTarget, el("div", {}, el("h4", {}, text[0]), el("p", {}, text[1]), el("div", { style: "height:8px" }), row("shield", "Content blocker", S.blocker ? "On" : "Off"), row("lock", "Connection", kind !== "remote" ? "Local" : t.url.startsWith("https://") ? "Encrypted (TLS)" : "Not encrypted"), row("info", "Page URL", t ? hostOf(t.url).slice(0, 22) || "—" : "—")));
   };
-  $("downloads").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Downloads"), el("p", {}, "No downloads. luno can’t fetch files from the network yet, so there is nothing to download.")));
+  $("downloads").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Downloads"), el("p", {}, "No downloads yet. luno can fetch pages but has no download manager.")));
   $("extensions").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Extensions"), el("p", {}, "Extensions aren’t supported yet. WebExtensions are on the roadmap.")));
   $("open-settings").onclick = () => (settingsOpen ? closeSettings() : openSettings());
   $("close-settings").onclick = closeSettings;
