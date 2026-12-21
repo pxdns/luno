@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Playwright checks for the static website in site/. Needs node + playwright.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
+node tests/site/site.spec.cjs

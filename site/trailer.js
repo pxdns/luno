@@ -118,7 +118,7 @@
   root._total = total;
   if (reduce) { t = total - 0.5; idx = -1; setPlay(false); }
 
-  Jelly.mountAll(document.querySelector(".hero"));
+  Jelly.mountAll(document);
 
   /* ---------- galaxy toy (same engine as the browser's Settings → Galaxy toy) ---------- */
   const tc = $("#toyc"), panel = $("#toypanel");

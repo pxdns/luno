@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Regenerates the website's UI screenshots from the real `luno shell` (needs node + playwright + ffmpeg).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --locked -p luno-app
+work=$(mktemp -d); out="$work/png"; mkdir -p "$out"
+trap 'kill "${pid:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
+page() { # name title heading body
+cat > "$work/$1.html" <<HTML
+<!doctype html><html><head><title>$2</title></head><body><h1>$3</h1><p>$4</p><h2>Notes</h2><ul><li>Written down so it is not only in my head.</li><li>Update this when behaviour changes.</li></ul></body></html>
+HTML
+}
+page home1 "Reading list" "Reading list" "Things to read this week."
+page home2 "Inbox" "Inbox" "Nothing urgent."
+page release "Release checklist" "Release checklist" "Tag, wait for CI, check the five artifacts and their SHA-256 sums, publish the notes."
+page filters "Filter list syntax" "Filter list syntax" "Network rules, exceptions and cosmetic rules the blocker understands, and the ones it skips."
+page tokens "Design tokens" "Design tokens" "Colour, glass, spacing and radius values the shell reads at runtime."
+page url "URL parsing notes" "URL parsing notes" "Userinfo spoofing, same-origin comparison and relative resolution."
+page lifecycle "Tab lifecycle" "Tab lifecycle" "Active, idle, sleeping, archived. Time is injected so tests are deterministic."
+./target/debug/luno shell --config "$work/cfg" "$work/home1.html" "$work/home2.html" > "$work/log" 2>&1 &
+pid=$!
+for _ in $(seq 50); do grep -q listening "$work/log" 2>/dev/null && break; sleep 0.1; done
+url=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log")
+export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
+WORK="$work" OUT="$out" node site/tools/capture.cjs "$url"
+mkdir -p site/assets/ui
+for f in "$out"/*.png; do ffmpeg -v error -y -i "$f" -vf scale=2000:-1 -q:v 4 "site/assets/ui/$(basename "${f%.png}").jpg"; done
+ls -la site/assets/ui
