@@ -184,3 +184,22 @@ fn plain_http_server_on_https_url_fails_cleanly() {
     });
     assert!(get(&format!("https://127.0.0.1:{port}/"), &opts(true)).is_err());
 }
+
+#[test]
+fn truncated_length_framed_body_is_an_error_even_without_close_notify() {
+    // A server that promises 1000 bytes, sends 10, then drops TCP. Using
+    // openssl is awkward here, so check the plain-HTTP framing path that the
+    // TLS EOF handling shares.
+    use std::io::Write;
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        if let Ok((mut c, _)) = l.accept() {
+            let mut b = [0u8; 1024];
+            let _ = std::io::Read::read(&mut c, &mut b);
+            let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789");
+        }
+    });
+    let e = get(&format!("http://127.0.0.1:{port}/"), &opts(false)).unwrap_err();
+    assert!(matches!(e, NetError::Protocol(_)), "{e:?}");
+}

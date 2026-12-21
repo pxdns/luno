@@ -500,7 +500,14 @@ impl Reader {
             .set_timeout(remaining(self.deadline)?)
             .map_err(map_io)?;
         let mut tmp = [0u8; 8192];
-        let n = self.s.read(&mut tmp).map_err(map_io)?;
+        let n = match self.s.read(&mut tmp) {
+            Ok(n) => n,
+            // Many servers close TLS without close_notify. Length-framed
+            // bodies detect truncation themselves ("body truncated"), so a
+            // bare close is treated as end of stream, as browsers do.
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => 0,
+            Err(e) => return Err(map_io(e)),
+        };
         if self.pos > 0 && self.pos == self.buf.len() {
             self.buf.clear();
             self.pos = 0;
