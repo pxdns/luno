@@ -34,7 +34,7 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | Browser chrome UI (Space rail, vertical tabs, command bar, split view, settings, themes, glass material) | 🟡 | `luno shell`: web-tech UI served on loopback and driven by the real model; tested with Playwright. Pages show as reader view (no renderer). |
 | Native window, window controls, menus, gestures, OS integration | ⛔ | The shell is not a native window yet; a native host (and a renderer to draw pages) is the next step. |
 | Downloads | ✅ | Per-Space folders, quarantine for risky types, pause/resume (Range/If-Range), SHA-256 verify, provenance, history, persistence, agent metadata tool. |
-| Island + clipboard history | 🟡 | Local music player with a WebAudio visualiser, download progress, other apps' now-playing (macOS Music/Spotify via osascript, Linux playerctl; not Windows). Opt-in text clipboard history (pbpaste / wl-paste / xclip / xsel / PowerShell). macOS and Windows backends are written but untested; only the Linux paths run in CI here. |
+| Island + clipboard history + Chrome bookmark import | 🟡 | Notch-style Island (local music with a WebAudio visualiser, download progress, other apps' now-playing via osascript on macOS and playerctl on Linux, not Windows). Maccy-style clipboard dropdown from a toolbar button (opt-in; pbpaste, wl-paste, xclip, xsel, PowerShell). Bookmarks import from Chrome, Edge, Brave and Chromium profiles (not history or passwords). No native menu-bar or tray item yet: luno has no native window layer. macOS and Windows backends are untested; only Linux runs in CI. |
 | Extensions UI | ⛔ | The toolbar button opens an honest empty state; there is no extension backend. |
 | Chrome import, sync, WebExtensions | ⛔ | |
 

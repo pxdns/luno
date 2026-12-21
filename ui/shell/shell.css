@@ -234,7 +234,7 @@ body.dragging-tab #pin-drop.show { display: grid; }
 @media (max-width: 860px) {
   #app:not(.open-narrow) #panel { display: none; }
   #app:not(.open-narrow) #rail { box-shadow: none; }
-  #downloads, #extensions, .omni-kbd { display: none; }
+  #downloads, #clipbtn, #extensions, .omni-kbd { display: none; }
   #side { margin-right: 0; }
 }
 @media (max-width: 560px) { #split, #blocker { display: none; } .toolbar { padding-right: 4px; } }

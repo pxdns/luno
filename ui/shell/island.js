@@ -30,7 +30,7 @@ const Island = (() => {
   const toggle = () => { if (cur < 0) { if (queue.length) play(0); return; } if (audio.paused) { ensureGraph(); actx && actx.resume(); audio.play(); } else audio.pause(); };
   audio.addEventListener("ended", () => (cur + 1 < queue.length ? play(cur + 1) : paint()));
   for (const ev of ["play", "pause", "loadedmetadata"]) audio.addEventListener(ev, () => { paint(); draw(); });
-  audio.addEventListener("timeupdate", () => { const r = panel && panel.querySelector("#isl-seek"); if (r && !r.dragging) { r.max = audio.duration || 0; r.value = audio.currentTime; } const t = panel && panel.querySelector("#isl-time"); if (t) t.textContent = `${fmtT(audio.currentTime)} / ${fmtT(audio.duration)}`; });
+  audio.addEventListener("timeupdate", () => { const r = panel && panel.querySelector("#isl-seek"); if (r && !r.dragging) { r.max = audio.duration || 0; r.value = audio.currentTime; } const t = panel && panel.querySelector("#isl-time"), c = panel && panel.querySelector("#isl-cur"); if (t) t.textContent = fmtT(audio.duration); if (c) c.textContent = fmtT(audio.currentTime); });
 
   // Real frequency bars from the AnalyserNode; both the pill and the panel draw from it.
   function bars(canvas, n) {
@@ -47,14 +47,14 @@ const Island = (() => {
     const step = () => {
       if (analyser && !audio.paused) { analyser.getByteFrequencyData(freq); root.dataset.level = String(Math.max(...freq)); }
       const a = pill && pill.querySelector("canvas"), b = panel && panel.querySelector("#isl-viz");
-      if (a && !pill.hidden) bars(a, 5); if (b && expanded) bars(b, 32);
+      if (a && !pill.hidden) bars(a, 6); if (b && expanded) bars(b, 14);
       if (!audio.paused || expanded) raf = requestAnimationFrame(step);
     };
     step();
   }
 
   // ---------------- other apps (macOS Music/Spotify via osascript, Linux MPRIS via playerctl) ----------------
-  let media = { supported: "", track: null }, mediaTimer = 0;
+  let source = "local", media = { supported: "", track: null }, mediaTimer = 0;
   async function pollMedia() {
     try { const m = await (await fetch("/api/media", { headers: { "x-luno": "1" } })).json(); media = m; if (expanded) paint(); } catch { /* shell restarting */ }
   }
@@ -64,51 +64,58 @@ const Island = (() => {
   const running = () => downloads().filter((d) => d.state === "running");
 
   // ---------------- UI ----------------
+  // A notch-style island: one black shape fused to the top edge (concave "ears"), compact when
+  // something is happening, wider when opened.
+  const hue = (str) => { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const art = (title, size) => { const h = hue(title || "luno"); const a = el("div", { class: "isl-art", "aria-hidden": "true", style: `width:${size}px;height:${size}px;background:linear-gradient(135deg,hsl(${h} 60% 42%),hsl(${(h + 50) % 360} 65% 28%))` }); a.textContent = "♪"; return a; };
   function build() {
     root = el("div", { id: "island", class: "idle", "aria-label": "Island" });
     pill = el("button", { id: "isl-pill", type: "button", "aria-label": "Open Island", "aria-expanded": "false", onclick: () => (expanded ? collapse() : expand()) },
-      el("canvas", { width: 30, height: 12, "aria-hidden": "true" }), el("span", { class: "isl-dl", "aria-hidden": "true" }));
+      el("span", { class: "isl-mini" }), el("canvas", { width: 36, height: 14, "aria-hidden": "true" }), el("span", { class: "isl-dl", "aria-hidden": "true" }));
     panel = el("div", { id: "isl-panel", role: "region", "aria-label": "Island", hidden: "" });
     root.append(pill, panel);
     document.body.append(root);
-    root.addEventListener("mouseenter", () => { clearTimeout(hideTimer); if (!expanded && localStorage.getItem("luno.island.hover") !== "off") hideTimer = setTimeout(expand, 250); });
+    root.addEventListener("mouseenter", () => { clearTimeout(hideTimer); if (!expanded) hideTimer = setTimeout(expand, 250); });
     root.addEventListener("mouseleave", () => { clearTimeout(hideTimer); if (expanded) hideTimer = setTimeout(collapse, 500); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && expanded) collapse(); });
     paint();
   }
   const expand = () => { expanded = true; pollMedia(); clearInterval(mediaTimer); mediaTimer = setInterval(pollMedia, 3000); panel.hidden = false; pill.setAttribute("aria-expanded", "true"); root.classList.add("open"); paint(); draw(); };
-  const collapse = () => { expanded = false; clearInterval(mediaTimer); panel.hidden = true; pill.setAttribute("aria-expanded", "false"); root.classList.remove("open"); };
+  const collapse = () => { expanded = false; clearInterval(mediaTimer); panel.hidden = true; pill.setAttribute("aria-expanded", "false"); root.classList.remove("open"); paint(); };
 
   function paint() {
     if (!root) return;
-    const playing = !audio.paused && cur >= 0, dls = running();
-    root.classList.toggle("idle", !playing && !dls.length);
+    const playing = !audio.paused && cur >= 0, sysPlaying = !!(media.track && media.track.playing), dls = running();
+    const tr = cur >= 0 ? queue[cur] : null, label = tr ? tr.title : media.track ? media.track.title : "";
+    root.classList.toggle("idle", !playing && !dls.length && !expanded);
     root.classList.toggle("playing", playing);
     const dl = pill.querySelector(".isl-dl");
     if (dls.length) { const t = dls.reduce((a, d) => a + (d.total || 0), 0), b = dls.reduce((a, d) => a + d.bytes, 0); dl.textContent = t ? `${Math.round((b / t) * 100)}%` : `${dls.length}↓`; dl.hidden = false; } else dl.hidden = true;
     pill.querySelector("canvas").hidden = !playing;
+    pill.querySelector(".isl-mini").replaceChildren(playing || expanded ? art(label, 18) : "");
     if (!expanded) return;
-    const c = clip(), tr = cur >= 0 ? queue[cur] : null;
+    const both = !!media.track && !!tr, sys = !!media.track && (!tr || source === "system");
+    const meta = !sys && tr ? { title: tr.title, sub: "On this device" } : media.track ? { title: media.track.title, sub: `${media.track.artist ? media.track.artist + " · " : ""}${media.track.source}` } : { title: "Nothing playing", sub: "Add music, or play something in another app" };
+    const isPlay = sys ? sysPlaying : !audio.paused;
+    const ctl = (id, lbl, glyph, fn, dis) => el("button", { type: "button", id, "aria-label": lbl, disabled: dis, onclick: fn }, glyph);
     panel.replaceChildren(
-      el("div", { class: "isl-row isl-media" },
-        el("div", { class: "isl-art", "aria-hidden": "true" }, el("canvas", { id: "isl-viz", width: 220, height: 56 })),
-        el("div", { class: "isl-meta" },
-          el("div", { class: "isl-title", id: "isl-title" }, tr ? tr.title : "Nothing playing"),
-          el("div", { class: "isl-sub", id: "isl-time" }, tr ? `${fmtT(audio.currentTime)} / ${fmtT(audio.duration)}` : "Add audio files from this device to play them here")),
-        el("div", { class: "isl-ctl" },
-          el("button", { type: "button", id: "isl-prev", "aria-label": "Previous", disabled: cur <= 0, onclick: () => play(cur - 1) }, "⏮"),
-          el("button", { type: "button", id: "isl-play", "aria-label": audio.paused ? "Play" : "Pause", class: "main", onclick: toggle }, audio.paused ? "▶" : "⏸"),
-          el("button", { type: "button", id: "isl-next", "aria-label": "Next", disabled: cur + 1 >= queue.length, onclick: () => play(cur + 1) }, "⏭"))),
-      el("input", { id: "isl-seek", type: "range", min: 0, max: audio.duration || 0, step: 0.1, value: audio.currentTime || 0, "aria-label": "Seek", oninput: (e) => { e.target.dragging = true; audio.currentTime = Number(e.target.value); }, onchange: (e) => { e.target.dragging = false; } }),
-      media.track ? el("div", { class: "isl-row isl-sys", id: "isl-sys" },
-        el("div", { class: "isl-meta" }, el("div", { class: "isl-title" }, media.track.title), el("div", { class: "isl-sub" }, `${media.track.artist ? media.track.artist + " · " : ""}${media.track.source}${media.track.playing ? "" : " (paused)"}`)),
-        el("div", { class: "isl-ctl" }, el("button", { type: "button", "aria-label": "Previous (system)", onclick: () => mediaCmd("previous") }, "⏮"), el("button", { type: "button", id: "isl-sys-play", "aria-label": "Play or pause (system)", onclick: () => mediaCmd("play-pause") }, media.track.playing ? "⏸" : "▶"), el("button", { type: "button", "aria-label": "Next (system)", onclick: () => mediaCmd("next") }, "⏭")))
-        : el("div", { class: "isl-sub", id: "isl-sys-none" }, media.supported ? `Other apps: ${media.supported}. Nothing is playing there right now.` : "Controlling other apps’ music isn’t available on Windows yet."),
+      el("div", { class: "isl-top" },
+        art(meta.title, 64),
+        el("div", { class: "isl-meta" }, el("div", { class: "isl-title", id: "isl-title" }, meta.title), el("div", { class: "isl-sub" }, meta.sub)),
+        sys ? "" : el("canvas", { id: "isl-viz", width: 96, height: 40, "aria-hidden": "true" })),
+      sys ? "" : el("div", { class: "isl-prog" }, el("span", { id: "isl-cur" }, tr ? fmtT(audio.currentTime) : "0:00"),
+        el("input", { id: "isl-seek", type: "range", min: 0, max: audio.duration || 0, step: 0.1, value: audio.currentTime || 0, disabled: !tr || sys, "aria-label": "Seek", oninput: (e) => { e.target.dragging = true; audio.currentTime = Number(e.target.value); }, onchange: (e) => { e.target.dragging = false; } }),
+        el("span", { id: "isl-time" }, tr ? fmtT(audio.duration) : "0:00")),
+      el("div", { class: "isl-ctl" },
+        sys ? ctl("isl-sys-prev", "Previous (system)", "⏮", () => mediaCmd("previous")) : ctl("isl-prev", "Previous", "⏮", () => play(cur - 1), cur <= 0),
+        sys ? ctl("isl-sys-play", "Play or pause (system)", isPlay ? "⏸" : "▶", () => mediaCmd("play-pause")) : ctl("isl-play", isPlay ? "Pause" : "Play", isPlay ? "⏸" : "▶", toggle),
+        sys ? ctl("isl-sys-next", "Next (system)", "⏭", () => mediaCmd("next")) : ctl("isl-next", "Next", "⏭", () => play(cur + 1), cur + 1 >= queue.length)),
       queue.length > 1 ? el("ul", { class: "isl-queue" }, ...queue.map((q, i) => el("li", { class: i === cur ? "now" : "" }, el("button", { type: "button", onclick: () => play(i) }, q.title)))) : "",
+      !media.track && !media.supported ? el("div", { class: "isl-sub", id: "isl-sys-none" }, "Controlling other apps’ music isn’t available on Windows yet.") : "",
       ...dls.map((d) => el("div", { class: "isl-dlrow" }, el("span", {}, d.name), el("progress", { max: 100, value: d.total ? Math.round((d.bytes / d.total) * 100) : 0 }))),
-      el("div", { class: "isl-row isl-foot" },
+      el("div", { class: "isl-foot" },
+        both ? el("button", { type: "button", id: "isl-src", onclick: () => { source = sys ? "local" : "system"; paint(); } }, sys ? "Play from this device" : `Control ${media.track.source}`) : "",
         el("label", { class: "isl-add" }, "Add music…", el("input", { id: "isl-file", type: "file", accept: "audio/*", multiple: "", class: "sr-only", onchange: addFiles })),
-        el("button", { type: "button", id: "isl-clip", onclick: () => { collapse(); openClipboard(); } }, `Clipboard ${mod}⇧V`),
         el("button", { type: "button", id: "isl-hide", title: `Hide Island (show again with ${mod}⇧I)`, onclick: () => { collapse(); root.hidden = true; localStorage.setItem("luno.island", "off"); toast(`Island hidden. ${mod}+Shift+I brings it back.`); } }, "Hide")));
     draw();
   }
@@ -122,18 +129,25 @@ const Island = (() => {
   let ov = null, sel = 0, q = "";
   const ago = (t) => { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t * 1000).toLocaleDateString(); };
   const matches = () => { const c = clip().items.filter((i) => !q || i.text.toLowerCase().includes(q.toLowerCase())); return [...c.filter((i) => i.pinned), ...c.filter((i) => !i.pinned)]; };
-  function closeClipboard() { if (!ov) return; ov.remove(); ov = null; q = ""; }
+  const outside = (e) => { if (ov && !ov.contains(e.target) && !e.target.closest("#clipbtn")) closeClipboard(); };
+  function placeClip() {
+    const b = $("clipbtn"), r = b && b.offsetParent ? b.getBoundingClientRect() : null;
+    ov.style.top = r ? `${r.bottom + 6}px` : "12vh";
+    if (r) { ov.style.left = `${Math.max(8, Math.min(innerWidth - 8 - 380, r.right - 380))}px`; ov.style.transform = "none"; } else { ov.style.left = "50%"; ov.style.transform = "translateX(-50%)"; }
+  }
+  function closeClipboard() { if (!ov) return; ov.remove(); ov = null; q = ""; document.removeEventListener("mousedown", outside, true); const b = $("clipbtn"); b && b.setAttribute("aria-expanded", "false"); }
   function openClipboard() {
     if (ov) return closeClipboard();
     sel = 0; q = "";
-    ov = el("div", { id: "clip", class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "Clipboard history" });
-    ov.addEventListener("mousedown", (e) => { if (e.target === ov) closeClipboard(); });
-    document.body.append(ov); paintClip(); const i = ov.querySelector("#clip-q"); i && i.focus();
+    // A menu-style dropdown under the toolbar button (like a menu-bar extra); centred when the button is hidden.
+    ov = el("div", { id: "clip", role: "dialog", "aria-label": "Clipboard history" });
+    document.body.append(ov); placeClip(); paintClip(); const i = ov.querySelector("#clip-q"); i && i.focus();
+    setTimeout(() => document.addEventListener("mousedown", outside, true), 0);
   }
   function paintClip() {
     if (!ov) return;
     const c = clip(), keep = ov.querySelector("#clip-q") ? ov.querySelector("#clip-q").value : q;
-    const box = el("div", { class: "clip-box" });
+    const box = el("div", { class: "clip-box" }); const cb = $("clipbtn"); cb && cb.setAttribute("aria-expanded", "true");
     if (!c.enabled) {
       box.append(el("h2", {}, "Clipboard history"),
         el("p", {}, "luno can remember the text you copy so you can paste it again later. It is off until you turn it on."),
@@ -145,7 +159,7 @@ const Island = (() => {
       const inp = el("input", { id: "clip-q", type: "text", placeholder: "Search clipboard history…", "aria-label": "Search clipboard history", spellcheck: "false", value: keep, oninput: (e) => { q = e.target.value; sel = 0; paintClip(); } });
       box.append(el("div", { class: "clip-field" }, inp),
         el("ul", { id: "clip-list", role: "listbox" }, ...(list.length ? list.map((it, i) => el("li", { role: "option", "aria-selected": String(i === sel), class: (i === sel ? "sel " : "") + (it.pinned ? "pinned" : ""), "data-id": it.id, onclick: () => pick(it) },
-          el("span", { class: "clip-text" }, it.text.length > 220 ? it.text.slice(0, 220) + "…" : it.text),
+          el("span", { class: "clip-n", "aria-hidden": "true" }, i < 9 ? `${mod}${i + 1}` : ""), el("span", { class: "clip-text" }, it.text.length > 220 ? it.text.slice(0, 220) + "…" : it.text),
           el("span", { class: "clip-when" }, (it.pinned ? "pinned · " : "") + ago(it.at)),
           el("button", { type: "button", class: "clip-pin", "aria-label": it.pinned ? "Unpin" : "Pin", onclick: (e) => { e.stopPropagation(); api({ op: "clip_pin", id: it.id }).then(paintClip); } }, it.pinned ? "★" : "☆"),
           el("button", { type: "button", class: "clip-del", "aria-label": "Delete", onclick: (e) => { e.stopPropagation(); api({ op: "clip_delete", id: it.id }).then(paintClip); } }, "✕"))) : [el("li", { class: "clip-empty" }, q ? "Nothing matches." : "Nothing yet. Copy some text in any app and it appears here.")])),
@@ -164,6 +178,7 @@ const Island = (() => {
     if (m && e.shiftKey && k === "i") { e.preventDefault(); root.hidden = false; localStorage.removeItem("luno.island"); expanded ? collapse() : expand(); return; }
     if (!ov) return;
     const list = matches();
+    if (m && /^[1-9]$/.test(e.key) && list[Number(e.key) - 1]) { e.preventDefault(); e.stopPropagation(); pick(list[Number(e.key) - 1]); return; }
     if (e.key === "Escape") { e.preventDefault(); closeClipboard(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(list.length - 1, sel + 1); paintClip(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); paintClip(); }
@@ -172,8 +187,13 @@ const Island = (() => {
     else if (m && k === "p" && list[sel]) { e.preventDefault(); api({ op: "clip_pin", id: list[sel].id }).then(paintClip); }
   }, true);
 
+  function mountButton() {
+    const b = $("clipbtn"); if (!b) return;
+    b.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9z"/><path d="M8.5 12h7M8.5 15.5h5"/></svg>';
+    b.onclick = () => openClipboard();
+  }
   function sync() { if (!root) return; paint(); if (ov) paintClip(); }
-  document.addEventListener("DOMContentLoaded", () => { build(); if (localStorage.getItem("luno.island") === "off") root.hidden = true; });
+  document.addEventListener("DOMContentLoaded", () => { build(); mountButton(); if (localStorage.getItem("luno.island") === "off") root.hidden = true; });
   // The clipboard watcher runs in the shell process; refresh state while the overlay is open.
   setInterval(() => { if (ov && clip().enabled && typeof refresh === "function") refresh(); }, 1500);
   return { sync, openClipboard, expand, collapse, queue, audio };

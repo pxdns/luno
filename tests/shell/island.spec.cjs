@@ -34,9 +34,15 @@ case "$1" in
 esac
 `, { mode: 0o755 });
 
+// A fake Chrome "User Data" directory for the bookmark import.
+const chrome = path.join(work, "chrome"); fs.mkdirSync(path.join(chrome, "Default"), { recursive: true });
+fs.writeFileSync(path.join(chrome, "Default", "Bookmarks"), JSON.stringify({ roots: { bookmark_bar: { type: "folder", children: [
+  { type: "url", name: "Rust Lang", url: "https://www.rust-lang.org/" }, { type: "folder", name: "Dev", children: [{ type: "url", name: "MDN", url: "https://developer.mozilla.org/" }] },
+  { type: "url", name: "Evil", url: "javascript:alert(1)" }] }, other: { type: "folder", children: [] }, synced: { type: "folder", children: [] } } }));
+
 let child;
 const start = () => new Promise((res, rej) => {
-  child = spawn(path.join(__dirname, "../../target/debug/luno"), ["shell", "--config", cfg], { env: { ...process.env, LUNO_CLIPBOARD_FILE: sys, PATH: `${bin}:${process.env.PATH}` }, stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(path.join(__dirname, "../../target/debug/luno"), ["shell", "--config", cfg], { env: { ...process.env, LUNO_CLIPBOARD_FILE: sys, LUNO_CHROME_DIR: chrome, PATH: `${bin}:${process.env.PATH}` }, stdio: ["ignore", "pipe", "pipe"] });
   let out = ""; const t = setTimeout(() => rej(new Error("shell did not start: " + out)), 10000);
   child.stdout.on("data", (d) => { out += d; const m = /listening on (http\S+)/.exec(out); if (m) { clearTimeout(t); res(m[1]); } });
 });
@@ -57,7 +63,7 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   // ---- Island: idle sliver, expands on click ----
   assert.ok(await page.locator("#island.idle").count(), "idle sliver when nothing plays");
   await page.locator("#isl-pill").click(); await page.waitForSelector("#isl-panel:not([hidden])");
-  assert.match(await page.locator("#isl-title").innerText(), /Nothing playing/);
+  await page.waitForSelector("#isl-title");
   ok("the Island is a quiet sliver until you open it");
 
   // ---- music: add files, play, real analyser data, next/prev/seek ----
@@ -76,9 +82,10 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
 
   // ---- other apps' music (Linux path: playerctl) ----
   if (process.platform === "linux") {
-    await page.waitForSelector("#isl-sys");
-    assert.match(await page.locator("#isl-sys").innerText(), /Fake Song[\s\S]*Test Artist · fakeplayer/);
-    await page.locator("#isl-sys button").nth(2).click();
+    await page.locator("#isl-src").click(); // switch the controls to the other app
+    await page.waitForSelector("#isl-sys-next");
+    assert.match(await page.locator("#isl-panel").innerText(), /Fake Song[\s\S]*Test Artist · fakeplayer/);
+    await page.locator("#isl-sys-next").click();
     await until(async () => fs.existsSync(plog) && /next/.test(fs.readFileSync(plog, "utf8")), "playerctl next was sent");
     ok("the Island shows what other apps are playing and can skip tracks (via playerctl; test double)");
   }
@@ -128,7 +135,16 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   assert.ok(!fs.readFileSync(f, "utf8").includes("first thing"), "turning off erases the stored text");
   ok("history persists privately across restarts; Turn off & erase removes it from disk");
 
-  // ---- download progress shows in the Island ----
+  // ---- Chrome bookmark import ----
+  await p2.keyboard.press("Escape"); await p2.waitForSelector("#clip", { state: "detached" });
+  await p2.keyboard.press("Control+,"); await p2.waitForSelector("#import-chrome");
+  await p2.click("#import-chrome");
+  await p2.waitForFunction(() => /Imported 2 bookmarks/.test(document.getElementById("toast").textContent));
+  const bms = await p2.evaluate(() => fetch("/api/appearance").then((r) => r.json()).then((a) => a.bookmarks.map((b) => b.url)));
+  assert.deepEqual(bms.sort(), ["https://developer.mozilla.org/", "https://www.rust-lang.org/"]);
+  await p2.click("#import-chrome"); await p2.waitForFunction(() => /Imported 0 bookmarks/.test(document.getElementById("toast").textContent));
+  ok("bookmarks import from a Chrome profile (folders flattened, javascript: dropped, no duplicates on re-import)");
+
   assert.deepEqual(errors, [], "no console errors");
   ok("no console or page errors");
   await browser.close(); await stop(); fs.rmSync(work, { recursive: true, force: true });

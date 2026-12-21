@@ -209,6 +209,19 @@ function bookmarkDialog(b, done) {
       await save(); L().render(true); done && done();
     } });
 }
+async function importChrome(rerender) {
+  let found = [];
+  try { found = await (await fetch("/api/import/chrome")).json(); } catch { return L().toast("Couldn’t look for browser profiles"); }
+  if (!found.length) return L().toast("No Chrome, Edge, Brave or Chromium bookmarks found on this computer");
+  const have = new Set(A().bookmarks.map((b) => b.url)); let added = 0, skipped = 0;
+  for (const p of found) for (const b of p.bookmarks) {
+    if (have.has(b.url) || !okUrl(b.url)) continue;
+    if (A().bookmarks.length >= 60) { skipped++; continue; }
+    A().bookmarks.push({ id: uid(), title: b.title.slice(0, 60), url: b.url }); have.add(b.url); added++;
+  }
+  await save(); L().render(true); rerender && rerender();
+  L().toast(`Imported ${added} bookmark${added === 1 ? "" : "s"}${skipped ? `; ${skipped} left out (limit is 60)` : ""}`);
+}
 function toggleBookmark() {
   const S = L().state(), s = L().space(), t = s && s.tabs.find((x) => x.id === s.active);
   if (!t || t.terminal || t.url === "about:newtab" || t.url === "about:blank") return L().toast("Open a page first, then bookmark it");
@@ -269,7 +282,7 @@ function newTabSection(ctx) {
   return ctx.section("New tab", "Bookmarks and a background for the New Tab page.",
     check("Show bookmarks", "tiles"), check("Show clock", "clock"),
     h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "upload-image", onclick: () => file.click() }, "Upload image…"), h("span", { class: "dim small" }, "PNG, JPEG, WebP or GIF, up to 8 MB. Stored on this computer."), file),
-    imgs, h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "add-bookmark-settings", onclick: () => bookmarkDialog(null, rerender) }, "Add bookmark…")), bm);
+    imgs, h("div", { class: "row-actions" }, h("button", { type: "button", class: "btn", id: "add-bookmark-settings", onclick: () => bookmarkDialog(null, rerender) }, "Add bookmark…"), h("button", { type: "button", class: "btn", id: "import-chrome", onclick: () => importChrome(rerender) }, "Import from Chrome…"), h("span", { class: "dim small" }, "Bookmarks only, read from a Chrome, Edge, Brave or Chromium profile on this computer.")), bm);
 }
 
 // ---------------------------------------------------------------- tutorial

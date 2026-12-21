@@ -421,6 +421,10 @@ impl Shell {
             ("GET", "/downloads.js") => {
                 respond(&mut s, 200, "text/javascript", "", DOWNLOADS_JS.as_bytes())
             }
+            ("GET", "/api/import/chrome") => {
+                let j = crate::chrome_import::json().to_string();
+                respond(&mut s, 200, "application/json", "", j.as_bytes());
+            }
             ("GET", "/api/media") => {
                 let t = crate::nowplaying::current();
                 let body = Json::obj([
