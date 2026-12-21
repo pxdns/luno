@@ -100,6 +100,8 @@ pub(crate) enum Scope {
 }
 
 const MAX_TEXT: usize = 200_000;
+const SHOT_WIDTH: u32 = 1280;
+const SHOT_MAX_HEIGHT: u32 = 4096;
 
 pub struct Host {
     pub browser: Browser,
@@ -681,6 +683,8 @@ impl Host {
             },
         )
     }
+    /// Renders the tab's page with the luno engine (software rasteriser, bitmap
+    /// font, no images) and returns PNG bytes. Capped at 1280 x 4096 px.
     pub fn screenshot(&mut self, token: &str, now: u64, tab: TabId) -> ApiResult<Vec<u8>> {
         self.run(
             token,
@@ -688,10 +692,13 @@ impl Host {
             "screenshot",
             &[C::Screenshot],
             Scope::Tab(tab),
-            |_, _| {
-                Err(ApiError::Unsupported(
-                    "screenshots need the renderer, which is not implemented yet",
-                ))
+            |h, _| {
+                let doc = &h.page(tab)?.doc;
+                Ok(
+                    luno_rendering::render_with_layout(doc, SHOT_WIDTH, 1, SHOT_MAX_HEIGHT)
+                        .0
+                        .to_png(),
+                )
             },
         )
     }
@@ -700,7 +707,7 @@ impl Host {
         token: &str,
         now: u64,
         tab: TabId,
-        _el: &str,
+        el: &str,
     ) -> ApiResult<Vec<u8>> {
         self.run(
             token,
@@ -708,10 +715,18 @@ impl Host {
             "screenshot_element",
             &[C::Screenshot],
             Scope::Tab(tab),
-            |_, _| {
-                Err(ApiError::Unsupported(
-                    "screenshots need the renderer, which is not implemented yet",
-                ))
+            |h, _| {
+                let node = h.element(tab, el)?;
+                let doc = &h.page(tab)?.doc;
+                let (canvas, layout) =
+                    luno_rendering::render_with_layout(doc, SHOT_WIDTH, 1, SHOT_MAX_HEIGHT);
+                let b = layout.box_of(node).ok_or_else(|| {
+                    ApiError::NotFound(format!("{el} has no box (not block-level)"))
+                })?;
+                canvas
+                    .crop(b.x, b.y, b.w, b.h)
+                    .map(|c| c.to_png())
+                    .ok_or_else(|| ApiError::NotFound(format!("{el} is outside the rendered area")))
             },
         )
     }

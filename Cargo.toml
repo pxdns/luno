@@ -5,6 +5,8 @@ members = [
   "engine/dom",
   "engine/html",
   "engine/css",
+  "engine/layout",
+  "engine/rendering",
   "engine/security",
   "engine/accessibility",
   "privacy/blocker",

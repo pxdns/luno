@@ -15,6 +15,7 @@ luno-a11y = { path = "../engine/accessibility" }
 luno-blocker = { path = "../privacy/blocker" }
 luno-json = { path = "../util/json" }
 luno-security = { path = "../engine/security" }
+luno-rendering = { path = "../engine/rendering" }
 
 [[bin]]
 name = "luno"

@@ -21,6 +21,7 @@ dependencies = [
  "luno-dom",
  "luno-html",
  "luno-json",
+ "luno-rendering",
  "luno-security",
 ]
 
@@ -34,6 +35,7 @@ dependencies = [
  "luno-browser",
  "luno-html",
  "luno-json",
+ "luno-rendering",
  "luno-security",
 ]
 
@@ -86,6 +88,25 @@ dependencies = [
 [[package]]
 name = "luno-json"
 version = "0.1.0"
+
+[[package]]
+name = "luno-layout"
+version = "0.1.0"
+dependencies = [
+ "luno-css",
+ "luno-dom",
+ "luno-html",
+]
+
+[[package]]
+name = "luno-rendering"
+version = "0.1.0"
+dependencies = [
+ "luno-css",
+ "luno-dom",
+ "luno-html",
+ "luno-layout",
+]
 
 [[package]]
 name = "luno-security"

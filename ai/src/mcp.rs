@@ -294,7 +294,8 @@ impl McpServer {
                 };
                 let args = params.get("arguments").cloned().unwrap_or(Json::obj([]));
                 match self.call(tool, &args, now) {
-                    Ok(text) => rpc_ok(&id, content(text, false)),
+                    Ok(Reply::Text(text)) => rpc_ok(&id, content(text, false)),
+                    Ok(Reply::Png(png)) => rpc_ok(&id, image_content(&png)),
                     Err(CallError::Params(m)) => rpc_err(&id, -32602, &m),
                     // execution failures (including permission denials) are tool errors the model can read
                     Err(CallError::Api(e)) => rpc_ok(&id, content(e.to_string(), true)),
@@ -304,7 +305,7 @@ impl McpServer {
         })
     }
 
-    fn call(&mut self, tool: &Tool, a: &Json, now: u64) -> Result<String, CallError> {
+    fn call(&mut self, tool: &Tool, a: &Json, now: u64) -> Result<Reply, CallError> {
         for (n, ty, req) in tool.params {
             match a.get(n) {
                 None | Some(Json::Null) if *req => {
@@ -331,7 +332,7 @@ impl McpServer {
         let tk = tk.as_str();
         let h = &mut self.host;
         let ok = |r: ApiResult<()>| r.map(|_| "ok".to_string());
-        Ok(match tool.name {
+        Ok(Reply::Text(match tool.name {
             "browser_list_tabs" => h.list_tabs(tk, now)?.to_string(),
             "browser_open_tab" => h.open_tab(tk, now, s("url"), u("space"))?.to_string(),
             "browser_open_terminal" => h.open_terminal(tk, now, u("space"))?.to_string(),
@@ -345,7 +346,7 @@ impl McpServer {
             "browser_type" => ok(h.type_text(tk, now, tab, s("element"), s("text")))?,
             "browser_select" => ok(h.select_option(tk, now, tab, s("element"), s("value")))?,
             "browser_scroll" => ok(h.unsupported_interaction(tk, now, tab, "scroll"))?,
-            "browser_screenshot" => h.screenshot(tk, now, tab).map(|_| String::new())?,
+            "browser_screenshot" => return Ok(Reply::Png(h.screenshot(tk, now, tab)?)),
             "browser_get_page" => h.get_page(tk, now, tab)?.to_string(),
             "browser_get_text" => h.get_text(tk, now, tab)?,
             "browser_get_dom" => h.get_dom(tk, now, tab)?,
@@ -372,8 +373,50 @@ impl McpServer {
                 u("index").unwrap_or(0) as usize,
             ))?,
             other => return Err(CallError::Params(format!("tool not wired: {other}"))),
-        })
+        }))
     }
+}
+
+enum Reply {
+    Text(String),
+    Png(Vec<u8>),
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = u32::from(c[0]) << 16
+            | u32::from(*c.get(1).unwrap_or(&0)) << 8
+            | u32::from(*c.get(2).unwrap_or(&0));
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 {
+            T[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if c.len() > 2 {
+            T[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn image_content(png: &[u8]) -> Json {
+    Json::obj([
+        (
+            "content",
+            Json::arr([Json::obj([
+                ("type", "image".into()),
+                ("data", base64(png).into()),
+                ("mimeType", "image/png".into()),
+            ])]),
+        ),
+        ("isError", false.into()),
+    ])
 }
 
 fn content(text: String, is_error: bool) -> Json {
@@ -604,7 +647,30 @@ mod tests {
             "browser_screenshot",
             Json::obj([("tab", tab.into())]),
         );
-        assert!(is_error(&r));
+        assert!(!is_error(&r));
+        let item = r
+            .get("result")
+            .unwrap()
+            .get("content")
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+            .clone();
+        assert_eq!(item.str_field("type"), Some("image"));
+        assert_eq!(item.str_field("mimeType"), Some("image/png"));
+        assert!(
+            item.str_field("data").unwrap().starts_with("iVBORw0KGgo"),
+            "PNG signature in base64"
+        );
+    }
+
+    #[test]
+    fn base64_matches_rfc4648_vectors() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
     }
 
     #[test]

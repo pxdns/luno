@@ -318,10 +318,10 @@ fn unsupported_things_say_so() {
         Err(ApiError::Unsupported(_))
     ));
     let t1 = session(&mut f, Grant::for_level(Level::ReadOnly));
-    assert!(matches!(
-        f.h.screenshot(&t1, 1, f.tab),
-        Err(ApiError::Unsupported(_))
-    ));
+    let png =
+        f.h.screenshot(&t1, 1, f.tab)
+            .expect("renders with the engine");
+    assert_eq!(&png[1..4], b"PNG");
     let t0 = session(&mut f, Grant::from_caps([C::ReadTabs]));
     assert_eq!(
         denied(f.h.screenshot(&t0, 1, f.tab)),

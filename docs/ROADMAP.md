@@ -7,12 +7,13 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 |---|---|---|
 | HTML tokenizer + tree builder | 🟡 | Real-world documents, implied end tags, raw text, entities, tables. Not the full WHATWG algorithm (no adoption agency / foster parenting / templates / foreign content). |
 | DOM | 🟡 | Arena DOM, mutation, serialization. No events, shadow DOM, custom elements. |
-| CSS | 🟡 | Parser, selectors (type/id/class/attr/`:first-child`, all combinators), specificity, cascade incl. `!important`/inline. No inheritance, computed values, media-query evaluation, `:is/:not/:has`, custom properties. |
+| CSS | 🟡 | Parser, selectors (type/id/class/attr/`:first-child`, all combinators), specificity, cascade incl. `!important`/inline. Inheritance and computed values are done in `engine/layout`. No media-query evaluation, `:is/:not/:has`, custom properties. |
 | Accessibility tree | ✅ | Roles, accessible names (aria-label/labelledby, label, alt, value), hidden-content exclusion via CSS, stable `n<id>` handles, find-by-role/name. |
 | URL / origin | ✅ | Parsing, normalization, userinfo-spoof safe, same-origin, secure-context, relative resolution. No IDNA/punycode, no public-suffix list. |
 | JavaScript engine (parser → bytecode → interpreter → JIT, GC) | ⛔ | Multi-year effort. |
 | WebAssembly | ⛔ | |
-| Layout, paint, display list, raster, compositor, GPU (Metal/D3D/Vulkan) | ⛔ | Blocks screenshots, scrolling, hover/drag, split-view rendering. |
+| Layout, display list, software raster | 🟡 | `engine/layout` + `engine/rendering`: computed style (UA sheet, inheritance, em/rem/%, shorthands), block flow with margin collapsing, inline flow with wrapping and `text-align`, lists, simple tables, single-line flexbox, inline-blocks, form-control and image placeholders. Fixed-advance bitmap font, no image decoding. No floats, positioning, grid, flex-wrap, `calc()`, scrolling, hit-testing. `luno render` and MCP `browser_screenshot` use it. |
+| Compositor, GPU (Metal/D3D/Vulkan) | ⛔ | Rasterisation is CPU-only. |
 | Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | ⛔ | Remote URLs fail with an explicit error; only `file://` loads. |
 | Storage, media, WebRTC/WebGL/WebGPU/WebAudio, Service Workers, IndexedDB | ⛔ | |
 | Process isolation / sandboxing | ⛔ | Designed in docs/ARCHITECTURE.md, nothing to isolate yet. |
@@ -50,7 +51,8 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | Sessions: identity, expiry (24 h cap), scope (Spaces), audit log, revoke, active-agent indicator model | ✅ |
 | Web-origin capability requests | ✅ broker + policy (never Level 4, no opaque origins). ⛔ the in-page JS API that triggers it. |
 | Automation API: tabs, navigation, pages, a11y tree, DOM, text, find, click, type, select, GET forms, Spaces, snapshots, workspace | ✅ |
-| scroll, hover, press_key, drag, screenshot, screenshot_element | 🟡 gated, then return `Unsupported` (need layout/renderer/events) |
+| screenshot | ✅ gated, renders with the software rasteriser (1280 px wide, up to 4096 px tall) |
+| scroll, hover, press_key, drag | 🟡 gated, then return `Unsupported` (need events and scrolling) |
 | MCP server (stdio, tools filtered by grant, same enforcement) | ✅ — verified end-to-end against the real binary |
 | Computer use (mouse/keyboard/apps/windows/fs, app + path allow-lists) | 🟡 authorization complete; **no platform backend** (`NullBackend` refuses) |
 | Permission/approval *UI* | ⛔ (CLI flags today) |
@@ -67,6 +69,6 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 ## Suggested order
 1. Window shell + sidebar/tabs UI on a native toolkit, driving the existing `browser` crate (unblocks UI review).
 2. Networking (HTTP/1.1 + TLS) behind `PageSource`, wire in the blocker.
-3. Layout + paint + software raster → screenshots, scroll, hover, split view.
+3. ~~Layout + paint + software raster → screenshots~~ (first version done) → scrolling, hit-testing, hover, split-view rendering, real fonts, images.
 4. JS engine (interpreter first), then DOM bindings, then JIT.
 5. Terminal PTY backend; platform computer-use backends.

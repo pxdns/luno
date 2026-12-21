@@ -132,8 +132,8 @@
     <div class="sec-h"><span class="lab">Engine</span><h2>An independent engine, mostly still to be written.</h2></div>
     <div class="pair">
       <div>
-        <p class="lede">The goal is a browser engine that isn't Chromium, WebKit or Gecko: HTML, CSS, JavaScript, WebAssembly, layout, GPU rendering, networking. Today the parts that exist are the ones that don't need pixels.</p>
-        <p class="lede">So luno can't load a website. Remote URLs fail with an explicit error, and local files open as text and an accessibility outline. The table says what is done and what isn't.</p>
+        <p class="lede">The goal is a browser engine that isn't Chromium, WebKit or Gecko: HTML, CSS, JavaScript, WebAssembly, layout, GPU rendering, networking. Today it can lay out simple pages and paint them in software, and not much more.</p>
+        <p class="lede">So luno can't load a website. Remote URLs fail with an explicit error, and local files open as text and an accessibility outline, and <span class="mono">luno render</span> can rasterise them. The table says what is done and what isn't.</p>
         <ul class="note" style="padding-left:1.1em;margin-top:22px">
           <li>No third-party crates, so the whole engine is auditable.</li>
           <li><span class="mono">unsafe</span> is forbidden until a JIT or FFI crate opts out explicitly.</li>
@@ -154,20 +154,21 @@
               ▼
    engine: html → dom → css → accessibility
            security (url · origin)
-           js · wasm · layout · paint
-           net · media · gpu    ← not yet</pre>
+           layout → rendering (software)
+           js · wasm · net · media · gpu
+                                ← not yet</pre>
     </div>
     <table class="t" style="margin-top:44px">
       <thead><tr><th>Area</th><th>State</th><th>Where it stands</th></tr></thead>
       <tbody>
         <tr><td>HTML parser</td><td><span class="st part"><i></i>Partial</span></td><td>Real documents, implied end tags, tables, entities. Not the full WHATWG algorithm.</td></tr>
         <tr><td>DOM</td><td><span class="st part"><i></i>Partial</span></td><td>Arena DOM, mutation, serialization. No events, shadow DOM or custom elements.</td></tr>
-        <tr><td>CSS</td><td><span class="st part"><i></i>Partial</span></td><td>Parser, selectors, specificity, cascade. No inheritance, computed values or media queries.</td></tr>
+        <tr><td>CSS</td><td><span class="st part"><i></i>Partial</span></td><td>Parser, selectors, specificity, cascade. Inheritance and computed values live in the layout crate. No media queries, custom properties or :is/:not/:has.</td></tr>
         <tr><td>Accessibility tree</td><td><span class="st done"><i></i>Done</span></td><td>Roles, names, hidden-content rules, stable node handles.</td></tr>
         <tr><td>URL and origin</td><td><span class="st done"><i></i>Done</span></td><td>Parsing, same-origin, userinfo-spoof safe. No IDNA or public-suffix list.</td></tr>
         <tr><td>JavaScript</td><td><span class="st"><i></i>Not started</span></td><td>Parser, bytecode, interpreter, then a JIT and GC. Years of work.</td></tr>
         <tr><td>WebAssembly</td><td><span class="st"><i></i>Not started</span></td><td></td></tr>
-        <tr><td>Layout, paint, raster</td><td><span class="st"><i></i>Not started</span></td><td>Blocks scrolling, hover and real split-view rendering.</td></tr>
+        <tr><td>Layout and raster</td><td><span class="st part"><i></i>Partial</span></td><td>Block and inline flow, margin collapsing, lists, simple tables, single-line flex; CPU-only with a bitmap font and no images. No floats, positioning, grid or scrolling. <span class="mono">luno render</span> and MCP screenshots use it.</td></tr>
         <tr><td>GPU, WebGL, WebGPU</td><td><span class="st"><i></i>Not started</span></td><td>Metal, Direct3D and Vulkan backends are the plan.</td></tr>
         <tr><td>Networking and TLS</td><td><span class="st"><i></i>Not started</span></td><td>Only <span class="mono">file://</span> loads. <span class="mono">PageSource</span> is the seam where the network lands.</td></tr>
         <tr><td>Web Platform Tests</td><td><span class="st"><i></i>Not run</span></td><td>There's nothing to run them against yet, so there is no CI job pretending otherwise.</td></tr>
@@ -203,7 +204,7 @@
     <div class="sec-h"><span class="lab">Source</span><h2>Everything is in one repository.</h2></div>
     <div class="cols3">
       <div><h3>Tests</h3><ul>
-        <li>104 Rust tests, run by <span class="mono">./scripts/test</span> with formatting and Clippy at deny-warnings.</li>
+        <li>145 Rust tests, run by <span class="mono">./scripts/test</span> with formatting and Clippy at deny-warnings.</li>
         <li>40 Playwright checks drive the real shell: Spaces, drag and drop, themes, persistence across restarts, keyboard use.</li>
         <li>A policy check fails the build on any third-party crate or <span class="mono">unsafe</span>.</li></ul></div>
       <div><h3>CI</h3><ul>

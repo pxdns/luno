@@ -17,6 +17,8 @@ Commands:
   version                          Print version
   a11y <file.html>                 Print the accessibility tree of an HTML file
   text <file.html>                 Print the visible text of an HTML file
+  render <file.html> <out.png> [--width N] [--height N]
+                                   Lay out and rasterise an HTML file with the luno engine (PNG)
   blocker <list> <url> [--source HOST] [--type script|image|...]
                                    Check a request against a filter list
   shell [--port N] [--assets DIR] [--config DIR] [file.html...]
@@ -146,6 +148,27 @@ fn real_main(args: Vec<String>) -> Result<(), String> {
         Some("text") => {
             let doc = luno_html::parse(&read(args.get(1).ok_or("usage: luno text <file.html>")?)?);
             println!("{}", doc.visible_text(doc.root()));
+        }
+        Some("render") => {
+            let (Some(input), Some(out)) = (args.get(1), args.get(2)) else {
+                return Err(
+                    "usage: luno render <file.html> <out.png> [--width N] [--height N]".into(),
+                );
+            };
+            let num = |name: &str, default: u32| -> Result<u32, String> {
+                match flag(&args, name) {
+                    None => Ok(default),
+                    Some(v) => v
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|n| (1..=8192).contains(n))
+                        .ok_or_else(|| format!("bad {name} (1..=8192)")),
+                }
+            };
+            let doc = luno_html::parse(&read(input)?);
+            let canvas = luno_rendering::render(&doc, num("--width", 1024)?, num("--height", 1)?);
+            std::fs::write(out, canvas.to_png()).map_err(|e| format!("{out}: {e}"))?;
+            println!("{out}: {}x{}", canvas.width, canvas.height);
         }
         Some("blocker") => {
             let (list, url) = (args.get(1), args.get(2));
