@@ -34,6 +34,7 @@ dependencies = [
  "luno-browser",
  "luno-html",
  "luno-json",
+ "luno-security",
 ]
 
 [[package]]

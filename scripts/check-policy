@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-members=$(grep -E '^name = "luno-' Cargo.lock | wc -l | tr -d ' ')
+members=$(grep -cE '^name = "luno-' Cargo.lock | tr -d ' ')
 total=$(grep -c '^name = ' Cargo.lock | tr -d ' ')
 if [ "$members" != "$total" ]; then
   echo "policy: third-party crates found in Cargo.lock (luno-*: $members, total: $total)" >&2

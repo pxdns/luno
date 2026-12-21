@@ -69,7 +69,7 @@ fn page(dir: &std::path::Path) -> String {
         "<title>Other</title><p>second page</p>",
     )
     .unwrap();
-    format!("file://{}", p.display())
+    luno_security::Url::from_file_path(&p)
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {

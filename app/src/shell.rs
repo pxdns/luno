@@ -80,7 +80,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
     for f in files {
         let abs = std::fs::canonicalize(f).map_err(|e| format!("{f}: {e}"))?;
         browser
-            .open_tab(home, &format!("file://{}", abs.display()))
+            .open_tab(home, &luno_security::Url::from_file_path(&abs))
             .map_err(|e| e.to_string())?;
     }
     if files.is_empty() && browser.space_tabs(home).map_or(true, <[_]>::is_empty) {

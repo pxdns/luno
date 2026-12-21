@@ -31,6 +31,29 @@ pub fn default_port(scheme: &str) -> Option<u16> {
 }
 
 impl Url {
+    /// Builds a `file://` URL from a filesystem path. Windows paths become
+    /// `file:///C:/dir/x.html` (verbatim `\\?\` prefix and backslashes handled).
+    pub fn from_file_path(path: &std::path::Path) -> String {
+        let raw = path.to_string_lossy();
+        let raw = raw.strip_prefix(r"\\?\").unwrap_or(&raw).replace('\\', "/");
+        if raw.starts_with('/') {
+            format!("file://{raw}")
+        } else {
+            format!("file:///{raw}")
+        }
+    }
+
+    /// The filesystem path of a `file` URL, undoing the leading slash that
+    /// precedes a Windows drive letter.
+    pub fn file_system_path(&self) -> String {
+        let b = self.path.as_bytes();
+        if b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b':' {
+            self.path[1..].to_string()
+        } else {
+            self.path.clone()
+        }
+    }
+
     pub fn parse(input: &str) -> Result<Url, UrlError> {
         let s = input.trim();
         if s.is_empty() {

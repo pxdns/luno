@@ -61,7 +61,10 @@ pub struct FilePageSource;
 impl PageSource for FilePageSource {
     fn fetch(&self, url: &Url) -> Result<String, String> {
         match url.scheme.as_str() {
-            "file" => std::fs::read_to_string(&url.path).map_err(|e| format!("{}: {e}", url.path)),
+            "file" => {
+                let path = url.file_system_path();
+                std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))
+            }
             "about" if url.path == "blank" => Ok(String::new()),
             s => Err(format!(
                 "the networking stack is not implemented yet ({s}:// cannot be fetched)"
