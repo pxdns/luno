@@ -49,8 +49,12 @@ pub struct Download {
     max: usize,
     mode: Mode,
     written: usize,
+    /// Bytes already on disk from an earlier attempt (resume).
+    base: u64,
     total: Option<u64>,
     pub status: u16,
+    /// ETag (strong) or Last-Modified of the response, for If-Range on resume.
+    pub validator: Option<String>,
     /// Return false to cancel the download.
     progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
 }
@@ -70,13 +74,21 @@ impl Download {
             max,
             mode: Mode::Pending,
             written: 0,
+            base: 0,
             total: None,
             status: 0,
+            validator: None,
             progress,
         }
     }
-    pub fn finish(self) -> usize {
-        self.written
+    /// Continue a previous attempt whose `<dest>.part` holds `base` bytes.
+    pub fn resuming(mut self, base: u64) -> Download {
+        self.base = base;
+        self
+    }
+    /// Total bytes now on disk (resumed prefix plus this response).
+    pub fn finish(&self) -> u64 {
+        self.base + self.written as u64
     }
 }
 
@@ -96,25 +108,59 @@ impl BodySink for Download {
                 "server compressed a download we asked to be identity".into(),
             ));
         }
-        self.mode = if (200..300).contains(&status) {
+        let hdr = |n: &str| {
+            headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(n))
+                .map(|(_, v)| v.trim().to_string())
+        };
+        self.mode = if status == 206 && self.base > 0 {
+            // Content-Range: bytes START-END/TOTAL; START must be where we stopped.
+            let cr = hdr("content-range").unwrap_or_default();
+            let rest = cr.strip_prefix("bytes ").unwrap_or("");
+            let (range, total) = rest.split_once('/').unwrap_or((rest, ""));
+            let start = range.split('-').next().and_then(|v| v.parse::<u64>().ok());
+            if start != Some(self.base) {
+                return Err(NetError::Protocol(format!(
+                    "server resumed at the wrong offset ({cr:?})"
+                )));
+            }
+            self.total = total.parse().ok().or(self.total.map(|t| t + self.base));
+            let f = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&self.part)
+                .map_err(|e| NetError::Io(format!("{}: {e}", self.part.display())))?;
+            Mode::File(f)
+        } else if (200..300).contains(&status) {
+            // A plain 200 to a ranged request means "start over".
+            self.base = 0;
             let f = std::fs::File::create(&self.part)
                 .map_err(|e| NetError::Io(format!("{}: {e}", self.part.display())))?;
             Mode::File(f)
         } else {
             Mode::Discard
         };
+        if (200..300).contains(&status) {
+            self.validator = hdr("etag")
+                .filter(|e| !e.starts_with("W/"))
+                .or_else(|| hdr("last-modified"));
+        }
         Ok(())
     }
     fn write(&mut self, data: &[u8]) -> Result<(), NetError> {
         match &mut self.mode {
             Mode::File(f) => {
-                if self.written.saturating_add(data.len()) > self.max {
+                if (self.base as usize)
+                    .saturating_add(self.written)
+                    .saturating_add(data.len())
+                    > self.max
+                {
                     return Err(NetError::TooLarge(self.max));
                 }
                 f.write_all(data)
                     .map_err(|e| NetError::Io(format!("disk write failed: {e}")))?;
                 self.written += data.len();
-                if !(self.progress)(self.written as u64, self.total) {
+                if !(self.progress)(self.base + self.written as u64, self.total) {
                     return Err(NetError::Cancelled);
                 }
             }

@@ -15,7 +15,14 @@ struct Mcp {
 }
 impl Mcp {
     fn start(args: &[&str]) -> Mcp {
-        let mut child = luno()
+        Mcp::start_in(args, None)
+    }
+    fn start_in(args: &[&str], config: Option<&std::path::Path>) -> Mcp {
+        let mut cmd = luno();
+        if let Some(c) = config {
+            cmd.env("LUNO_CONFIG_DIR", c);
+        }
+        let mut child = cmd
             .arg("mcp")
             .args(args)
             .stdin(Stdio::piped())
@@ -230,4 +237,35 @@ fn a11y_and_blocker_subcommands() {
     assert!(luno().arg("version").output().unwrap().status.success());
     assert!(!luno().arg("nonsense").output().unwrap().status.success());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn agents_see_download_metadata_only_with_the_downloads_grant() {
+    let dir = tmp("dl-mcp");
+    let cfg = dir.join("cfg");
+    std::fs::create_dir_all(&cfg).unwrap();
+    std::fs::write(
+        cfg.join("downloads.json"),
+        r#"{"version":1,"locked_spaces":[9],"items":[
+ {"id":1,"name":"report.pdf","state":"done","path":"/home/me/secret/report.pdf","url":"https://a.test/report.pdf","space":1,"space_name":"Work","sha256":"abababababababababababababababababababababababababababababababab","bytes":10,"started":5},
+ {"id":2,"name":"private.pdf","state":"done","path":"/x","url":"https://b.test/p.pdf","space":9,"space_name":"Vault","sha256":"","bytes":1,"started":6}]}"#,
+    )
+    .unwrap();
+    // Read-only grant: the tool is not offered and calling it is refused.
+    let mut ro = Mcp::start_in(&["--grant", "read"], Some(&cfg));
+    ro.call("initialize", Json::obj([]));
+    let tools = ro.call("tools/list", Json::obj([])).to_string();
+    assert!(!tools.contains("downloads_list"), "{tools}");
+    drop(ro);
+    // With the explicit grant: metadata of the visible download only.
+    let mut m = Mcp::start_in(&["--grant", "read,downloads"], Some(&cfg));
+    m.call("initialize", Json::obj([]));
+    let (err, out) = m.tool("downloads_list", Json::obj([]));
+    assert!(!err, "{out}");
+    assert!(
+        out.contains("report.pdf") && out.contains("a.test"),
+        "{out}"
+    );
+    assert!(!out.contains("private.pdf"), "locked Space hidden: {out}");
+    assert!(!out.contains("/home/me"), "paths are never exposed: {out}");
 }

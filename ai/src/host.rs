@@ -111,9 +111,24 @@ const MAX_TEXT: usize = 200_000;
 const SHOT_WIDTH: u32 = 1280;
 const SHOT_MAX_HEIGHT: u32 = 4096;
 
+/// Read-only view of the user's finished downloads (metadata only: names,
+/// sizes, checksums, sources; never file contents).
+pub trait DownloadSource {
+    fn list(&self) -> Json;
+}
+
+/// No downloads available (the default).
+pub struct NoDownloads;
+impl DownloadSource for NoDownloads {
+    fn list(&self) -> Json {
+        Json::arr([])
+    }
+}
+
 pub struct Host {
     pub browser: Browser,
     pub ai: AiControl,
+    pub downloads: Box<dyn DownloadSource>,
     source: Box<dyn PageSource>,
     pages: HashMap<TabId, PageState>,
 }
@@ -161,6 +176,7 @@ impl Host {
         Host {
             browser,
             ai: AiControl::new(),
+            downloads: Box::new(NoDownloads),
             source,
             pages: HashMap::new(),
         }
@@ -1055,6 +1071,20 @@ impl Host {
                 .join("&"),
         );
         Ok(u.to_string())
+    }
+
+    // ------------------------------------------------------------ downloads
+    /// Finished downloads (metadata only). Needs the level-3 `downloads`
+    /// grant; every call is written to the audit log like any other tool.
+    pub fn list_downloads(&mut self, token: &str, now: u64) -> ApiResult<Json> {
+        self.run(
+            token,
+            now,
+            "list_downloads",
+            &[C::Downloads],
+            Scope::Global,
+            |h, _| Ok(h.downloads.list()),
+        )
     }
 
     // ------------------------------------------------------------ spaces

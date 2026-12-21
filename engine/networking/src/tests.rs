@@ -735,3 +735,165 @@ fn download_can_be_cancelled_and_cleans_up() {
     assert!(matches!(r, Err(NetError::Cancelled)), "{r:?}");
     assert!(!dest.exists() && !d.join("c.bin.part").exists());
 }
+
+/// A server that honours Range/If-Range for one resource.
+fn range_server(
+    payload: Vec<u8>,
+    etag: &'static str,
+    conns: usize,
+) -> (u16, mpsc::Receiver<String>) {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        for _ in 0..conns {
+            let Ok((mut c, _)) = l.accept() else { return };
+            let mut got = Vec::new();
+            let mut b = [0u8; 1024];
+            while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                match c.read(&mut b) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => got.extend_from_slice(&b[..n]),
+                }
+            }
+            let head = String::from_utf8_lossy(&got).into_owned();
+            let get = |n: &str| {
+                head.lines()
+                    .find_map(|l| l.strip_prefix(&format!("{n}: ")).map(str::to_string))
+            };
+            let range = get("Range").and_then(|r| {
+                r.strip_prefix("bytes=")?
+                    .strip_suffix('-')?
+                    .parse::<usize>()
+                    .ok()
+            });
+            let ok_range = range.is_some() && get("If-Range").as_deref() == Some(etag);
+            let _ = tx.send(head.clone());
+            let out = if ok_range {
+                let n = range.unwrap();
+                let mut v = format!(
+                    "HTTP/1.1 206 Partial Content\r\nETag: {etag}\r\nContent-Range: bytes {n}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len() - 1,
+                    payload.len(),
+                    payload.len() - n
+                )
+                .into_bytes();
+                v.extend_from_slice(&payload[n..]);
+                v
+            } else {
+                let mut v = format!(
+                    "HTTP/1.1 200 OK\r\nETag: {etag}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                )
+                .into_bytes();
+                v.extend_from_slice(&payload);
+                v
+            };
+            let _ = c.write_all(&out);
+            thread::sleep(Duration::from_millis(30));
+        }
+    });
+    (port, rx)
+}
+
+#[test]
+fn cancelled_download_resumes_with_range_and_if_range() {
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 253) as u8).collect();
+    let (port, rx) = range_server(payload.clone(), "\"v1\"", 2);
+    let d = tmpdir("resume");
+    let dest = d.join("r.bin");
+    let url = format!("http://127.0.0.1:{port}/r");
+    let c = Client::new();
+    let mut rs = Resume {
+        keep_part: true,
+        ..Default::default()
+    };
+    let r = c.download_resumable(
+        &url,
+        &dest,
+        1 << 24,
+        &local(),
+        Box::new(|n, _| n < 50_000),
+        &mut rs,
+    );
+    assert!(matches!(r, Err(NetError::Cancelled)), "{r:?}");
+    assert!(rs.offset >= 50_000 && rs.offset < 300_000, "{}", rs.offset);
+    assert_eq!(rs.validator.as_deref(), Some("\"v1\""));
+    assert!(
+        d.join("r.bin.part").exists(),
+        "partial file kept for resume"
+    );
+    assert!(!rx.recv().unwrap().contains("Range:"));
+    let first = rs.offset;
+
+    let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let s2 = seen.clone();
+    let info = c
+        .download_resumable(
+            &url,
+            &dest,
+            1 << 24,
+            &local(),
+            Box::new(move |n, t| {
+                s2.lock().unwrap().push((n, t));
+                true
+            }),
+            &mut rs,
+        )
+        .unwrap();
+    let head = rx.recv().unwrap();
+    assert!(head.contains(&format!("Range: bytes={first}-")), "{head}");
+    assert!(head.contains("If-Range: \"v1\""));
+    assert!(info.saved && info.status == 206);
+    assert_eq!(info.bytes, payload.len() as u64);
+    assert_eq!(std::fs::read(&dest).unwrap(), payload);
+    let seen = seen.lock().unwrap();
+    assert!(
+        seen[0].0 > first,
+        "progress continues from the resumed offset"
+    );
+    assert_eq!(
+        seen.last().unwrap(),
+        &(payload.len() as u64, Some(payload.len() as u64))
+    );
+}
+
+#[test]
+fn resume_restarts_when_the_file_changed() {
+    let payload: Vec<u8> = vec![9u8; 120_000];
+    // The server's validator differs from the one we saved, so it answers 200.
+    let (port, rx) = range_server(payload.clone(), "\"v2\"", 1);
+    let d = tmpdir("changed");
+    let dest = d.join("c.bin");
+    std::fs::write(d.join("c.bin.part"), vec![1u8; 40_000]).unwrap();
+    let mut rs = Resume {
+        keep_part: true,
+        offset: 40_000,
+        validator: Some("\"v1\"".into()),
+    };
+    let info = Client::new()
+        .download_resumable(
+            &format!("http://127.0.0.1:{port}/c"),
+            &dest,
+            1 << 24,
+            &local(),
+            Box::new(|_, _| true),
+            &mut rs,
+        )
+        .unwrap();
+    assert!(rx.recv().unwrap().contains("If-Range: \"v1\""));
+    assert_eq!(info.status, 200);
+    assert_eq!(
+        std::fs::read(&dest).unwrap(),
+        payload,
+        "stale prefix discarded"
+    );
+}
+
+#[test]
+fn response_reports_connection_info() {
+    let (p, _rx) = serve(vec![http("200 OK", "", b"x")]);
+    let r = get(&format!("http://127.0.0.1:{p}/"), &local()).unwrap();
+    assert_eq!(r.conn.http, "HTTP/1.1");
+    assert!(r.conn.tls.is_none() && r.conn.cipher.is_none());
+}

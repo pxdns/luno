@@ -98,6 +98,9 @@ fn run_mcp(args: &[String]) -> Result<(), String> {
     eprintln!("session expires in {ttl}s; revoke by stopping this process");
 
     let mut host = Host::new(Browser::new("Default"), Box::new(FilePageSource));
+    host.downloads = Box::new(downloads::FileDownloads(
+        shell::default_config().join("downloads.json"),
+    ));
     let token = host
         .ai
         .start_session("MCP client", AgentKind::Mcp, grant, now(), ttl);

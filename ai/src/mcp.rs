@@ -133,6 +133,12 @@ pub const TOOLS: &[Tool] = &[
         params: &[TAB, ("role", "string", false), ("name", "string", false)],
     },
     Tool {
+        name: "downloads_list",
+        description: "List the user's finished downloads: name, size, SHA-256, source address, time and Space. Metadata only; file contents are never exposed. Downloads in locked Spaces are omitted.",
+        caps: &[C::Downloads],
+        params: &[],
+    },
+    Tool {
         name: "space_list",
         description: "List Spaces (locked Spaces show no contents).",
         caps: &[C::ReadTabs],
@@ -356,6 +362,7 @@ impl McpServer {
                 h.find_element(tk, now, tab, opt("role"), opt("name"))?
                     .to_string()
             }
+            "downloads_list" => h.list_downloads(tk, now)?.to_string(),
             "space_list" => h.list_spaces(tk, now)?.to_string(),
             "space_create" => h.create_space(tk, now, s("name"))?.to_string(),
             "space_switch" => ok(h.switch_space(tk, now, u("space").unwrap_or(0)))?,
@@ -681,5 +688,45 @@ mod tests {
         assert!(names(&rpc(&mut s, "tools/list", Json::Null)).is_empty());
         let r = call(&mut s, "browser_list_tabs", Json::obj([]));
         assert!(is_error(&r) && text(&r).contains("revoked"));
+    }
+
+    struct Fake;
+    impl crate::host::DownloadSource for Fake {
+        fn list(&self) -> Json {
+            Json::arr([Json::obj([
+                ("name", "luno.dmg".into()),
+                ("sha256", "ab".repeat(32).into()),
+            ])])
+        }
+    }
+
+    #[test]
+    fn downloads_need_their_own_level3_grant_and_are_audited() {
+        // Level 2 does not include downloads: the tool is not even listed.
+        let mut s = server(Grant::for_level(Level::Interact));
+        s.host.downloads = Box::new(Fake);
+        assert!(
+            !names(&rpc(&mut s, "tools/list", Json::obj([]))).contains(&"downloads_list".into())
+        );
+        let r = call(&mut s, "downloads_list", Json::obj([]));
+        assert!(is_error(&r) || r.get("error").is_some(), "{r:?}");
+        // With the explicit grant the metadata is returned.
+        let mut s = server(Grant::for_level(Level::Interact).with(C::Downloads));
+        s.host.downloads = Box::new(Fake);
+        assert!(
+            names(&rpc(&mut s, "tools/list", Json::obj([]))).contains(&"downloads_list".into())
+        );
+        let r = call(&mut s, "downloads_list", Json::obj([]));
+        assert!(!is_error(&r));
+        assert!(text(&r).contains("luno.dmg") && text(&r).contains(&"ab".repeat(32)));
+        let tok = s.token.clone();
+        let actions = &s.host.ai.session(&tok).unwrap().actions;
+        assert!(
+            actions
+                .iter()
+                .any(|a| a.tool == "list_downloads"
+                    && a.outcome == crate::sessions::Outcome::Allowed),
+            "recorded in the audit log"
+        );
     }
 }

@@ -125,6 +125,15 @@ fn tls13_ecdsa_leaf() {
     let r = get(&format!("https://127.0.0.1:{p}/hello.txt"), &opts(true)).unwrap();
     assert_eq!(r.status, 200);
     assert!(r.text().contains("hello over tls"), "{}", r.text());
+    assert_eq!(r.conn.tls.as_deref(), Some("TLS 1.3"));
+    assert!(
+        r.conn
+            .cipher
+            .as_deref()
+            .is_some_and(|c| c.starts_with("TLS13_")),
+        "{:?}",
+        r.conn
+    );
 }
 
 #[test]
@@ -144,6 +153,7 @@ fn tls12_works_too() {
     let (_s, p) = need!(start("leaf.pem", "leaf.key", "-tls1_2", &[]));
     let r = get(&format!("https://127.0.0.1:{p}/hello.txt"), &opts(true)).unwrap();
     assert!(r.text().contains("hello over tls"));
+    assert_eq!(r.conn.tls.as_deref(), Some("TLS 1.2"));
 }
 
 #[test]

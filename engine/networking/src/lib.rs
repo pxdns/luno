@@ -111,6 +111,17 @@ impl Default for Options {
     }
 }
 
+/// How the response travelled: shown to the user as provenance.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ConnInfo {
+    /// "HTTP/1.1" or "h2".
+    pub http: String,
+    /// "TLS 1.3", "TLS 1.2" or None for plain http.
+    pub tls: Option<String>,
+    /// Negotiated cipher suite, e.g. "TLS13_AES_128_GCM_SHA256".
+    pub cipher: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Response {
     pub url: Url,
@@ -118,6 +129,7 @@ pub struct Response {
     pub reason: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    pub conn: ConnInfo,
 }
 
 impl Response {
@@ -176,6 +188,16 @@ pub fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct Resume {
+    /// Keep `<dest>.part` on error/cancel so the transfer can continue.
+    pub keep_part: bool,
+    /// Set by the call: bytes on disk so far.
+    pub offset: u64,
+    /// Set by the call: ETag/Last-Modified to send as If-Range.
+    pub validator: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct DownloadInfo {
     pub status: u16,
@@ -184,6 +206,8 @@ pub struct DownloadInfo {
     /// A sanitised file name suggested by the server or URL.
     pub filename: String,
     pub saved: bool,
+    /// How the final response travelled (protocol, TLS version, cipher).
+    pub conn: ConnInfo,
 }
 
 /// One browsing session's network state: cookies, HTTP cache and HSTS.
@@ -271,17 +295,51 @@ impl Client {
         opts: &Options,
         progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
     ) -> Result<DownloadInfo, NetError> {
+        self.download_resumable(url, dest, max_bytes, opts, progress, &mut Resume::default())
+    }
+
+    /// Like [`Client::download`], but an interrupted or paused transfer can
+    /// continue. With `resume.keep_part`, errors (including cancellation)
+    /// leave `<dest>.part` in place and record the validator; a later call
+    /// with the same `Resume` sends `Range` + `If-Range` and appends. If the
+    /// server ignores the range or the file changed it restarts from zero.
+    pub fn download_resumable(
+        &self,
+        url: &str,
+        dest: &std::path::Path,
+        max_bytes: usize,
+        opts: &Options,
+        progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
+        resume: &mut Resume,
+    ) -> Result<DownloadInfo, NetError> {
         let mut sink = Download::new(dest, max_bytes, progress);
         let part = sink.part.clone();
-        let resp = match self.fetch(url, opts, Some(&mut sink)) {
+        let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+        let mut opts = opts.clone();
+        match (have, resume.validator.clone()) {
+            (n, Some(v)) if n > 0 && resume.keep_part => {
+                sink = sink.resuming(n);
+                opts.headers.push(("Range".into(), format!("bytes={n}-")));
+                opts.headers.push(("If-Range".into(), v));
+            }
+            _ => {
+                let _ = std::fs::remove_file(&part);
+            }
+        }
+        let result = self.fetch(url, &opts, Some(&mut sink));
+        resume.validator = sink.validator.clone().or(resume.validator.take());
+        resume.offset = sink.finish();
+        let resp = match result {
             Ok(r) => r,
             Err(e) => {
-                let _ = std::fs::remove_file(&part);
+                if !(resume.keep_part && resume.validator.is_some()) {
+                    let _ = std::fs::remove_file(&part);
+                }
                 return Err(e);
             }
         };
         let saved = (200..300).contains(&resp.status);
-        let bytes = sink.finish() as u64;
+        let bytes = sink.finish();
         if saved {
             let _ = std::fs::remove_file(dest);
             if let Err(e) = std::fs::rename(&part, dest) {
@@ -290,10 +348,13 @@ impl Client {
             }
         } else {
             let _ = std::fs::remove_file(&part);
+            resume.offset = 0;
+            resume.validator = None;
         }
         Ok(DownloadInfo {
             status: resp.status,
             filename: suggested_filename(resp.header("content-disposition"), &resp.url.path),
+            conn: resp.conn.clone(),
             url: resp.url,
             bytes,
             saved,
@@ -592,6 +653,10 @@ fn request_once(
         }
     }
     let mut is_h2 = false;
+    let mut info = ConnInfo {
+        http: "HTTP/1.1".into(),
+        ..Default::default()
+    };
     let conn: Box<dyn Conn> = if https {
         stream
             .set_read_timeout(Some(remaining(deadline)?))
@@ -611,6 +676,14 @@ fn request_once(
             })?;
         }
         is_h2 = c.alpn_protocol() == Some(b"h2".as_slice());
+        info.tls = c.protocol_version().map(|v| match v {
+            rustls::ProtocolVersion::TLSv1_3 => "TLS 1.3".to_string(),
+            rustls::ProtocolVersion::TLSv1_2 => "TLS 1.2".to_string(),
+            other => format!("{other:?}"),
+        });
+        info.cipher = c
+            .negotiated_cipher_suite()
+            .map(|s| format!("{:?}", s.suite()));
         Box::new(rustls::StreamOwned::new(c, stream))
     } else {
         Box::new(stream)
@@ -659,12 +732,16 @@ fn request_once(
             !k.eq_ignore_ascii_case("content-encoding") && !k.eq_ignore_ascii_case("content-length")
         });
     }
+    if is_h2 {
+        info.http = "h2".into();
+    }
     Ok(Response {
         url: url.clone(),
         status,
         reason,
         headers,
         body,
+        conn: info,
     })
 }
 

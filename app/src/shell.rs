@@ -102,6 +102,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
             .open_tab(home, "about:newtab")
             .map_err(|e| e.to_string())?;
     }
+    let downloads_file = config.join("downloads.json");
     let mut sh = Shell {
         browser,
         token: token(),
@@ -110,7 +111,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         config,
         net: Arc::default(),
         client: Arc::new(luno_networking::Client::new()),
-        downloads: Default::default(),
+        downloads: crate::downloads::Downloads::open(downloads_file),
     };
     if let Ok(t) = std::fs::read_to_string(sh.config.join("cookies.txt")) {
         sh.client.import_cookies(&t);
@@ -630,7 +631,27 @@ impl Shell {
     // ---------- state ----------
     /// Remote pages are fetched on a background thread so a slow server can
     /// never freeze the shell; the UI polls while a page reports "loading".
-    fn remote_view(&self, url: &str) -> Json {
+    fn space_info(&self, id: SpaceId) -> (u64, String) {
+        let name = self
+            .browser
+            .spaces
+            .iter()
+            .find(|s| s.id == id)
+            .map_or("Space".to_string(), |s| s.name.clone());
+        (id, name)
+    }
+
+    fn space_of_tab(&self, t: TabId) -> (u64, String) {
+        let id = self
+            .browser
+            .spaces
+            .iter()
+            .find(|s| s.tabs.iter().any(|x| x.id == t))
+            .map_or(self.browser.active_space, |s| s.id);
+        self.space_info(id)
+    }
+
+    fn remote_view(&self, url: &str, space: (u64, String)) -> Json {
         const MAX_LOADING: usize = 8;
         let kind = |k: &str| ("kind", Json::Str(k.into()));
         let mut net = self.net.lock().unwrap();
@@ -678,7 +699,7 @@ impl Shell {
             save_private(&config.join("http-cache.bin"), &client.export_cache());
             let to_download = |why: &str| {
                 let dir = crate::downloads::download_dir(&config);
-                downloads.start(Arc::clone(&client), dir, url.clone());
+                downloads.start(Arc::clone(&client), dir, space.clone(), url.clone());
                 Json::obj([
                     ("kind", Json::Str("download".into())),
                     ("message", Json::Str(why.into())),
@@ -730,7 +751,7 @@ impl Shell {
         }
         let Some(path) = t.url.strip_prefix("file://") else {
             if t.url.starts_with("http://") || t.url.starts_with("https://") {
-                return self.remote_view(&t.url);
+                return self.remote_view(&t.url, self.space_of_tab(t.id));
             }
             return err(format!("Can't load {}: unsupported address.", t.url));
         };
@@ -793,6 +814,8 @@ impl Shell {
 
     fn state(&self) -> Json {
         let b = &self.browser;
+        self.downloads
+            .set_locked(b.spaces.iter().filter(|s| s.locked).map(|s| s.id).collect());
         let spaces = b.spaces.iter().filter(|s| !s.archived).map(|s| {
             let tabs: Vec<Json> = if s.locked {
                 vec![]
@@ -972,8 +995,40 @@ impl Shell {
                     return Err("Only http and https addresses can be downloaded.".into());
                 }
                 let dir = crate::downloads::download_dir(&self.config);
-                self.downloads.start(Arc::clone(&self.client), dir, url);
+                let space = self.space_info(sp);
+                self.downloads
+                    .start(Arc::clone(&self.client), dir, space, url);
                 Ok(())
+            }
+            "pause_download" => {
+                self.downloads.pause(num("id")?);
+                Ok(())
+            }
+            "resume_download" => {
+                let dir = crate::downloads::download_dir(&self.config);
+                self.downloads
+                    .resume(Arc::clone(&self.client), dir, num("id")?);
+                Ok(())
+            }
+            "keep_download" => {
+                let dir = crate::downloads::download_dir(&self.config);
+                Ok(self.downloads.keep(num("id")?, &dir)?)
+            }
+            "discard_download" => Ok(self.downloads.discard(num("id")?)?),
+            "move_download" => {
+                let dir = crate::downloads::download_dir(&self.config);
+                let target = num("space")?;
+                if !self
+                    .browser
+                    .spaces
+                    .iter()
+                    .any(|s| s.id == target && !s.locked)
+                {
+                    return Err("No such Space, or it is locked.".into());
+                }
+                Ok(self
+                    .downloads
+                    .move_to_space(num("id")?, &dir, self.space_info(target))?)
             }
             "cancel_download" => {
                 self.downloads.cancel(num("id")?);
@@ -1315,7 +1370,7 @@ fn is_attachment(r: &luno_networking::Response) -> bool {
 
 /// Writes a file readable only by the owner (cookies are credentials; the
 /// HTTP cache holds page contents).
-fn save_private(path: &Path, data: &[u8]) {
+pub(crate) fn save_private(path: &Path, data: &[u8]) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;

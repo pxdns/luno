@@ -220,6 +220,7 @@ impl Cache {
                         reason,
                         headers,
                         body,
+                        conn: Default::default(),
                     },
                     stored,
                     lifetime,
@@ -364,6 +365,7 @@ mod tests {
 
     fn resp(headers: &[(&str, &str)], body: &str) -> Response {
         Response {
+            conn: Default::default(),
             url: Url::parse("http://x.test/").unwrap(),
             status: 200,
             reason: "OK".into(),

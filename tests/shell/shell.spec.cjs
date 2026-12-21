@@ -73,7 +73,8 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
 
   // ---- downloads: a file response becomes a download, with progress, saved under Downloads ----
   {
-    const dir = process.env.LUNO_DOWNLOAD_DIR; assert.ok(dir, "LUNO_DOWNLOAD_DIR set by test-ui");
+    const base = process.env.LUNO_DOWNLOAD_DIR; assert.ok(base, "LUNO_DOWNLOAD_DIR set by test-ui");
+    const dir = `${base}/luno/Home`; // downloads are filed per Space
     const payload = Buffer.alloc(600000, 7); payload.write("LUNO-FILE", 0);
     const fsrv = http.createServer((q, r) => {
       if (q.url.startsWith("/missing")) { r.statusCode = 404; r.setHeader("content-type", "text/html"); r.end("<h1>gone</h1>"); return; }
@@ -93,7 +94,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
     assert.match(await page.locator("#dl-pop .dl-name").first().innerText(), /data set\.bin/);
     const saved = fs.readFileSync(`${dir}/data set.bin`);
     assert.equal(saved.length, 600000); assert.equal(saved.subarray(0, 9).toString(), "LUNO-FILE");
-    assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith(".luno-download")), [], "no temp files left");
+    assert.deepEqual(fs.readdirSync(`${base}/luno/.partial`), [], "no partial files left");
     await page.waitForSelector("#dl-pop .dl-seal .mono", { timeout: 10000 });
     const want = require("node:crypto").createHash("sha256").update(saved).digest("hex");
     assert.equal(await page.locator("#dl-pop .dl-seal .mono").getAttribute("title"), want, "shown SHA-256 equals the real digest of the saved file");

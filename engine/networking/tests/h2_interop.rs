@@ -97,6 +97,8 @@ fn basic_get_uses_http2() {
     let t = r.text();
     assert!(t.contains("hello h2 | https 127.0.0.1:"), "{t}");
     assert!(t.contains("enc=gzip, deflate, br"), "{t}");
+    assert_eq!(r.conn.http, "h2");
+    assert_eq!(r.conn.tls.as_deref(), Some("TLS 1.3"));
 }
 
 #[test]
