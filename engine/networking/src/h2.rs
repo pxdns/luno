@@ -6,6 +6,7 @@
 //! header-list and frame-size limits.
 
 use crate::hpack;
+use crate::sink::BodySink;
 use crate::{Conn, NetError};
 use std::time::{Duration, Instant};
 
@@ -75,7 +76,6 @@ fn read_exact(c: &mut dyn Conn, buf: &mut [u8], deadline: Instant) -> Result<(),
 pub struct H2Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
 }
 
 /// Performs `GET` on stream 1. `headers` are regular (non-pseudo) request headers.
@@ -85,7 +85,7 @@ pub fn get(
     path: &str,
     scheme: &str,
     headers: &[(String, String)],
-    max_body: usize,
+    sink: &mut dyn BodySink,
     deadline: Instant,
 ) -> Result<H2Response, NetError> {
     // ---- connection preface + settings ----
@@ -143,7 +143,6 @@ pub fn get(
     // ---- read frames ----
     let mut dec = hpack::Decoder::default();
     let (mut status, mut resp_headers): (Option<u16>, Vec<(String, String)>) = (None, vec![]);
-    let mut body = Vec::new();
     let mut pending_block: Option<(Vec<u8>, bool)> = None; // (bytes, end_stream)
     let (mut consumed, mut finished) = (0usize, false);
     while !finished {
@@ -260,6 +259,7 @@ pub fn get(
                         .into_iter()
                         .filter(|(n, _)| !n.starts_with(':'))
                         .collect();
+                    sink.begin(st, &resp_headers)?;
                 } // else: trailers, ignored
                 if end_stream {
                     finished = true;
@@ -277,10 +277,7 @@ pub fn get(
                 if status.is_none() {
                     return Err(proto("DATA before headers"));
                 }
-                if body.len() + data.len() > max_body {
-                    return Err(NetError::TooLarge(max_body));
-                }
-                body.extend_from_slice(data);
+                sink.write(data)?;
                 consumed += len; // padding counts toward flow control
                 if consumed >= (WINDOW / 2) as usize {
                     let inc = (consumed as u32).to_be_bytes();
@@ -300,7 +297,7 @@ pub fn get(
     let status = status.ok_or_else(|| proto("no response"))?;
     if let Some(cl) = resp_headers.iter().find(|(n, _)| n == "content-length")
         && let Ok(n) = cl.1.trim().parse::<usize>()
-        && n != body.len()
+        && n != sink.written()
         && status != 304
     {
         return Err(proto("body length differs from content-length"));
@@ -308,6 +305,5 @@ pub fn get(
     Ok(H2Response {
         status,
         headers: resp_headers,
-        body,
     })
 }

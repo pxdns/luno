@@ -13,6 +13,8 @@ pub mod cookies;
 pub mod cors;
 mod decode;
 mod h2;
+pub mod sink;
+pub use sink::{BodySink, Download, VecSink, suggested_filename};
 pub mod hpack;
 
 use luno_security::Url;
@@ -166,6 +168,16 @@ pub fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct DownloadInfo {
+    pub status: u16,
+    pub url: Url,
+    pub bytes: u64,
+    /// A sanitised file name suggested by the server or URL.
+    pub filename: String,
+    pub saved: bool,
+}
+
 /// One browsing session's network state: cookies, HTTP cache and HSTS.
 /// The free function [`get`] uses a throwaway `Client`, so agent fetches
 /// never share cookies with the user's browsing.
@@ -225,6 +237,56 @@ impl Client {
     }
 
     pub fn get(&self, url: &str, opts: &Options) -> Result<Response, NetError> {
+        self.fetch(url, opts, None)
+    }
+
+    /// Streams a successful response to `dest` (via `dest.part`, renamed on
+    /// success) without holding it in memory. Non-2xx answers save nothing and
+    /// are reported through `DownloadInfo::saved == false`.
+    pub fn download(
+        &self,
+        url: &str,
+        dest: &std::path::Path,
+        max_bytes: usize,
+        opts: &Options,
+        progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+    ) -> Result<DownloadInfo, NetError> {
+        let mut sink = Download::new(dest, max_bytes, progress);
+        let part = sink.part.clone();
+        let resp = match self.fetch(url, opts, Some(&mut sink)) {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                return Err(e);
+            }
+        };
+        let saved = (200..300).contains(&resp.status);
+        let bytes = sink.finish() as u64;
+        if saved {
+            let _ = std::fs::remove_file(dest);
+            if let Err(e) = std::fs::rename(&part, dest) {
+                let _ = std::fs::remove_file(&part);
+                return Err(NetError::Io(format!("saving {}: {e}", dest.display())));
+            }
+        } else {
+            let _ = std::fs::remove_file(&part);
+        }
+        Ok(DownloadInfo {
+            status: resp.status,
+            filename: suggested_filename(resp.header("content-disposition"), &resp.url.path),
+            url: resp.url,
+            bytes,
+            saved,
+        })
+    }
+
+    fn fetch(
+        &self,
+        url: &str,
+        opts: &Options,
+        mut sink: Option<&mut (dyn BodySink + '_)>,
+    ) -> Result<Response, NetError> {
+        let use_cache = sink.is_none();
         let mut cur = Url::parse(url).map_err(|e| NetError::BadUrl(format!("{e:?}")))?;
         let first_origin = origin_of(&cur);
         let deadline = Instant::now() + opts.total_timeout;
@@ -249,7 +311,7 @@ impl Client {
             let mut extra = hdrs.clone();
             let now = self.now();
             let mut stale = false;
-            if cur.scheme == "https" || cur.scheme == "http" {
+            if use_cache && (cur.scheme == "https" || cur.scheme == "http") {
                 let cache = self.cache.lock().unwrap();
                 if let Some(e) = cache.get(&key) {
                     if cache::Cache::is_fresh(e, now) {
@@ -283,7 +345,7 @@ impl Client {
             {
                 extra.push(("Cookie".into(), c));
             }
-            let resp = request_once(&cur, opts, deadline, &extra)?;
+            let resp = request_once(&cur, opts, deadline, &extra, sink.as_deref_mut())?;
             let now = self.now();
             {
                 let mut jar = self.jar.lock().unwrap();
@@ -301,12 +363,13 @@ impl Client {
             }
             if resp.status == 304
                 && stale
+                && use_cache
                 && let Some(mut r) = self.cache.lock().unwrap().refresh(&key, &resp, now)
             {
                 r.url = cur.clone();
                 return Ok(r);
             }
-            if resp.status == 200 {
+            if resp.status == 200 && use_cache {
                 self.cache.lock().unwrap().put(key, resp.clone(), now);
             }
             if matches!(resp.status, 301 | 302 | 303 | 307 | 308)
@@ -350,6 +413,7 @@ fn request_once(
     opts: &Options,
     deadline: Instant,
     extra: &[(String, String)],
+    mut stream_to: Option<&mut (dyn BodySink + '_)>,
 ) -> Result<Response, NetError> {
     match url.scheme.as_str() {
         "http" | "https" => {}
@@ -456,8 +520,13 @@ fn request_once(
     if proxy.is_some() && !https {
         target = format!("http://{host_hdr}{target}");
     }
+    let accept_encoding = if stream_to.is_some() {
+        "identity"
+    } else {
+        "gzip, deflate, br"
+    };
     let mut req = format!(
-        "GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\nUser-Agent: {USER_AGENT}\r\nAccept: text/html,*/*;q=0.8\r\nAccept-Encoding: gzip, deflate, br\r\nConnection: close\r\n"
+        "GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\nUser-Agent: {USER_AGENT}\r\nAccept: text/html,*/*;q=0.8\r\nAccept-Encoding: {accept_encoding}\r\nConnection: close\r\n"
     );
     for (k, v) in extra {
         req.push_str(&format!("{k}: {v}\r\n"));
@@ -519,23 +588,24 @@ fn request_once(
         Box::new(stream)
     };
     let mut conn = conn;
-    let (status, reason, mut headers, mut body) = if is_h2 {
+    let mut mem = VecSink {
+        buf: Vec::new(),
+        max: opts.max_body,
+    };
+    let streaming = stream_to.is_some();
+    let sink: &mut dyn BodySink = match stream_to.as_mut() {
+        Some(s) => &mut **s,
+        None => &mut mem,
+    };
+    let (status, reason, mut headers) = if is_h2 {
         let mut hv: Vec<(String, String)> = vec![
             ("user-agent".into(), USER_AGENT.into()),
             ("accept".into(), "text/html,*/*;q=0.8".into()),
-            ("accept-encoding".into(), "gzip, deflate, br".into()),
+            ("accept-encoding".into(), accept_encoding.into()),
         ];
         hv.extend(extra.iter().cloned());
-        let r = h2::get(
-            &mut *conn,
-            &host_hdr,
-            &target,
-            "https",
-            &hv,
-            opts.max_body,
-            deadline,
-        )?;
-        (r.status, String::new(), r.headers, r.body)
+        let r = h2::get(&mut *conn, &host_hdr, &target, "https", &hv, sink, deadline)?;
+        (r.status, String::new(), r.headers)
     } else {
         conn.write_all(req.as_bytes()).map_err(map_io)?;
         let mut r = Reader {
@@ -545,13 +615,16 @@ fn request_once(
             deadline,
         };
         let (status, reason, headers) = read_head(&mut r)?;
-        let body = read_body(&mut r, status, &headers, opts.max_body)?;
-        (status, reason, headers, body)
+        sink.begin(status, &headers)?;
+        read_body(&mut r, status, &headers, sink)?;
+        (status, reason, headers)
     };
-    if let Some(enc) = headers
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case("content-encoding"))
-        .map(|(_, v)| v.clone())
+    let mut body = mem.buf;
+    if !streaming
+        && let Some(enc) = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-encoding"))
+            .map(|(_, v)| v.clone())
     {
         body = decode::decode(&enc, body, opts.max_body)?;
         headers.retain(|(k, _)| {
@@ -732,14 +805,14 @@ impl Reader {
             }
         }
     }
-    fn take(&mut self, n: usize, out: &mut Vec<u8>) -> Result<(), NetError> {
+    fn take(&mut self, n: usize, out: &mut dyn BodySink) -> Result<(), NetError> {
         let mut need = n;
         while need > 0 {
             if self.pos == self.buf.len() && self.fill()? == 0 {
                 return Err(NetError::Protocol("body truncated".into()));
             }
             let k = need.min(self.buf.len() - self.pos);
-            out.extend_from_slice(&self.buf[self.pos..self.pos + k]);
+            out.write(&self.buf[self.pos..self.pos + k])?;
             self.pos += k;
             need -= k;
         }
@@ -801,17 +874,16 @@ fn read_body(
     r: &mut Reader,
     status: u16,
     headers: &[(String, String)],
-    max: usize,
-) -> Result<Vec<u8>, NetError> {
+    out: &mut dyn BodySink,
+) -> Result<(), NetError> {
     let h = |n: &str| {
         headers
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(n))
             .map(|(_, v)| v.as_str())
     };
-    let mut out = Vec::new();
     if (100..200).contains(&status) || status == 204 || status == 304 {
-        return Ok(out);
+        return Ok(());
     }
     if let Some(te) = h("transfer-encoding") {
         if !te.to_ascii_lowercase().trim().ends_with("chunked") {
@@ -827,12 +899,12 @@ fn read_body(
             if size == 0 {
                 // trailers
                 while !r.line(MAX_HEADER_BYTES)?.is_empty() {}
-                return Ok(out);
+                return Ok(());
             }
-            if out.len().saturating_add(size) > max {
-                return Err(NetError::TooLarge(max));
+            if out.written().saturating_add(size) > out.limit() {
+                return Err(NetError::TooLarge(out.limit()));
             }
-            r.take(size, &mut out)?;
+            r.take(size, out)?;
             if !r.line(8)?.is_empty() {
                 return Err(NetError::Protocol("missing CRLF after chunk".into()));
             }
@@ -843,23 +915,20 @@ fn read_body(
             .trim()
             .parse()
             .map_err(|_| NetError::Protocol(format!("bad Content-Length {cl:?}")))?;
-        if n > max {
-            return Err(NetError::TooLarge(max));
+        if n > out.limit() {
+            return Err(NetError::TooLarge(out.limit()));
         }
-        r.take(n, &mut out)?;
-        return Ok(out);
+        r.take(n, out)?;
+        return Ok(());
     }
     // read until close
     loop {
         if r.pos < r.buf.len() {
-            out.extend_from_slice(&r.buf[r.pos..]);
+            out.write(&r.buf[r.pos..])?;
             r.pos = r.buf.len();
         }
-        if out.len() > max {
-            return Err(NetError::TooLarge(max));
-        }
         if r.fill()? == 0 {
-            return Ok(out);
+            return Ok(());
         }
     }
 }

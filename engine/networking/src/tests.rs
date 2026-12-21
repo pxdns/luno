@@ -455,3 +455,107 @@ fn samesite_applies_to_cross_site_subresource_requests() {
     assert!(!rx.recv().unwrap().contains("Cookie:"));
     assert!(rx.recv().unwrap().contains("Cookie: lax=1"));
 }
+
+fn tmpdir(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("luno-dl-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn noprogress() -> Box<dyn FnMut(u64, Option<u64>) + Send> {
+    Box::new(|_, _| {})
+}
+
+#[test]
+fn download_streams_to_file_with_progress_and_filename() {
+    let body: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    let (port, rx) = serve(vec![http(
+        "200 OK",
+        "Content-Disposition: attachment; filename=\"a b.bin\"\r\n",
+        &body,
+    )]);
+    let d = tmpdir("ok");
+    let dest = d.join("out.bin");
+    let seen = std::sync::Arc::new(Mutex::new((0u64, None)));
+    let s2 = seen.clone();
+    let c = Client::new();
+    let info = c
+        .download(
+            &format!("http://127.0.0.1:{port}/x/file.zip"),
+            &dest,
+            1 << 20,
+            &local(),
+            Box::new(move |n, t| *s2.lock().unwrap() = (n, t)),
+        )
+        .unwrap();
+    assert!(info.saved);
+    assert_eq!(info.bytes, body.len() as u64);
+    assert_eq!(std::fs::read(&dest).unwrap(), body);
+    assert!(!d.join("out.bin.part").exists());
+    assert_eq!(
+        *seen.lock().unwrap(),
+        (body.len() as u64, Some(body.len() as u64))
+    );
+    assert!(
+        rx.recv()
+            .unwrap()
+            .to_ascii_lowercase()
+            .contains("accept-encoding: identity")
+    );
+    assert_eq!(info.filename, "a b.bin");
+}
+
+#[test]
+fn download_over_limit_leaves_no_files() {
+    let (port, _rx) = serve(vec![http("200 OK", "", &vec![7u8; 50_000])]);
+    let d = tmpdir("big");
+    let dest = d.join("o.bin");
+    let r = Client::new().download(
+        &format!("http://127.0.0.1:{port}/"),
+        &dest,
+        1000,
+        &local(),
+        noprogress(),
+    );
+    assert!(matches!(r, Err(NetError::TooLarge(_))), "{r:?}");
+    assert!(!dest.exists());
+    assert!(!d.join("o.bin.part").exists());
+}
+
+#[test]
+fn download_non_2xx_saves_nothing_and_redirect_is_followed() {
+    let (port, _rx) = serve(vec![http("404 Not Found", "", b"nope")]);
+    let d = tmpdir("404");
+    let dest = d.join("o");
+    let info = Client::new()
+        .download(
+            &format!("http://127.0.0.1:{port}/"),
+            &dest,
+            1 << 20,
+            &local(),
+            noprogress(),
+        )
+        .unwrap();
+    assert!(!info.saved);
+    assert_eq!(info.status, 404);
+    assert!(!dest.exists() && !d.join("o.part").exists());
+
+    let (port, _rx) = serve(vec![
+        b"HTTP/1.1 302 Found\r\nLocation: /real.txt\r\nContent-Length: 3\r\n\r\nabc".to_vec(),
+        http("200 OK", "", b"hello"),
+    ]);
+    let dest = d.join("r");
+    let info = Client::new()
+        .download(
+            &format!("http://127.0.0.1:{port}/"),
+            &dest,
+            1 << 20,
+            &local(),
+            noprogress(),
+        )
+        .unwrap();
+    assert!(info.saved);
+    assert_eq!(std::fs::read(&dest).unwrap(), b"hello");
+    assert_eq!(info.filename, "real.txt");
+}

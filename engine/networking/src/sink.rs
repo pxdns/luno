@@ -1,0 +1,209 @@
+//! Where response bodies go: memory (pages) or a file (downloads).
+
+use crate::NetError;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub trait BodySink {
+    /// Called once the status line and headers are known, before any body bytes.
+    fn begin(&mut self, _status: u16, _headers: &[(String, String)]) -> Result<(), NetError> {
+        Ok(())
+    }
+    fn write(&mut self, data: &[u8]) -> Result<(), NetError>;
+    fn written(&self) -> usize;
+    /// Maximum bytes this sink accepts for the current response.
+    fn limit(&self) -> usize;
+}
+
+pub struct VecSink {
+    pub buf: Vec<u8>,
+    pub max: usize,
+}
+
+impl BodySink for VecSink {
+    fn write(&mut self, data: &[u8]) -> Result<(), NetError> {
+        if self.buf.len().saturating_add(data.len()) > self.max {
+            return Err(NetError::TooLarge(self.max));
+        }
+        self.buf.extend_from_slice(data);
+        Ok(())
+    }
+    fn written(&self) -> usize {
+        self.buf.len()
+    }
+    fn limit(&self) -> usize {
+        self.max
+    }
+}
+
+enum Mode {
+    Pending,
+    File(std::fs::File),
+    /// Redirect or error bodies are read (to keep framing correct) and dropped.
+    Discard,
+}
+
+/// Streams a successful response to `<dest>.part` without buffering it.
+pub struct Download {
+    pub part: PathBuf,
+    max: usize,
+    mode: Mode,
+    written: usize,
+    total: Option<u64>,
+    pub status: u16,
+    progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+}
+
+const DISCARD_LIMIT: usize = 1 << 20;
+
+impl Download {
+    pub fn new(
+        dest: &Path,
+        max: usize,
+        progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+    ) -> Download {
+        let mut name = dest.as_os_str().to_owned();
+        name.push(".part");
+        Download {
+            part: PathBuf::from(name),
+            max,
+            mode: Mode::Pending,
+            written: 0,
+            total: None,
+            status: 0,
+            progress,
+        }
+    }
+    pub fn finish(self) -> usize {
+        self.written
+    }
+}
+
+impl BodySink for Download {
+    fn begin(&mut self, status: u16, headers: &[(String, String)]) -> Result<(), NetError> {
+        self.status = status;
+        self.written = 0;
+        self.total = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+            .and_then(|(_, v)| v.trim().parse().ok());
+        if headers.iter().any(|(k, v)| {
+            k.eq_ignore_ascii_case("content-encoding") && !v.trim().eq_ignore_ascii_case("identity")
+        }) && (200..300).contains(&status)
+        {
+            return Err(NetError::Protocol(
+                "server compressed a download we asked to be identity".into(),
+            ));
+        }
+        self.mode = if (200..300).contains(&status) {
+            let f = std::fs::File::create(&self.part)
+                .map_err(|e| NetError::Io(format!("{}: {e}", self.part.display())))?;
+            Mode::File(f)
+        } else {
+            Mode::Discard
+        };
+        Ok(())
+    }
+    fn write(&mut self, data: &[u8]) -> Result<(), NetError> {
+        match &mut self.mode {
+            Mode::File(f) => {
+                if self.written.saturating_add(data.len()) > self.max {
+                    return Err(NetError::TooLarge(self.max));
+                }
+                f.write_all(data)
+                    .map_err(|e| NetError::Io(format!("disk write failed: {e}")))?;
+                self.written += data.len();
+                (self.progress)(self.written as u64, self.total);
+            }
+            Mode::Discard => {
+                self.written += data.len();
+                if self.written > DISCARD_LIMIT {
+                    return Err(NetError::TooLarge(DISCARD_LIMIT));
+                }
+            }
+            Mode::Pending => return Err(NetError::Protocol("body before headers".into())),
+        }
+        Ok(())
+    }
+    fn written(&self) -> usize {
+        self.written
+    }
+    fn limit(&self) -> usize {
+        match self.mode {
+            Mode::File(_) => self.max,
+            _ => DISCARD_LIMIT,
+        }
+    }
+}
+
+/// A safe file name for a download, from Content-Disposition or the URL.
+pub fn suggested_filename(content_disposition: Option<&str>, url_path: &str) -> String {
+    let from_cd = content_disposition.and_then(|cd| {
+        let lower = cd.to_ascii_lowercase();
+        let i = lower.find("filename=")?;
+        let v = cd[i + 9..].split(';').next()?.trim().trim_matches('"');
+        (!v.is_empty()).then(|| v.to_string())
+    });
+    let raw = from_cd.unwrap_or_else(|| url_path.rsplit('/').next().unwrap_or("").to_string());
+    let base = raw.rsplit(['/', '\\']).next().unwrap_or("");
+    let mut s: String = base
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    s = s.trim_matches(['.', ' ']).to_string();
+    let stem = s.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3",
+    ];
+    if s.is_empty() || reserved.contains(&stem.as_str()) {
+        return "download".into();
+    }
+    s.truncate(120);
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filenames_are_sanitised() {
+        assert_eq!(
+            suggested_filename(Some("attachment; filename=\"report.pdf\""), "/x"),
+            "report.pdf"
+        );
+        assert_eq!(suggested_filename(None, "/files/a%20b.zip"), "a%20b.zip");
+        assert_eq!(
+            suggested_filename(Some("attachment; filename=../../etc/passwd"), "/x"),
+            "passwd"
+        );
+        assert_eq!(
+            suggested_filename(Some("attachment; filename=..\\..\\evil.exe"), "/x"),
+            "evil.exe"
+        );
+        assert_eq!(suggested_filename(None, "/"), "download");
+        assert_eq!(suggested_filename(None, "/CON.txt"), "download");
+        assert_eq!(
+            suggested_filename(Some("filename=\"a<b>:c.txt\""), "/"),
+            "a_b__c.txt"
+        );
+        assert_eq!(suggested_filename(None, "/..."), "download");
+        assert!(suggested_filename(None, &format!("/{}", "a".repeat(500))).len() <= 120);
+    }
+
+    #[test]
+    fn vec_sink_enforces_limit() {
+        let mut s = VecSink {
+            buf: vec![],
+            max: 4,
+        };
+        s.write(b"abc").unwrap();
+        assert_eq!(s.write(b"de").unwrap_err(), NetError::TooLarge(4));
+    }
+}
