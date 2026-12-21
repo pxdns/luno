@@ -12,6 +12,8 @@ pub mod cache;
 pub mod cookies;
 pub mod cors;
 mod decode;
+mod h2;
+pub mod hpack;
 
 use luno_security::Url;
 use std::io::{Read, Write};
@@ -77,6 +79,8 @@ pub struct Options {
     pub initiator: Option<String>,
     /// A top-level navigation (true) or a subresource/script request (false).
     pub top_level: bool,
+    /// Offer HTTP/2 via ALPN on https connections.
+    pub http2: bool,
 }
 
 impl Default for Options {
@@ -92,6 +96,7 @@ impl Default for Options {
             use_env_proxy: true,
             initiator: None,
             top_level: true,
+            http2: true,
         }
     }
 }
@@ -489,13 +494,14 @@ fn request_once(
             )));
         }
     }
+    let mut is_h2 = false;
     let conn: Box<dyn Conn> = if https {
         stream
             .set_read_timeout(Some(remaining(deadline)?))
             .map_err(map_io)?;
         let name = rustls::pki_types::ServerName::try_from(bare.to_string())
             .map_err(|e| NetError::BadUrl(format!("host name: {e}")))?;
-        let mut c = rustls::ClientConnection::new(tls_config(&opts.extra_roots)?, name)
+        let mut c = rustls::ClientConnection::new(tls_config(&opts.extra_roots, opts.http2)?, name)
             .map_err(|e| NetError::Tls(e.to_string()))?;
         // Drive the handshake now so certificate errors surface as such.
         while c.is_handshaking() {
@@ -507,21 +513,41 @@ fn request_once(
                 }
             })?;
         }
+        is_h2 = c.alpn_protocol() == Some(b"h2".as_slice());
         Box::new(rustls::StreamOwned::new(c, stream))
     } else {
         Box::new(stream)
     };
     let mut conn = conn;
-    conn.write_all(req.as_bytes()).map_err(map_io)?;
-    let mut r = Reader {
-        s: conn,
-        buf: Vec::new(),
-        pos: 0,
-        deadline,
+    let (status, reason, mut headers, mut body) = if is_h2 {
+        let mut hv: Vec<(String, String)> = vec![
+            ("user-agent".into(), USER_AGENT.into()),
+            ("accept".into(), "text/html,*/*;q=0.8".into()),
+            ("accept-encoding".into(), "gzip, deflate, br".into()),
+        ];
+        hv.extend(extra.iter().cloned());
+        let r = h2::get(
+            &mut *conn,
+            &host_hdr,
+            &target,
+            "https",
+            &hv,
+            opts.max_body,
+            deadline,
+        )?;
+        (r.status, String::new(), r.headers, r.body)
+    } else {
+        conn.write_all(req.as_bytes()).map_err(map_io)?;
+        let mut r = Reader {
+            s: conn,
+            buf: Vec::new(),
+            pos: 0,
+            deadline,
+        };
+        let (status, reason, headers) = read_head(&mut r)?;
+        let body = read_body(&mut r, status, &headers, opts.max_body)?;
+        (status, reason, headers, body)
     };
-    let (status, reason, headers) = read_head(&mut r)?;
-    let mut headers = headers;
-    let mut body = read_body(&mut r, status, &headers, opts.max_body)?;
     if let Some(enc) = headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("content-encoding"))
@@ -556,7 +582,10 @@ impl Conn for RustlsStream {
     }
 }
 
-fn tls_config(extra: &[Vec<u8>]) -> Result<std::sync::Arc<rustls::ClientConfig>, NetError> {
+fn tls_config(
+    extra: &[Vec<u8>],
+    http2: bool,
+) -> Result<std::sync::Arc<rustls::ClientConfig>, NetError> {
     use std::sync::Arc;
     static BASE: OnceLock<Result<rustls::RootCertStore, String>> = OnceLock::new();
     let base = BASE.get_or_init(|| {
@@ -595,7 +624,11 @@ fn tls_config(extra: &[Vec<u8>]) -> Result<std::sync::Arc<rustls::ClientConfig>,
         .map_err(|e| NetError::Tls(e.to_string()))?
         .with_root_certificates(roots)
         .with_no_client_auth();
-    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    cfg.alpn_protocols = if http2 {
+        vec![b"h2".to_vec(), b"http/1.1".to_vec()]
+    } else {
+        vec![b"http/1.1".to_vec()]
+    };
     Ok(Arc::new(cfg))
 }
 
