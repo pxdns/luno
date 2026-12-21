@@ -12,6 +12,7 @@ pub mod cache;
 pub mod cookies;
 pub mod cors;
 mod decode;
+pub mod doh;
 mod h2;
 pub mod sink;
 pub use sink::{BodySink, Download, VecSink, suggested_filename};
@@ -83,6 +84,10 @@ pub struct Options {
     pub top_level: bool,
     /// Offer HTTP/2 via ALPN on https connections.
     pub http2: bool,
+    /// DNS-over-HTTPS endpoint (e.g. `https://dns.example/dns-query`). When
+    /// set, hostnames are resolved through it instead of the OS resolver.
+    /// Ignored when an HTTP proxy is used (the proxy resolves).
+    pub doh: Option<String>,
 }
 
 impl Default for Options {
@@ -99,6 +104,7 @@ impl Default for Options {
             initiator: None,
             top_level: true,
             http2: true,
+            doh: None,
         }
     }
 }
@@ -464,10 +470,18 @@ fn request_once(
         Some((h, p)) => (h.as_str(), *p),
         None => (bare, port),
     };
-    let addrs: Vec<SocketAddr> = (conn_host, conn_port)
-        .to_socket_addrs()
-        .map_err(|e| NetError::Dns(format!("{conn_host}: {e}")))?
-        .collect();
+    let addrs: Vec<SocketAddr> = match &opts.doh {
+        Some(server) if proxy.is_none() && !local_name && conn_host.parse::<IpAddr>().is_err() => {
+            doh::resolve(server, conn_host, opts)?
+                .into_iter()
+                .map(|ip| SocketAddr::new(ip, conn_port))
+                .collect()
+        }
+        _ => (conn_host, conn_port)
+            .to_socket_addrs()
+            .map_err(|e| NetError::Dns(format!("{conn_host}: {e}")))?
+            .collect(),
+    };
     if addrs.is_empty() {
         return Err(NetError::Dns(host));
     }

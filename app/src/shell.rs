@@ -662,6 +662,8 @@ impl Shell {
                 allow_private: true,
                 max_body: MAX_PAGE_BYTES as usize,
                 total_timeout: Duration::from_secs(20),
+                // Opt-in DNS over HTTPS (no settings UI yet).
+                doh: std::env::var("LUNO_DOH").ok().filter(|v| !v.is_empty()),
                 ..Default::default()
             };
             let result = client.get(&url, &opts);

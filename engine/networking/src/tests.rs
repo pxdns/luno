@@ -635,3 +635,84 @@ fn hsts_round_trips_and_expires() {
     assert!(!c.hsts.lock().unwrap().applies("example.org", 1200));
     c.import_hsts("garbage\n\t\t\nx\tnotnum\t1\n");
 }
+
+fn dns_reply(qtype: u16, ip: Option<[u8; 4]>) -> Vec<u8> {
+    let mut m = vec![0, 0, 0x81, 0x80, 0, 1, 0, ip.is_some() as u8, 0, 0, 0, 0];
+    m.extend_from_slice(&[4, b's', b'i', b't', b'e', 4, b't', b'e', b's', b't', 0]);
+    m.extend_from_slice(&qtype.to_be_bytes());
+    m.extend_from_slice(&[0, 1]);
+    if let Some(ip) = ip {
+        m.extend_from_slice(&[0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+        m.extend_from_slice(&ip);
+    }
+    m
+}
+
+fn dns_http(qtype: u16, ip: Option<[u8; 4]>) -> Vec<u8> {
+    http(
+        "200 OK",
+        "Content-Type: application/dns-message\r\n",
+        &dns_reply(qtype, ip),
+    )
+}
+
+#[test]
+fn doh_resolves_names_and_policy_still_applies() {
+    // Target web server, reached by a made-up name that only DoH can resolve.
+    let (web, wrx) = serve(vec![http("200 OK", "", b"via doh")]);
+    let (dns, drx) = serve(vec![dns_http(1, Some([127, 0, 0, 1])), dns_http(28, None)]);
+    let o = Options {
+        doh: Some(format!("http://127.0.0.1:{dns}/dns-query")),
+        use_env_proxy: false,
+        ..local()
+    };
+    let r = get(&format!("http://site.test:{web}/p"), &o).unwrap();
+    assert_eq!(r.text(), "via doh");
+    let q1 = drx.recv().unwrap();
+    assert!(q1.starts_with("GET /dns-query?dns="), "{q1}");
+    assert!(
+        q1.to_ascii_lowercase()
+            .contains("accept: application/dns-message")
+    );
+    assert!(wrx.recv().unwrap().contains("Host: site.test"));
+}
+
+#[test]
+fn doh_answers_pointing_at_private_ips_are_blocked_by_policy() {
+    let (dns, _rx) = serve(vec![dns_http(1, Some([10, 1, 2, 3])), dns_http(28, None)]);
+    let o = Options {
+        doh: Some(format!("http://127.0.0.1:{dns}/dns-query")),
+        use_env_proxy: false,
+        allow_private: false,
+        ..local()
+    };
+    let r = get("http://rebind.test:81/", &o);
+    assert!(matches!(r, Err(NetError::Blocked(_))), "{r:?}");
+}
+
+#[test]
+fn doh_failures_are_dns_errors() {
+    let (dns, _rx) = serve(vec![http("500 Oops", "", b"x")]);
+    let o = Options {
+        doh: Some(format!("http://127.0.0.1:{dns}/q")),
+        use_env_proxy: false,
+        ..local()
+    };
+    assert!(matches!(
+        get("http://fail.test/", &o),
+        Err(NetError::Dns(_))
+    ));
+    let (dns, _rx) = serve(vec![http(
+        "200 OK",
+        "Content-Type: text/html\r\n",
+        b"<html>",
+    )]);
+    let o = Options {
+        doh: Some(format!("http://127.0.0.1:{dns}/q")),
+        ..o
+    };
+    assert!(matches!(
+        get("http://fail2.test/", &o),
+        Err(NetError::Dns(_))
+    ));
+}
