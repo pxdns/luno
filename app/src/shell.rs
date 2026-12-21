@@ -34,6 +34,8 @@ const GALAXY_UI_JS: &str = include_str!("../../ui/shell/galaxy-ui.js");
 const GALAXY_CSS: &str = include_str!("../../ui/shell/galaxy.css");
 const EXTRAS_JS: &str = include_str!("../../ui/shell/extras.js");
 const DOWNLOADS_JS: &str = include_str!("../../ui/shell/downloads.js");
+const ISLAND_JS: &str = include_str!("../../ui/shell/island.js");
+const ISLAND_CSS: &str = include_str!("../../ui/shell/island.css");
 const DOWNLOADS_CSS: &str = include_str!("../../ui/shell/downloads.css");
 const EXTRAS_CSS: &str = include_str!("../../ui/shell/extras.css");
 const ICONS_JS: &str = include_str!("../../ui/shell/icons.js");
@@ -56,6 +58,7 @@ pub struct Shell {
     net: NetCache,
     client: Arc<luno_networking::Client>,
     downloads: crate::downloads::Downloads,
+    clipboard: crate::clipboard::Clipboard,
 }
 
 fn token() -> String {
@@ -105,6 +108,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
             .map_err(|e| e.to_string())?;
     }
     let downloads_file = config.join("downloads.json");
+    let clipboard_file = config.join("clipboard.json");
     let mut sh = Shell {
         browser,
         token: token(),
@@ -114,6 +118,10 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         net: Arc::default(),
         client: Arc::new(luno_networking::Client::new()),
         downloads: crate::downloads::Downloads::open(downloads_file),
+        clipboard: crate::clipboard::Clipboard::open(
+            Some(clipboard_file),
+            crate::clipboard::Backend::detect(),
+        ),
     };
     if let Ok(t) = std::fs::read_to_string(sh.config.join("cookies.txt")) {
         sh.client.import_cookies(&t);
@@ -222,7 +230,7 @@ fn respond(s: &mut TcpStream, code: u16, ctype: &str, extra: &str, body: &[u8]) 
     let head = format!(
         "HTTP/1.1 {code} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n\
-         Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; \
+         Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; \
          style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; \
          connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'\r\n\
          Connection: close\r\n{extra}\r\n",
@@ -413,6 +421,32 @@ impl Shell {
             ("GET", "/downloads.js") => {
                 respond(&mut s, 200, "text/javascript", "", DOWNLOADS_JS.as_bytes())
             }
+            ("GET", "/api/media") => {
+                let t = crate::nowplaying::current();
+                let body = Json::obj([
+                    (
+                        "supported",
+                        Json::Str(crate::nowplaying::supported().into()),
+                    ),
+                    (
+                        "track",
+                        t.map_or(Json::Null, |t| {
+                            Json::obj([
+                                ("source", Json::Str(t.source)),
+                                ("title", Json::Str(t.title)),
+                                ("artist", Json::Str(t.artist)),
+                                ("playing", Json::Bool(t.playing)),
+                            ])
+                        }),
+                    ),
+                ])
+                .to_string();
+                respond(&mut s, 200, "application/json", "", body.as_bytes())
+            }
+            ("GET", "/island.js") => {
+                respond(&mut s, 200, "text/javascript", "", ISLAND_JS.as_bytes())
+            }
+            ("GET", "/island.css") => respond(&mut s, 200, "text/css", "", ISLAND_CSS.as_bytes()),
             ("GET", "/downloads.css") => {
                 respond(&mut s, 200, "text/css", "", DOWNLOADS_CSS.as_bytes())
             }
@@ -906,6 +940,10 @@ impl Shell {
             ("spaces", Json::arr(spaces)),
             ("views", Json::Obj(views)),
             ("downloads", self.downloads.json()),
+            (
+                "clipboard",
+                Json::parse(&self.clipboard.json()).unwrap_or(Json::Null),
+            ),
             ("blocker", Json::Bool(b.blocker_enabled)),
             ("version", Json::Str(env!("CARGO_PKG_VERSION").into())),
             (
@@ -972,6 +1010,7 @@ impl Shell {
                 .map(str::to_string)
                 .ok_or(format!("missing {k}"))
         };
+        let flag = |k: &str| req.get(k).and_then(Json::as_bool).unwrap_or(false);
         let e = |r: luno_browser::Result<()>| r.map_err(|e| e.to_string());
         let sp = self.browser.active_space;
         match op {
@@ -1044,6 +1083,24 @@ impl Shell {
             }
             "verify_download" => {
                 self.downloads.verify(num("id")?, &text("hash")?)?;
+                Ok(())
+            }
+            "media_cmd" => crate::nowplaying::control(&text("cmd")?),
+            "clip_enable" => {
+                self.clipboard.set_enabled(flag("on"));
+                Ok(())
+            }
+            "clip_copy" => Ok(self.clipboard.copy(num("id")?)?),
+            "clip_pin" => {
+                self.clipboard.pin(num("id")?);
+                Ok(())
+            }
+            "clip_delete" => {
+                self.clipboard.delete(num("id")?);
+                Ok(())
+            }
+            "clip_clear" => {
+                self.clipboard.clear(flag("all"));
                 Ok(())
             }
             "clear_downloads" => {

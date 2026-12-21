@@ -33,7 +33,9 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | Built-in terminal tab | 🟡 | Tab kind, guard rails and capability exist. **No PTY or UI yet.** |
 | Browser chrome UI (Space rail, vertical tabs, command bar, split view, settings, themes, glass material) | 🟡 | `luno shell`: web-tech UI served on loopback and driven by the real model; tested with Playwright. Pages show as reader view (no renderer). |
 | Native window, window controls, menus, gestures, OS integration | ⛔ | The shell is not a native window yet; a native host (and a renderer to draw pages) is the next step. |
-| Downloads and Extensions UI | ⛔ | Toolbar buttons open honest empty states; there is no download or extension backend. |
+| Downloads | ✅ | Per-Space folders, quarantine for risky types, pause/resume (Range/If-Range), SHA-256 verify, provenance, history, persistence, agent metadata tool. |
+| Island + clipboard history | 🟡 | Local music player with a WebAudio visualiser, download progress, other apps' now-playing (macOS Music/Spotify via osascript, Linux playerctl; not Windows). Opt-in text clipboard history (pbpaste / wl-paste / xclip / xsel / PowerShell). macOS and Windows backends are written but untested; only the Linux paths run in CI here. |
+| Extensions UI | ⛔ | The toolbar button opens an honest empty state; there is no extension backend. |
 | Chrome import, sync, WebExtensions | ⛔ | |
 
 ## Privacy

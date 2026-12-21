@@ -297,7 +297,7 @@ function render(light) {
   const t = activeTab(), A = Appearance.A.icons;
   const setIcon = (id, ref, size = 17) => { const b = $(id); b.replaceChildren(ic(ref, size)); };
   setIcon("collapse", "panel"); setIcon("back", "back"); setIcon("forward", "forward"); setIcon("reload", "reload");
-  setIcon("downloads", "download"); Downloads.sync(); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
+  setIcon("downloads", "download"); Downloads.sync(); if (typeof Island !== "undefined") Island.sync(); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
   setIcon("add-space", "plus"); setIcon("open-settings", A.settings, 18); setIcon("space-menu", "more"); setIcon("palette-icon", "search");
   $("new-tab").replaceChildren(ic("plus", 15), "New Tab", el("kbd", {}, `${MOD} T`));
   $("back").disabled = !t || !t.canBack; $("forward").disabled = !t || !t.canForward; $("reload").disabled = !t || t.terminal;

@@ -41,3 +41,4 @@ WORK="$work" node tests/shell/features.spec.cjs "$url3"
 # downloads: per-Space folders, quarantine, pause/resume, dock, drag, compare, history, restart persistence
 kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
 SHOTS="${SHOTS:-}" node tests/shell/downloads.spec.cjs
+SHOTS="${SHOTS:-}" node tests/shell/island.spec.cjs
