@@ -401,7 +401,7 @@ function wire() {
   $("terminal").onclick = () => api({ op: "new_terminal" });
   $("back").onclick = () => api({ op: "back", tab: activeTab().id });
   $("forward").onclick = () => api({ op: "forward", tab: activeTab().id });
-  $("reload").onclick = refresh;
+  $("reload").onclick = () => { const t = activeTab(); if (t) api({ op: "reload", tab: t.id }); else refresh(); };
   $("blocker").onclick = () => api({ op: "toggle_blocker" });
   $("cmdk").onclick = openPalette;
   $("collapse").onclick = () => $("app").classList.toggle(matchMedia("(max-width: 860px)").matches ? "open-narrow" : "collapsed");

@@ -618,13 +618,12 @@ impl Shell {
     /// Remote pages are fetched on a background thread so a slow server can
     /// never freeze the shell; the UI polls while a page reports "loading".
     fn remote_view(&self, url: &str) -> Json {
-        const TTL: Duration = Duration::from_secs(30);
         const MAX_LOADING: usize = 8;
         let kind = |k: &str| ("kind", Json::Str(k.into()));
         let mut net = self.net.lock().unwrap();
-        if let Some((at, state)) = net.get(url)
-            && at.elapsed() < TTL
-        {
+        // A cached result stays until the user navigates or reloads, so a page
+        // being read never flips back to "loading" on its own.
+        if let Some((_, state)) = net.get(url) {
             return match state {
                 Some(v) => v.clone(),
                 None => Json::obj([kind("loading")]),
@@ -640,7 +639,7 @@ impl Shell {
             ]);
         }
         if net.len() > 64 {
-            net.retain(|_, (_, s)| s.is_none());
+            net.retain(|_, (at, s)| s.is_none() || at.elapsed() < Duration::from_secs(300));
         }
         net.insert(url.to_string(), (Instant::now(), None));
         drop(net);
@@ -716,6 +715,18 @@ impl Shell {
         ])
     }
 
+    /// The stored title, or the fetched page's <title> once a remote load finished.
+    fn display_title(&self, t: &luno_browser::Tab) -> String {
+        if t.url.starts_with("http")
+            && let Some((_, Some(v))) = self.net.lock().unwrap().get(&t.url)
+            && let Some(title) = v.str_field("title")
+            && !title.trim().is_empty()
+        {
+            return title.to_string();
+        }
+        t.title.clone()
+    }
+
     fn tab_json(&self, t: &luno_browser::Tab) -> Json {
         let state = match t.state {
             TabState::Active => "active",
@@ -726,7 +737,7 @@ impl Shell {
         Json::obj([
             ("id", Json::Num(t.id as f64)),
             ("url", Json::Str(t.url.clone())),
-            ("title", Json::Str(t.title.clone())),
+            ("title", Json::Str(self.display_title(t))),
             ("pinned", Json::Bool(t.pinned)),
             (
                 "folder",
@@ -916,10 +927,18 @@ impl Shell {
                 .reopen_closed_tab(sp)
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
+            "reload" => {
+                let t = num("tab")?;
+                if let Ok(tab) = self.browser.tab(t) {
+                    self.net.lock().unwrap().remove(&tab.url);
+                }
+                Ok(())
+            }
             "navigate" => {
                 let t = num("tab")?;
                 let input = text("url")?;
                 let url = normalize_input(&input);
+                self.net.lock().unwrap().remove(&url); // navigating always refetches
                 e(self.browser.navigate(t, &url))?;
                 if let Some(tab) = self.browser.tab(t).ok().cloned() {
                     let title = match self.page_view(&tab).str_field("kind") {
