@@ -69,6 +69,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "luno-crypto"
+version = "0.1.0"
+
+[[package]]
 name = "luno-css"
 version = "0.1.0"
 dependencies = [
