@@ -7,6 +7,7 @@ use luno_ai::permissions::{Capability, Grant, Level, render_prompt};
 use luno_ai::sessions::AgentKind;
 use luno_blocker::{FilterEngine, Request, ResourceType, Verdict};
 use luno_browser::Browser;
+mod downloads;
 mod shell;
 use std::io::{BufRead, Write};
 use std::process::ExitCode;

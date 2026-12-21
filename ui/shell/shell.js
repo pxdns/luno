@@ -287,6 +287,37 @@ function spaceMenuAction(kind, sp) {
   if (kind === "folder") ui.dialog({ title: "New folder", fields: [{ name: "name", label: "Name", max: 40 }], ok: "Create", onok: async (v) => { if (!v.name.trim()) throw new Error("Give the folder a name"); if (sp.id !== S.space) await api({ op: "switch_space", space: sp.id }); return api({ op: "new_folder", name: v.name.trim() }); } });
 }
 
+const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+function dlNode() {
+  const list = (S && S.downloads) || [];
+  const urlIn = el("input", { type: "text", placeholder: "Paste a link to download", "aria-label": "Address to download", id: "dl-url" });
+  const go = async () => { const u = urlIn.value.trim(); if (!u) return; if (await api({ op: "download", url: u })) { urlIn.value = ""; setTimeout(dlTick, 150); } };
+  urlIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  const rows = list.map((d) => {
+    const pct = d.total ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : null;
+    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)}` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.error;
+    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state },
+      el("div", { class: "dl-name", title: d.state === "done" ? d.path : d.url }, d.name),
+      el("div", { class: "dl-meta" }, meta),
+      d.state === "running" ? el("div", { class: "dl-bar", role: "progressbar", "aria-valuenow": pct ?? "" }, el("i", { style: pct === null ? "width:30%" : `width:${pct}%`, class: pct === null ? "ind" : "" })) : "");
+  });
+  const node = el("div", { id: "dl-pop" }, el("h4", {}, "Downloads"),
+    el("div", { class: "dl-add" }, urlIn, el("button", { class: "btn", onclick: go }, "Download")),
+    rows.length ? el("div", { class: "dl-list" }, ...rows) : el("p", {}, "No downloads yet. Files are saved to your Downloads folder."),
+    list.some((d) => d.state !== "running") ? el("button", { class: "btn dl-clear", onclick: async () => { await api({ op: "clear_downloads" }); } }, "Clear finished") : "");
+  return node;
+}
+async function dlTick() {
+  clearTimeout(window.__dlPoll);
+  const pop = $("dl-pop");
+  const busy = S && (S.downloads || []).some((d) => d.state === "running");
+  if (!busy && !pop) return;
+  S = await (await fetch("/api/state")).json();
+  const p2 = $("dl-pop");
+  if (p2) { const keep = p2.querySelector("#dl-url")?.value || ""; const f = document.activeElement?.id === "dl-url"; const n = dlNode(); p2.replaceChildren(...n.childNodes); const i = p2.querySelector("#dl-url"); if (i) { i.value = keep; if (f) i.focus(); } }
+  $("downloads").classList.toggle("busy", S.downloads.some((d) => d.state === "running"));
+  if (S.downloads.some((d) => d.state === "running") || $("dl-pop")) window.__dlPoll = setTimeout(dlTick, 500);
+}
 function render(light) {
   const s = space();
   Appearance.apply(s);
@@ -351,6 +382,7 @@ function renderView(tab, v, s) {
   }
   if (v.kind === "terminal") return note("terminal", "Terminal", "The terminal tab exists in the browser model and has its own permission, but luno has no pseudo-terminal backend yet, so no shell is attached.", "Browser-level AI agents can’t see or open this tab without the terminal capability.");
   if (v.kind === "loading") { clearTimeout(window.__loadPoll); window.__loadPoll = setTimeout(refresh, 600); return note("globe", "Loading…", "Fetching the page over the network."); }
+  if (v.kind === "download") { setTimeout(dlTick, 100); return note("download", "Downloading a file", `${v.message} It is being saved to your Downloads folder. Open the downloads button in the toolbar to follow it.`); }
   if (v.kind === "error") return note("globe", "Can’t open this page", v.message);
   if (v.kind === "blank") return el("div", {});
   return el("div", { class: "reader" },
@@ -419,7 +451,7 @@ function wire() {
     const text = { terminal: ["luno built-in terminal", "Internal page. Not a website."], file: ["Local file", "This page was read from disk. It is not encrypted and has no network origin."], newtab: ["New Tab", "Internal page."], remote: ["Website", "Fetched over the network and shown as text. luno has no JavaScript or full page layout yet."], none: ["No page", ""] }[kind];
     ui.popover(e.currentTarget, el("div", {}, el("h4", {}, text[0]), el("p", {}, text[1]), el("div", { style: "height:8px" }), row("shield", "Content blocker", S.blocker ? "On" : "Off"), row("lock", "Connection", kind !== "remote" ? "Local" : t.url.startsWith("https://") ? "Encrypted (TLS)" : "Not encrypted"), row("info", "Page URL", t ? hostOf(t.url).slice(0, 22) || "—" : "—")));
   };
-  $("downloads").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Downloads"), el("p", {}, "No downloads yet. luno can fetch pages but has no download manager.")));
+  $("downloads").onclick = (e) => ui.popover(e.currentTarget, dlNode());
   $("extensions").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Extensions"), el("p", {}, "Extensions aren’t supported yet. WebExtensions are on the roadmap.")));
   $("open-settings").onclick = () => (settingsOpen ? closeSettings() : openSettings());
   $("close-settings").onclick = closeSettings;

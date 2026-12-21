@@ -14,6 +14,7 @@ done
 cat > "$work/page.html" <<'HTML'
 <!doctype html><html><head><title>Hello luno</title></head><body><h1>Hello luno</h1><p>This is a <a href="#x">local page</a> rendered as reader view.</p><ul><li>one</li><li>two</li></ul></body></html>
 HTML
+export LUNO_DOWNLOAD_DIR="$work/dl"
 # The first-launch tutorial would cover the UI; features.spec.cjs tests it on a fresh config.
 mkdir -p "$work/cfg" && echo '{"version":1,"onboarding":{"done":true}}' > "$work/cfg/appearance.json"
 ./target/debug/luno shell --config "$work/cfg" "$work/page.html" "$work/a.html" "$work/b.html" "$work/c.html" > "$work/log" 2>&1 &

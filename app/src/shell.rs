@@ -53,6 +53,7 @@ pub struct Shell {
     /// Background page fetches: URL -> (started, None while loading).
     net: NetCache,
     client: Arc<luno_networking::Client>,
+    downloads: crate::downloads::Downloads,
 }
 
 fn token() -> String {
@@ -109,6 +110,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         config,
         net: Arc::default(),
         client: Arc::new(luno_networking::Client::new()),
+        downloads: Default::default(),
     };
     if let Ok(t) = std::fs::read_to_string(sh.config.join("cookies.txt")) {
         sh.client.import_cookies(&t);
@@ -656,6 +658,7 @@ impl Shell {
         drop(net);
         let (shared, url) = (Arc::clone(&self.net), url.to_string());
         let (client, config) = (Arc::clone(&self.client), self.config.clone());
+        let downloads = self.downloads.clone();
         std::thread::spawn(move || {
             // The user's own browsing may reach private/LAN addresses.
             let opts = luno_networking::Options {
@@ -673,7 +676,21 @@ impl Shell {
             );
             save_private(&config.join("hsts.txt"), client.export_hsts().as_bytes());
             save_private(&config.join("http-cache.bin"), &client.export_cache());
+            let to_download = |why: &str| {
+                let dir = crate::downloads::download_dir(&config);
+                downloads.start(Arc::clone(&client), dir, url.clone());
+                Json::obj([
+                    ("kind", Json::Str("download".into())),
+                    ("message", Json::Str(why.into())),
+                ])
+            };
             let view = match result {
+                Ok(r) if is_attachment(&r) => {
+                    to_download("This address is a file, not a web page.")
+                }
+                Err(luno_networking::NetError::TooLarge(_)) => {
+                    to_download("This is larger than luno shows as a page.")
+                }
                 Ok(r) => {
                     let doc = luno_html::parse(&r.text());
                     let tree = luno_a11y::build(&doc);
@@ -857,6 +874,7 @@ impl Shell {
             ("space", Json::Num(b.active_space as f64)),
             ("spaces", Json::arr(spaces)),
             ("views", Json::Obj(views)),
+            ("downloads", self.downloads.json()),
             ("blocker", Json::Bool(b.blocker_enabled)),
             ("version", Json::Str(env!("CARGO_PKG_VERSION").into())),
             (
@@ -948,6 +966,19 @@ impl Shell {
                 .reopen_closed_tab(sp)
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
+            "download" => {
+                let url = normalize_input(&text("url")?);
+                if !(url.starts_with("http://") || url.starts_with("https://")) {
+                    return Err("Only http and https addresses can be downloaded.".into());
+                }
+                let dir = crate::downloads::download_dir(&self.config);
+                self.downloads.start(Arc::clone(&self.client), dir, url);
+                Ok(())
+            }
+            "clear_downloads" => {
+                self.downloads.clear_finished();
+                Ok(())
+            }
             "reload" => {
                 let t = num("tab")?;
                 if let Ok(tab) = self.browser.tab(t) {
@@ -1250,6 +1281,28 @@ pub fn default_assets() -> PathBuf {
         }
     }
     cwd.to_path_buf()
+}
+
+/// Responses that are files rather than pages: an explicit attachment, or a
+/// content type that is neither text, HTML/XML nor JSON.
+fn is_attachment(r: &luno_networking::Response) -> bool {
+    if r.header("content-disposition").is_some_and(|d| {
+        d.trim_start()
+            .to_ascii_lowercase()
+            .starts_with("attachment")
+    }) {
+        return true;
+    }
+    match r.header("content-type") {
+        None => false,
+        Some(ct) => {
+            let ct = ct.to_ascii_lowercase();
+            !(ct.starts_with("text/")
+                || ct.contains("html")
+                || ct.contains("xml")
+                || ct.contains("json"))
+        }
+    }
 }
 
 /// Writes a file readable only by the owner (cookies are credentials; the

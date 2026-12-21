@@ -71,6 +71,49 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.waitForFunction(() => /Can.t load http:\/\/127\.0\.0\.1:1\/[\s\S]*connection failed/.test(document.querySelector(".msg")?.innerText || ""), null, { timeout: 15000 });
   ok("luno://terminal rejected; http page loads from a local server; closed port errors clearly");
 
+  // ---- downloads: a file response becomes a download, with progress, saved under Downloads ----
+  {
+    const dir = process.env.LUNO_DOWNLOAD_DIR; assert.ok(dir, "LUNO_DOWNLOAD_DIR set by test-ui");
+    const payload = Buffer.alloc(600000, 7); payload.write("LUNO-FILE", 0);
+    const fsrv = http.createServer((q, r) => {
+      if (q.url.startsWith("/missing")) { r.statusCode = 404; r.setHeader("content-type", "text/html"); r.end("<h1>gone</h1>"); return; }
+      r.setHeader("content-type", "application/octet-stream"); r.setHeader("content-length", payload.length);
+      r.setHeader("content-disposition", 'attachment; filename="data set.bin"');
+      let off = 0; const step = () => { if (q.method === "HEAD") return r.end(); r.write(payload.subarray(off, off + 200000)); off += 200000; if (off >= payload.length) r.end(); else setTimeout(step, 600); }; step();
+    });
+    await new Promise((res) => fsrv.listen(0, "127.0.0.1", res));
+    const fp = fsrv.address().port;
+    await page.keyboard.press("Control+l"); await page.keyboard.type(`http://127.0.0.1:${fp}/file`); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => /Downloading a file/.test(document.querySelector(".msg")?.innerText || ""), null, { timeout: 20000 });
+    await page.click("#downloads");
+    await page.waitForSelector("#dl-pop .dl");
+    await page.waitForSelector('#dl-pop .dl[data-state="running"]', { timeout: 15000 });
+    await shot("dl-running");
+    await page.waitForSelector('#dl-pop .dl[data-state="done"]', { timeout: 30000 });
+    assert.match(await page.locator("#dl-pop .dl-name").first().innerText(), /data set\.bin/);
+    const saved = fs.readFileSync(`${dir}/data set.bin`);
+    assert.equal(saved.length, 600000); assert.equal(saved.subarray(0, 9).toString(), "LUNO-FILE");
+    assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith(".luno-download")), [], "no temp files left");
+    await shot("dl-done");
+    // Same name again: nothing is overwritten.
+    await page.fill("#dl-url", `http://127.0.0.1:${fp}/again`); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll('#dl-pop .dl[data-state="done"]').length === 2, null, { timeout: 30000 });
+    assert.ok(fs.existsSync(`${dir}/data set (1).bin`) && fs.readFileSync(`${dir}/data set.bin`).length === 600000);
+    // A failing server answer is reported and saves nothing.
+    await page.fill("#dl-url", `http://127.0.0.1:${fp}/missing`); await page.keyboard.press("Enter");
+    await page.waitForSelector('#dl-pop .dl[data-state="failed"]', { timeout: 15000 });
+    assert.match(await page.locator('#dl-pop .dl[data-state="failed"] .dl-meta').innerText(), /404/);
+    assert.equal(fs.readdirSync(dir).filter((f) => !f.startsWith("data set")).length, 0);
+    // Non-web schemes are refused.
+    await page.fill("#dl-url", "file:///etc/passwd"); await page.keyboard.press("Enter");
+    await page.waitForSelector("#toast.show"); assert.match(await page.locator("#toast").innerText(), /http/i);
+    await page.getByRole("button", { name: "Clear finished" }).click();
+    await page.waitForFunction(() => !document.querySelector("#dl-pop .dl"));
+    await page.keyboard.press("Escape");
+    fsrv.close();
+    ok("file responses download with live progress to the Downloads folder; names never collide; failures reported; Clear finished works");
+  }
+
   // ---- command bar ----
   await page.keyboard.press("Control+k");
   await page.fill("#palette-input", "term");
