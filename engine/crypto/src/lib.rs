@@ -5,8 +5,13 @@
 //! AES S-box lookup is not constant-time, so this is not hardened against
 //! cache-timing attackers on a shared machine.
 
+#![allow(clippy::needless_range_loop)] // index loops mirror the spec pseudocode
+
 pub mod aes;
+pub mod bigint;
+pub mod der;
 pub mod hash;
+pub mod rsa;
 pub mod x25519;
 
 /// Constant-time-ish equality for secrets (no early exit).
