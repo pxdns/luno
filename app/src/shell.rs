@@ -113,6 +113,12 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
     if let Ok(t) = std::fs::read_to_string(sh.config.join("cookies.txt")) {
         sh.client.import_cookies(&t);
     }
+    if let Ok(t) = std::fs::read_to_string(sh.config.join("hsts.txt")) {
+        sh.client.import_hsts(&t);
+    }
+    if let Ok(b) = std::fs::read(sh.config.join("http-cache.bin")) {
+        sh.client.import_cache(&b);
+    }
     sh.fill_all_titles();
     println!(
         "luno shell listening on http://127.0.0.1:{port}/?t={}",
@@ -649,7 +655,7 @@ impl Shell {
         net.insert(url.to_string(), (Instant::now(), None));
         drop(net);
         let (shared, url) = (Arc::clone(&self.net), url.to_string());
-        let (client, cookie_file) = (Arc::clone(&self.client), self.config.join("cookies.txt"));
+        let (client, config) = (Arc::clone(&self.client), self.config.clone());
         std::thread::spawn(move || {
             // The user's own browsing may reach private/LAN addresses.
             let opts = luno_networking::Options {
@@ -659,7 +665,12 @@ impl Shell {
                 ..Default::default()
             };
             let result = client.get(&url, &opts);
-            save_private(&cookie_file, &client.export_cookies());
+            save_private(
+                &config.join("cookies.txt"),
+                client.export_cookies().as_bytes(),
+            );
+            save_private(&config.join("hsts.txt"), client.export_hsts().as_bytes());
+            save_private(&config.join("http-cache.bin"), &client.export_cache());
             let view = match result {
                 Ok(r) => {
                     let doc = luno_html::parse(&r.text());
@@ -1239,8 +1250,9 @@ pub fn default_assets() -> PathBuf {
     cwd.to_path_buf()
 }
 
-/// Writes a file readable only by the owner (cookies are credentials).
-fn save_private(path: &Path, text: &str) {
+/// Writes a file readable only by the owner (cookies are credentials; the
+/// HTTP cache holds page contents).
+fn save_private(path: &Path, data: &[u8]) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -1251,12 +1263,12 @@ fn save_private(path: &Path, text: &str) {
             .mode(0o600)
             .open(path)
         {
-            let _ = f.write_all(text.as_bytes());
+            let _ = f.write_all(data);
         }
     }
     #[cfg(not(unix))]
     {
-        let _ = std::fs::write(path, text);
+        let _ = std::fs::write(path, data);
     }
 }
 

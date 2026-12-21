@@ -131,6 +131,126 @@ impl Cache {
         }
     }
 
+    /// Serialises the cache for the on-disk copy (length-prefixed binary,
+    /// magic `LUNOC1`). Entries already past their lifetime that cannot be
+    /// revalidated are skipped.
+    pub fn export(&self, now: i64) -> Vec<u8> {
+        fn put(out: &mut Vec<u8>, b: &[u8]) {
+            out.extend_from_slice(&(b.len() as u32).to_le_bytes());
+            out.extend_from_slice(b);
+        }
+        let mut out = b"LUNOC1".to_vec();
+        for (key, e) in &self.map {
+            let stale = !Self::is_fresh(e, now);
+            if stale && e.resp.header("etag").is_none() && e.resp.header("last-modified").is_none()
+            {
+                continue;
+            }
+            put(&mut out, key.as_bytes());
+            put(&mut out, e.resp.url.to_string().as_bytes());
+            out.extend_from_slice(&e.resp.status.to_le_bytes());
+            put(&mut out, e.resp.reason.as_bytes());
+            out.extend_from_slice(&e.stored.to_le_bytes());
+            out.extend_from_slice(&e.lifetime.to_le_bytes());
+            out.push(e.no_cache as u8);
+            out.extend_from_slice(&(e.resp.headers.len() as u32).to_le_bytes());
+            for (k, v) in &e.resp.headers {
+                put(&mut out, k.as_bytes());
+                put(&mut out, v.as_bytes());
+            }
+            put(&mut out, &e.resp.body);
+        }
+        out
+    }
+
+    /// Loads an exported cache. Corrupt or truncated data yields whatever
+    /// whole entries preceded the damage; limits are re-applied on insert.
+    pub fn import(&mut self, data: &[u8], now: i64) {
+        struct R<'a>(&'a [u8]);
+        impl<'a> R<'a> {
+            fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+                if self.0.len() < n {
+                    return None;
+                }
+                let (a, b) = self.0.split_at(n);
+                self.0 = b;
+                Some(a)
+            }
+            fn u32(&mut self) -> Option<usize> {
+                Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?) as usize)
+            }
+            fn bytes(&mut self) -> Option<&'a [u8]> {
+                let n = self.u32()?;
+                if n > MAX_ENTRY_BYTES + 65536 {
+                    return None;
+                }
+                self.take(n)
+            }
+            fn string(&mut self) -> Option<String> {
+                String::from_utf8(self.bytes()?.to_vec()).ok()
+            }
+        }
+        let Some(rest) = data.strip_prefix(b"LUNOC1") else {
+            return;
+        };
+        let mut r = R(rest);
+        let one = |r: &mut R| -> Option<(String, Entry)> {
+            let key = r.string()?;
+            let url = luno_security::Url::parse(&r.string()?).ok()?;
+            let status = u16::from_le_bytes(r.take(2)?.try_into().ok()?);
+            let reason = r.string()?;
+            let stored = i64::from_le_bytes(r.take(8)?.try_into().ok()?);
+            let lifetime = i64::from_le_bytes(r.take(8)?.try_into().ok()?);
+            let no_cache = r.take(1)?[0] != 0;
+            let n = r.u32()?;
+            if n > 512 {
+                return None;
+            }
+            let mut headers = Vec::with_capacity(n);
+            for _ in 0..n {
+                headers.push((r.string()?, r.string()?));
+            }
+            let body = r.bytes()?.to_vec();
+            Some((
+                key,
+                Entry {
+                    resp: Response {
+                        url,
+                        status,
+                        reason,
+                        headers,
+                        body,
+                    },
+                    stored,
+                    lifetime,
+                    no_cache,
+                },
+            ))
+        };
+        while !r.0.is_empty() {
+            let Some((key, e)) = one(&mut r) else { break };
+            // A stored time in the future means a clock change: distrust it.
+            if e.stored > now || e.resp.body.len() > MAX_ENTRY_BYTES {
+                continue;
+            }
+            self.bytes += e.resp.body.len();
+            if let Some(old) = self.map.insert(key, e) {
+                self.bytes -= old.resp.body.len();
+            }
+            while self.map.len() > MAX_ENTRIES || self.bytes > MAX_TOTAL_BYTES {
+                let Some(oldest) = self
+                    .map
+                    .iter()
+                    .min_by_key(|(_, e)| e.stored)
+                    .map(|(k, _)| k.clone())
+                else {
+                    break;
+                };
+                self.remove(&oldest);
+            }
+        }
+    }
+
     pub fn remove(&mut self, key: &str) {
         if let Some(e) = self.map.remove(key) {
             self.bytes -= e.resp.body.len();
@@ -166,6 +286,32 @@ pub struct Hsts {
 }
 
 impl Hsts {
+    /// `host\texpiry\tincludeSubDomains` per line; expired hosts are dropped.
+    pub fn export(&self, now: i64) -> String {
+        let mut out = String::new();
+        for (h, (exp, sub)) in &self.hosts {
+            if *exp > now {
+                out.push_str(&format!("{h}\t{exp}\t{}\n", *sub as u8));
+            }
+        }
+        out
+    }
+
+    pub fn import(&mut self, text: &str, now: i64) {
+        for line in text.lines().take(10_000) {
+            let mut f = line.split('\t');
+            let (Some(h), Some(e), Some(s)) = (f.next(), f.next(), f.next()) else {
+                continue;
+            };
+            if let Ok(exp) = e.parse::<i64>()
+                && exp > now
+                && !h.is_empty()
+            {
+                self.hosts.insert(h.to_ascii_lowercase(), (exp, s == "1"));
+            }
+        }
+    }
+
     pub fn record(&mut self, host: &str, header: &str, now: i64) {
         let (mut max_age, mut sub) = (None, false);
         for d in header.split(';') {

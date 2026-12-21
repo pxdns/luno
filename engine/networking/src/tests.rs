@@ -559,3 +559,79 @@ fn download_non_2xx_saves_nothing_and_redirect_is_followed() {
     assert_eq!(std::fs::read(&dest).unwrap(), b"hello");
     assert_eq!(info.filename, "real.txt");
 }
+
+#[test]
+fn disk_cache_round_trips_and_serves_without_network() {
+    let (p, rx) = serve(vec![http(
+        "200 OK",
+        "Cache-Control: max-age=600\r\nContent-Type: text/plain\r\n",
+        b"persisted \xff\x00 body",
+    )]);
+    let mut a = Client::new();
+    a.clock = Some(1_000_000);
+    let u = format!("http://127.0.0.1:{p}/d");
+    a.get(&u, &local()).unwrap();
+    rx.recv().unwrap();
+    let blob = a.export_cache();
+
+    let mut b = Client::new();
+    b.clock = Some(1_000_100);
+    b.import_cache(&blob);
+    let r = b.get(&u, &local()).unwrap();
+    assert_eq!(r.body, b"persisted \xff\x00 body");
+    assert_eq!(r.header("content-type"), Some("text/plain"));
+    assert!(rx.try_recv().is_err(), "served from the imported cache");
+
+    // Once stale with no validators it is neither exported nor served.
+    let mut c = Client::new();
+    c.clock = Some(1_000_700);
+    c.import_cache(&blob);
+    assert_eq!(c.export_cache(), b"LUNOC1");
+}
+
+#[test]
+fn disk_cache_survives_garbage_and_truncation() {
+    let (p, rx) = serve(vec![http("200 OK", "Cache-Control: max-age=600\r\n", b"x")]);
+    let mut a = Client::new();
+    a.clock = Some(1_000_000);
+    a.get(&format!("http://127.0.0.1:{p}/g"), &local()).unwrap();
+    rx.recv().unwrap();
+    let blob = a.export_cache();
+    for cut in 0..blob.len() {
+        let c = Client::new();
+        c.import_cache(&blob[..cut]); // must not panic
+    }
+    let c = Client::new();
+    c.import_cache(b"not a cache");
+    c.import_cache(&[]);
+    let mut bad = blob.clone();
+    for i in 6..bad.len().min(40) {
+        bad[i] = 0xff;
+    }
+    c.import_cache(&bad);
+    // An entry stamped in the future (clock changed) is distrusted.
+    let mut early = Client::new();
+    early.clock = Some(10);
+    early.import_cache(&blob);
+    assert_eq!(early.export_cache(), b"LUNOC1");
+}
+
+#[test]
+fn hsts_round_trips_and_expires() {
+    let mut a = Client::new();
+    a.clock = Some(1000);
+    a.hsts
+        .lock()
+        .unwrap()
+        .record("example.org", "max-age=100; includeSubDomains", 1000);
+    let t = a.export_hsts();
+    let mut b = Client::new();
+    b.clock = Some(1050);
+    b.import_hsts(&t);
+    assert!(b.hsts.lock().unwrap().applies("www.example.org", 1050));
+    let mut c = Client::new();
+    c.clock = Some(1200);
+    c.import_hsts(&t);
+    assert!(!c.hsts.lock().unwrap().applies("example.org", 1200));
+    c.import_hsts("garbage\n\t\t\nx\tnotnum\t1\n");
+}

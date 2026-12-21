@@ -225,6 +225,18 @@ impl Client {
     pub fn cookie_count(&self) -> usize {
         self.jar.lock().unwrap().cookies.len()
     }
+    pub fn export_cache(&self) -> Vec<u8> {
+        self.cache.lock().unwrap().export(self.now())
+    }
+    pub fn import_cache(&self, data: &[u8]) {
+        self.cache.lock().unwrap().import(data, self.now());
+    }
+    pub fn export_hsts(&self) -> String {
+        self.hsts.lock().unwrap().export(self.now())
+    }
+    pub fn import_hsts(&self, text: &str) {
+        self.hsts.lock().unwrap().import(text, self.now());
+    }
     pub fn clear_cache(&self) {
         *self.cache.lock().unwrap() = cache::Cache::default();
     }
