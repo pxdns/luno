@@ -14,7 +14,7 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | WebAssembly | ⛔ | |
 | Layout, display list, software raster | 🟡 | `engine/layout` + `engine/rendering`: computed style (UA sheet, inheritance, em/rem/%, shorthands), block flow with margin collapsing, inline flow with wrapping and `text-align`, lists, simple tables, single-line flexbox, inline-blocks, form-control and image placeholders. Fixed-advance bitmap font, no image decoding. No floats, positioning, grid, flex-wrap, `calc()`, scrolling, hit-testing. `luno render` and MCP `browser_screenshot` use it. |
 | Compositor, GPU (Metal/D3D/Vulkan) | ⛔ | Rasterisation is CPU-only. |
-| Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | 🟡 | `engine/networking`: plain `http://` GET works (redirects, chunked, size/time limits, private-address policy; 15 tests against a local server). `https://` returns an explicit "needs TLS" error until TLS lands. TLS work so far: `engine/crypto` has SHA-256/384, HMAC, HKDF (incl. RFC 8448 key-schedule vectors), AES-GCM and X25519, each checked against published test vectors. RSA (PKCS#1 v1.5 + PSS) signature verification works against OpenSSL-generated signatures. ECDSA P-256/P-384 verification works against 8 OpenSSL-generated signatures. `engine/tls` parses X.509 and validates chains (signatures, validity, CA/keyUsage/pathLen, unknown-critical-extension rejection, hostname/IP matching) against an OpenSSL-built test PKI; 112 of the 120 roots in this machine's bundle parse (the rest use unsupported algorithms). Still missing: revocation, name constraints, trust-store loading on macOS/Windows, the TLS 1.3 handshake itself. Not audited; AES is not constant-time. No HTTP/2/3, cookies, cache, compression, CORS. |
+| Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | 🟡 | `engine/networking`: `http://` and `https://` GET (redirects, chunked, size/time limits, private-address policy, `HTTP(S)_PROXY`/`NO_PROXY`). TLS 1.2/1.3 is `rustls` + `ring`, with roots from the OS store (`rustls-native-certs`) plus `LUNO_CA_FILE`. 22 tests: local HTTP server, plus HTTPS interop against a real `openssl s_server` (TLS 1.3 ECDSA and RSA, TLS 1.2, wrong host, untrusted root, non-TLS peer); also fetched a real public HTTPS page through this environment's proxy. Not done: HTTP/2/3, compression (gzip/br), cookies, cache, CORS, HSTS, OCSP/CRL, post-quantum key exchange, certificate transparency, DoH, a streaming API. Earlier from-scratch crypto/TLS crates were removed in favour of rustls (see git history before `7bb7499`). |
 | Storage, media, WebRTC/WebGL/WebGPU/WebAudio, Service Workers, IndexedDB | ⛔ | |
 | Process isolation / sandboxing | ⛔ | Designed in docs/ARCHITECTURE.md, nothing to isolate yet. |
 | Web Platform Tests in CI | ⛔ | No test-runnable engine yet; there is deliberately no fake CI job. |
@@ -63,12 +63,12 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | build / test / lint / security / benchmark / release / nightly workflows | ✅ authored, `actionlint`-clean. **Not yet run on GitHub** (needs a push); first runs may need small fixes. |
 | 5-target matrix + artifacts + SHA-256 + release notes + nightly | ✅ (macOS x64 is cross-compiled on arm64 and not smoke-tested) |
 | Perf regression gate (base vs head on one runner) | ✅ comparator verified locally |
-| Pinned toolchain, lockfile, `--locked`, zero-dependency policy | ✅ |
+| Pinned toolchain, lockfile, `--locked`, reviewed-dependency policy (`scripts/third-party.txt`) | ✅ |
 | Notarization / code signing | ⛔ |
 
 ## Suggested order
 1. Window shell + sidebar/tabs UI on a native toolkit, driving the existing `browser` crate (unblocks UI review).
-2. Networking (HTTP/1.1 + TLS) behind `PageSource`, wire in the blocker.
+2. Networking: compression, cookies, cache, HTTP/2; wire in the blocker.
 3. ~~Layout + paint + software raster → screenshots~~ (first version done) → scrolling, hit-testing, hover, split-view rendering, real fonts, images.
 4. JS engine (interpreter first), then DOM bindings, then JIT.
 5. Terminal PTY backend; platform computer-use backends.

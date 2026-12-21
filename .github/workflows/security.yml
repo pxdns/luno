@@ -41,8 +41,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # luno has a zero-third-party-dependency policy; this fails if one sneaks in
-      # and forbids `unsafe` (enforced again by the workspace lint).
+      # Third-party crates must be on the reviewed list; also forbids `unsafe`
+      # in luno's own code (enforced again by the workspace lint).
       - run: ./scripts/check-policy
       - name: Dependency audit (RustSec)
         run: |

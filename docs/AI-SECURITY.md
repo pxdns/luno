@@ -18,7 +18,7 @@ One model for everything (native API, MCP, web requests). MCP has no permissions
 Text, DOM and accessibility trees returned to an agent come from arbitrary websites and may contain prompt injection. Agents must treat them as data. luno limits blast radius (scopes, no ambient Level 3/4) but cannot make a model immune.
 
 ## Known gaps
-- Token randomness uses OS-seeded SipHash keys (no third-party crates allowed); switch to the platform CSPRNG before shipping.
+- Token randomness uses OS-seeded SipHash keys; switch to the platform CSPRNG before shipping.
 - No in-page `navigator.luno` API yet, so web-origin requests have a broker but no entry point.
 - No approval UI: CLI flags are the approval. The persistent "agent active" indicator is modelled (`Session::status_card`, `active_sessions`) but not drawn.
 - Isolation of the renderer, network and GPU processes is not implemented.

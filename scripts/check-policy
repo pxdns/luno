@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # Repository policies that must hold on every commit:
-#  1. No third-party crates: Cargo.lock may only contain workspace members.
-#  2. No `unsafe` outside crates that explicitly opt out (none today).
+#  1. Third-party crates are an explicit reviewed list (scripts/third-party.txt);
+#     anything else in Cargo.lock fails the build.
+#  2. No `unsafe` in luno's own code (dependencies are outside this check).
 #  3. Pinned toolchain matches rust-version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-members=$(grep -cE '^name = "luno-' Cargo.lock | tr -d ' ')
-total=$(grep -c '^name = ' Cargo.lock | tr -d ' ')
-if [ "$members" != "$total" ]; then
-  echo "policy: third-party crates found in Cargo.lock (luno-*: $members, total: $total)" >&2
-  grep '^name = ' Cargo.lock | grep -v '"luno-' >&2 || true
+members=$(grep -cE '^name = "luno' Cargo.lock | tr -d ' ')
+# Third-party crates must be exactly the reviewed list in scripts/third-party.txt.
+# Adding a dependency means editing that file (and saying why in the commit).
+found=$(grep '^name = ' Cargo.lock | sed 's/name = "\(.*\)"/\1/' | grep -v '^luno' | sort || true)
+if ! diff -u scripts/third-party.txt <(printf '%s\n' "$found") >&2; then
+  echo "policy: Cargo.lock third-party crates differ from scripts/third-party.txt" >&2
   fail=1
 fi
+extern=$(printf '%s\n' "$found" | grep -c . || true)
 if grep -rn --include='*.rs' -E '\bunsafe([[:space:]]+(fn|impl|trait|extern)\b|[[:space:]]*\{)' --exclude-dir=target . | grep -v '^\./target' | grep -vE '^\S+:[0-9]+:\s*(//|\*)' | grep -v 'unsafe_code'; then
   echo "policy: 'unsafe' found; workspace lint forbids it" >&2
   fail=1
@@ -20,5 +23,5 @@ fi
 tc=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
 rv=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' Cargo.toml)
 case "$tc" in "$rv"*) ;; *) echo "policy: toolchain $tc does not match rust-version $rv" >&2; fail=1;; esac
-[ $fail = 0 ] && echo "policy: ok ($members workspace crates, zero third-party dependencies, toolchain $tc)"
+[ $fail = 0 ] && echo "policy: ok ($members workspace crates, $extern reviewed third-party crates, toolchain $tc)"
 exit $fail

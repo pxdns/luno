@@ -63,6 +63,10 @@ pub struct Options {
     /// When false, loopback / private / link-local addresses are refused.
     pub allow_private: bool,
     pub headers: Vec<(String, String)>,
+    /// Extra trusted root certificates (DER), in addition to the system store.
+    pub extra_roots: Vec<Vec<u8>>,
+    /// Use HTTP(S)_PROXY / NO_PROXY from the environment (like Chrome's system proxy).
+    pub use_env_proxy: bool,
 }
 
 impl Default for Options {
@@ -74,6 +78,8 @@ impl Default for Options {
             max_redirects: MAX_REDIRECTS,
             allow_private: false,
             headers: vec![],
+            extra_roots: vec![],
+            use_env_proxy: true,
         }
     }
 }
@@ -207,22 +213,41 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
     }
 
     let bare = host.trim_start_matches('[').trim_end_matches(']');
-    let addrs: Vec<SocketAddr> = (bare, port)
+    let local_name =
+        bare.eq_ignore_ascii_case("localhost") || bare.parse::<IpAddr>().is_ok_and(is_private);
+    let proxy = if opts.use_env_proxy && !local_name {
+        env_proxy(https, bare)
+    } else {
+        None
+    };
+    if proxy.is_some() && !opts.allow_private && bare.eq_ignore_ascii_case("localhost") {
+        return Err(NetError::Blocked("localhost".into()));
+    }
+    let (conn_host, conn_port) = match &proxy {
+        Some((h, p)) => (h.as_str(), *p),
+        None => (bare, port),
+    };
+    let addrs: Vec<SocketAddr> = (conn_host, conn_port)
         .to_socket_addrs()
-        .map_err(|e| NetError::Dns(format!("{host}: {e}")))?
+        .map_err(|e| NetError::Dns(format!("{conn_host}: {e}")))?
         .collect();
     if addrs.is_empty() {
         return Err(NetError::Dns(host));
     }
     // Policy applies to every resolved address, so a mixed answer cannot slip
-    // an internal address through.
+    // an internal address through. When a proxy is used, the proxy resolves
+    // the target, so only literal addresses can be checked here.
     if !opts.allow_private
+        && proxy.is_none()
         && let Some(a) = addrs.iter().find(|a| is_private(a.ip()))
     {
         return Err(NetError::Blocked(format!(
             "{host} resolves to private address {}",
             a.ip()
         )));
+    }
+    if !opts.allow_private && proxy.is_some() && bare.parse::<IpAddr>().is_ok_and(is_private) {
+        return Err(NetError::Blocked(format!("{host} is a private address")));
     }
     let mut last = None;
     let mut stream = None;
@@ -236,7 +261,7 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
             Err(e) => last = Some(e),
         }
     }
-    let stream = stream.ok_or_else(|| {
+    let mut stream = stream.ok_or_else(|| {
         let e = last.expect("addrs non-empty");
         if matches!(
             e.kind(),
@@ -261,11 +286,15 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
         target.push('?');
         target.push_str(query);
     }
+    let host_hdr_connect = format!("{host}:{port}");
     let host_hdr = if Some(port) == luno_security::default_port(&url.scheme) {
         host.clone()
     } else {
         format!("{host}:{port}")
     };
+    if proxy.is_some() && !https {
+        target = format!("http://{host_hdr}{target}");
+    }
     let mut req = format!(
         "GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\nUser-Agent: {USER_AGENT}\r\nAccept: text/html,*/*;q=0.8\r\nAccept-Encoding: identity\r\nConnection: close\r\n"
     );
@@ -277,20 +306,52 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
         .set_write_timeout(Some(remaining(deadline)?))
         .map_err(map_io)?;
 
-    let conn: Box<dyn Conn> = if https {
-        let anchors = anchors()?;
+    if https && proxy.is_some() {
         stream
             .set_read_timeout(Some(remaining(deadline)?))
             .map_err(map_io)?;
-        let cfg = luno_tls::client::Config {
-            anchors,
-            now: luno_tls::client::unix_now(),
-            alpn: &["http/1.1"],
-        };
-        let bare_host = host.trim_start_matches('[').trim_end_matches(']');
-        let tls = luno_tls::client::TlsStream::connect(stream, bare_host, &cfg)
-            .map_err(|e| NetError::Tls(e.0))?;
-        Box::new(tls)
+        stream
+            .write_all(
+                format!("CONNECT {host_hdr_connect} HTTP/1.1\r\nHost: {host_hdr_connect}\r\nUser-Agent: {USER_AGENT}\r\n\r\n")
+                    .as_bytes(),
+            )
+            .map_err(map_io)?;
+        let mut head = Vec::new();
+        let mut b = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            if head.len() > MAX_HEADER_BYTES || stream.read(&mut b).map_err(map_io)? == 0 {
+                return Err(NetError::Connect("proxy closed during CONNECT".into()));
+            }
+            head.push(b[0]);
+        }
+        let line = String::from_utf8_lossy(&head);
+        let status = line.split_whitespace().nth(1).unwrap_or("");
+        if status != "200" {
+            return Err(NetError::Connect(format!(
+                "proxy refused CONNECT: {}",
+                line.lines().next().unwrap_or("")
+            )));
+        }
+    }
+    let conn: Box<dyn Conn> = if https {
+        stream
+            .set_read_timeout(Some(remaining(deadline)?))
+            .map_err(map_io)?;
+        let name = rustls::pki_types::ServerName::try_from(bare.to_string())
+            .map_err(|e| NetError::BadUrl(format!("host name: {e}")))?;
+        let mut c = rustls::ClientConnection::new(tls_config(&opts.extra_roots)?, name)
+            .map_err(|e| NetError::Tls(e.to_string()))?;
+        // Drive the handshake now so certificate errors surface as such.
+        while c.is_handshaking() {
+            c.complete_io(&mut stream).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::InvalidData {
+                    NetError::Tls(e.to_string())
+                } else {
+                    map_io(e)
+                }
+            })?;
+        }
+        Box::new(rustls::StreamOwned::new(c, stream))
     } else {
         Box::new(stream)
     };
@@ -321,17 +382,108 @@ impl Conn for TcpStream {
         self.set_read_timeout(Some(t))
     }
 }
-impl Conn for luno_tls::client::TlsStream<TcpStream> {
+type RustlsStream = rustls::StreamOwned<rustls::ClientConnection, TcpStream>;
+impl Conn for RustlsStream {
     fn set_timeout(&self, t: Duration) -> std::io::Result<()> {
-        self.get_ref().set_read_timeout(Some(t))
+        self.sock.set_read_timeout(Some(t))
     }
 }
 
-fn anchors() -> Result<&'static [luno_tls::x509::Cert], NetError> {
-    static A: OnceLock<Result<Vec<luno_tls::x509::Cert>, String>> = OnceLock::new();
-    A.get_or_init(luno_tls::client::load_system_anchors)
-        .as_deref()
-        .map_err(|e| NetError::Tls(e.clone()))
+fn tls_config(extra: &[Vec<u8>]) -> Result<std::sync::Arc<rustls::ClientConfig>, NetError> {
+    use std::sync::Arc;
+    static BASE: OnceLock<Result<rustls::RootCertStore, String>> = OnceLock::new();
+    let base = BASE.get_or_init(|| {
+        let mut store = rustls::RootCertStore::empty();
+        let loaded = rustls_native_certs::load_native_certs();
+        let (ok, _bad) = store.add_parsable_certificates(loaded.certs);
+        if let Ok(f) = std::env::var("LUNO_CA_FILE")
+            && let Ok(bytes) = std::fs::read(&f)
+        {
+            let text = String::from_utf8_lossy(&bytes);
+            for block in text.split("-----BEGIN CERTIFICATE-----").skip(1) {
+                if let Some(b64) = block.split("-----END").next()
+                    && let Some(der) = base64(b64)
+                {
+                    let _ = store.add(rustls::pki_types::CertificateDer::from(der));
+                }
+            }
+        }
+        if ok == 0 && store.is_empty() {
+            Err("no trusted root certificates found on this system".to_string())
+        } else {
+            Ok(store)
+        }
+    });
+    let mut roots = base.clone().map_err(NetError::Tls)?;
+    for der in extra {
+        roots
+            .add(rustls::pki_types::CertificateDer::from(der.clone()))
+            .map_err(|e| NetError::Tls(format!("bad extra root: {e}")))?;
+    }
+    // The ring provider has no post-quantum key exchange (Chrome offers X25519MLKEM768); noted in ROADMAP.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let mut cfg = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| NetError::Tls(e.to_string()))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(cfg))
+}
+
+/// Minimal base64 decoder for PEM bodies.
+fn base64(s: &str) -> Option<Vec<u8>> {
+    let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b' ' | b'\t' | b'\r' | b'\n' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// `HTTPS_PROXY` / `HTTP_PROXY` for a target, honouring `NO_PROXY`.
+fn env_proxy(https: bool, host: &str) -> Option<(String, u16)> {
+    let get = |k: &str| {
+        std::env::var(k)
+            .or_else(|_| std::env::var(k.to_ascii_lowercase()))
+            .ok()
+            .filter(|v| !v.is_empty())
+    };
+    let raw = if https {
+        get("HTTPS_PROXY")
+    } else {
+        get("HTTP_PROXY")
+    }?;
+    let no = get("NO_PROXY").unwrap_or_default();
+    let h = host.to_ascii_lowercase();
+    for rule in no
+        .split(',')
+        .map(|r| r.trim().trim_start_matches('.').to_ascii_lowercase())
+    {
+        if rule == "*" || (!rule.is_empty() && (h == rule || h.ends_with(&format!(".{rule}")))) {
+            return None;
+        }
+    }
+    let u = Url::parse(&raw).ok()?;
+    if u.scheme != "http" || u.host.is_empty() {
+        return None; // https:// proxies are not supported
+    }
+    Some((u.host.clone(), u.effective_port().unwrap_or(80)))
 }
 
 struct Reader {

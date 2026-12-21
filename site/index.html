@@ -135,9 +135,9 @@
     <div class="pair">
       <div>
         <p class="lede">The goal is a browser engine that isn't Chromium, WebKit or Gecko: HTML, CSS, JavaScript, WebAssembly, layout, GPU rendering, networking. Today it can lay out simple pages and paint them in software, and not much more.</p>
-        <p class="lede">So luno can't load a website. Remote URLs fail with an explicit error, and local files open as text and an accessibility outline, and <span class="mono">luno render</span> can rasterise them. The table says what is done and what isn't.</p>
+        <p class="lede">So luno can't show a website the way a browser does. It can fetch http and https pages (with certificate checking) and show them as text and an accessibility outline, as it does for local files, and <span class="mono">luno render</span> can rasterise them. The table says what is done and what isn't.</p>
         <ul class="note" style="padding-left:1.1em;margin-top:22px">
-          <li>No third-party crates, so the whole engine is auditable.</li>
+          <li>The engine is written in-tree. The only third-party code is rustls and ring for TLS, plus the system trust store loader.</li>
           <li><span class="mono">unsafe</span> is forbidden until a JIT or FFI crate opts out explicitly.</li>
           <li>Time is injected, so behaviour is deterministic and testable without a window.</li>
           <li>Toolchain pinned to Rust 1.97.0; <span class="mono">Cargo.lock</span> committed; CI builds with <span class="mono">--locked</span>.</li>
@@ -206,9 +206,9 @@
     <div class="sec-h"><span class="lab">Source</span><h2>Everything is in one repository.</h2></div>
     <div class="cols3">
       <div><h3>Tests</h3><ul>
-        <li>145 Rust tests, run by <span class="mono">./scripts/test</span> with formatting and Clippy at deny-warnings.</li>
+        <li>171 Rust tests, run by <span class="mono">./scripts/test</span> with formatting and Clippy at deny-warnings.</li>
         <li>40 Playwright checks drive the real shell: Spaces, drag and drop, themes, persistence across restarts, keyboard use.</li>
-        <li>A policy check fails the build on any third-party crate or <span class="mono">unsafe</span>.</li></ul></div>
+        <li>A policy check fails the build on any crate outside the reviewed list or any <span class="mono">unsafe</span> in luno's own code.</li></ul></div>
       <div><h3>CI</h3><ul>
         <li>Eight GitHub Actions workflows: build, test, lint, security, benchmark, release, nightly and a shared packaging job.</li>
         <li>They pass <span class="mono">actionlint</span>. <b>They have never run on GitHub.</b> Expect first-run fixes.</li>

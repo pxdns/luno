@@ -82,9 +82,10 @@ split, ⌘K        │
 | `luno-ai` | `ai` |
 | `luno` (binary), `luno-bench` | `app`, `benchmarks` |
 
-Zero third-party crates (enforced by `scripts/check-policy`) and `unsafe` is
-forbidden workspace-wide. Directories such as `engine/js`, `engine/layout`,
-`engine/networking`, `platform/*` are placeholders. More in
+Third-party crates are limited to a reviewed list (`scripts/third-party.txt`, enforced by
+`scripts/check-policy`): `rustls` with `ring` for TLS and `rustls-native-certs` for the system
+trust store, plus their dependencies. `unsafe` is forbidden in luno's own code. Directories such
+as `engine/js` and `platform/*` are placeholders. More in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Supported platforms
@@ -205,7 +206,7 @@ The full matrix is in [docs/ROADMAP.md](docs/ROADMAP.md).
 Issues and PRs are welcome, especially for the empty subsystems. Before opening a PR:
 
 1. `./scripts/test` passes.
-2. No third-party crates and no `unsafe` (the policy check fails otherwise).
+2. No dependency outside `scripts/third-party.txt` and no `unsafe` in luno's code (the policy check fails otherwise).
 3. New behavior has tests; security-relevant changes add a case to `ai/tests/host_security.rs` or the relevant crate.
 
 Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
