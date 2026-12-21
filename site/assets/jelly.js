@@ -9,7 +9,7 @@
   const words = new Set();
   let raf = 0, last = 0, pointer = { x: -1e4, y: -1e4, vx: 0, vy: 0, t: 0 }, reduce = false;
   try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) {}
-  const PALETTE = ["#2fe08a", "#f1ede3", "#2fe08a", "#f1ede3", "#9af0c1"];
+  const PALETTE = ["#efe9dd"]; // one flat colour; pass opts.colors to override
 
   function shade(hex, k) { // k>0 lighter, k<0 darker
     const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)));

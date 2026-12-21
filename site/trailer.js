@@ -21,13 +21,13 @@
 
   /* galaxy targets per scene: the camera and the light follow the story */
   const G = {
-    ignite: { tilt: 66, zoom: 1.1, glow: 0.95, streak: 2.6, swirl: 1.0, color: "#27e07b" },
-    chaos: { tilt: 82, zoom: 1.25, glow: 0.42, streak: 5.0, swirl: 2.2, color: "#1fa862" },
-    calm: { tilt: 58, zoom: 0.95, glow: 0.6, streak: 2.2, swirl: 0.8, color: "#27e07b" },
-    dream: { tilt: 48, zoom: 0.8, glow: 0.7, streak: 3.0, swirl: 0.9, color: "#5fe8a6" },
-    mosaic: { tilt: 70, zoom: 1.1, glow: 0.45, streak: 2.0, swirl: 0.7, color: "#27e07b" },
-    ai: { tilt: 38, zoom: 0.9, glow: 0.55, streak: 3.2, swirl: 1.0, color: "#27e07b" },
-    finale: { tilt: 60, zoom: 1.3, glow: 0.8, streak: 3.4, swirl: 1.2, color: "#4af096" }
+    ignite: { tilt: 66, zoom: 1.1, glow: 0.95, streak: 2.6, swirl: 1.0, color: "#e8512b" },
+    chaos: { tilt: 82, zoom: 1.25, glow: 0.42, streak: 5.0, swirl: 2.2, color: "#e8512b" },
+    calm: { tilt: 58, zoom: 0.95, glow: 0.6, streak: 2.2, swirl: 0.8, color: "#e8512b" },
+    dream: { tilt: 48, zoom: 0.8, glow: 0.7, streak: 3.0, swirl: 0.9, color: "#e8512b" },
+    mosaic: { tilt: 70, zoom: 1.1, glow: 0.45, streak: 2.0, swirl: 0.7, color: "#e8512b" },
+    ai: { tilt: 38, zoom: 0.9, glow: 0.55, streak: 3.2, swirl: 1.0, color: "#e8512b" },
+    finale: { tilt: 60, zoom: 1.3, glow: 0.8, streak: 3.4, swirl: 1.2, color: "#e8512b" }
   };
 
   /* chapters; each scene is a list of timed sub-scenes (so text beats cut inside a chapter) */
@@ -39,7 +39,7 @@
         <div style="display:flex;gap:2.2cqw;margin-top:1.6cqw"><div class="av" style="--d:1.0s"><b>${IC.work}</b>Work<small>12 tabs</small></div><div class="av on" style="--d:1.15s"><b>${IC.home}</b>Home<small>pinned</small></div><div class="av" style="--d:1.3s"><b>${IC.play}</b>Play<small>3 asleep</small></div></div></div>
         <div class="fl shot3" style="--d:.3s;right:5%;top:20%;width:46%;aspect-ratio:16/10"><img src="${IMG("07-space-work")}" alt=""></div>
         <div class="fl shot3" style="--d:.7s;right:30%;bottom:9%;width:24%;aspect-ratio:16/10"><img src="${IMG("11-dark-newtab-glass")}" alt=""></div>` },
-    { ch: "04 · immersion", g: "dream", d: 5.0, h: `<div class="col" style="max-width:48cqw"><span class="r-kick">the sidebar</span>${J("Every Space has a colour", 4.2)}<p class="r-p">The sidebar floats over your wallpaper. Pinned sites sit at the top, folders and tabs below. Tabs you are not using go to sleep.</p>
+    { ch: "04 · immersion", g: "dream", d: 5.0, h: `<div class="col" style="max-width:48cqw"><span class="r-kick">the sidebar</span>${J("Each Space", 4.6)}${J("has a colour.", 4.6, { delay: 0.3 })}<p class="r-p">The sidebar floats over your wallpaper. Pinned sites sit at the top, folders and tabs below. Tabs you are not using go to sleep.</p>
         <div class="chipsr" id="chips"><span>All</span><span class="on">Pinned</span><span>Folders</span></div></div>
         <div class="fl shot3" style="--d:.2s;left:4%;top:18%;width:20%;aspect-ratio:16/10"><img src="${IMG("13-light-newtab-glass")}" alt=""></div>
         <div class="fl shot3" style="--d:.5s;right:4%;top:24%;width:20%;aspect-ratio:16/10"><img src="${IMG("09-settings-dark")}" alt=""></div>
@@ -100,7 +100,7 @@
       let i = starts.findIndex((st, k) => t >= st && t < st + SC[k].d); if (i < 0) i = SC.length - 1;
       if (i !== idx) show(i);
       substeps(t - starts[i]);
-      beatAcc += dt; if (beatAcc > 0.6) { beatAcc = 0; Jelly.beat(0.25); }
+      
     }
     // ease the galaxy towards the current scene's look
     const tg = G[SC[Math.max(0, idx)].g], k = 1 - Math.exp(-dt * 1.6);
@@ -132,7 +132,7 @@
     r.oninput = () => { toy.set({ [k]: +r.value }); o.textContent = (+r.value).toString(); };
   });
   const row = document.createElement("div"); row.className = "row";
-  const col = document.createElement("input"); col.type = "color"; col.value = "#27e07b"; col.setAttribute("aria-label", "Colour"); col.oninput = () => toy.set({ color: col.value });
+  const col = document.createElement("input"); col.type = "color"; col.value = "#e8512b"; col.setAttribute("aria-label", "Colour"); col.oninput = () => toy.set({ color: col.value });
   const rnd = document.createElement("button"); rnd.textContent = "Randomise"; rnd.onclick = () => { toy.randomise(); const p = toy.params; for (const k in outs) { outs[k][0].value = p[k]; outs[k][1].textContent = (+p[k]).toFixed(2).replace(/\.?0+$/, ""); } };
   row.append(col, rnd); panel.appendChild(row);
   new IntersectionObserver((e) => toy[e[0].isIntersecting ? "start" : "stop"](), { threshold: 0.1 }).observe(tc);

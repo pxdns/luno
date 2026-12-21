@@ -24,8 +24,8 @@
     glow: 0.9,        // brightness
     trail: 0.22,      // 0 = no persistence … 1 = long trails
     spin: 0.04,       // slow auto-orbit of the camera (rad/s)
-    color: "#27e07b", // outer colour (accent)
-    core: "#fff3d6",  // inner, hot colour
+    color: "#e8512b", // outer colour (accent)
+    core: "#ffe9d2",  // inner, hot colour
     well: 1           // pointer gravity well strength (0 = off)
   };
   const LIMITS = {
