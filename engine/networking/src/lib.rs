@@ -8,10 +8,14 @@
 //!
 //! https:// uses luno-tls. Not implemented yet: HTTP/2, HTTP/3, cookies, cache, compression, proxies, CORS.
 
+pub mod cache;
+pub mod cookies;
+mod decode;
+
 use luno_security::Url;
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -149,22 +153,154 @@ pub fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+/// One browsing session's network state: cookies, HTTP cache and HSTS.
+/// The free function [`get`] uses a throwaway `Client`, so agent fetches
+/// never share cookies with the user's browsing.
+#[derive(Default)]
+pub struct Client {
+    jar: Mutex<cookies::Jar>,
+    cache: Mutex<cache::Cache>,
+    hsts: Mutex<cache::Hsts>,
+    /// Fixed clock for tests (Unix seconds).
+    pub clock: Option<i64>,
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 pub fn get(url: &str, opts: &Options) -> Result<Response, NetError> {
-    let mut cur = Url::parse(url).map_err(|e| NetError::BadUrl(format!("{e:?}")))?;
-    let deadline = Instant::now() + opts.total_timeout;
-    for _ in 0..=opts.max_redirects {
-        let resp = request_once(&cur, opts, deadline)?;
-        if matches!(resp.status, 301 | 302 | 303 | 307 | 308)
-            && let Some(loc) = resp.header("location")
-        {
-            cur = cur
-                .join(loc.trim())
-                .map_err(|e| NetError::BadUrl(format!("redirect: {e:?}")))?;
-            continue;
-        }
-        return Ok(resp);
+    Client::default().get(url, opts)
+}
+
+fn origin_of(u: &Url) -> (String, String, Option<u16>) {
+    (
+        u.scheme.clone(),
+        u.host.to_ascii_lowercase(),
+        u.effective_port(),
+    )
+}
+
+impl Client {
+    pub fn new() -> Client {
+        Client::default()
     }
-    Err(NetError::TooManyRedirects)
+    fn now(&self) -> i64 {
+        self.clock.unwrap_or_else(unix_now)
+    }
+    pub fn export_cookies(&self) -> String {
+        self.jar.lock().unwrap().export(self.now())
+    }
+    pub fn import_cookies(&self, text: &str) {
+        self.jar.lock().unwrap().import(text, self.now());
+    }
+    pub fn cookie_count(&self) -> usize {
+        self.jar.lock().unwrap().cookies.len()
+    }
+    pub fn clear_cache(&self) {
+        *self.cache.lock().unwrap() = cache::Cache::default();
+    }
+    /// Drops any cached copy of `url` (used by reload and navigation).
+    pub fn forget(&self, url: &str) {
+        if let Ok(mut u) = Url::parse(url) {
+            u.fragment = None;
+            self.cache.lock().unwrap().remove(&u.to_string());
+        }
+    }
+
+    pub fn get(&self, url: &str, opts: &Options) -> Result<Response, NetError> {
+        let mut cur = Url::parse(url).map_err(|e| NetError::BadUrl(format!("{e:?}")))?;
+        let first_origin = origin_of(&cur);
+        let deadline = Instant::now() + opts.total_timeout;
+        let mut hdrs = opts.headers.clone();
+        for _ in 0..=opts.max_redirects {
+            // HSTS: upgrade before anything touches the network.
+            if cur.scheme == "http" && self.hsts.lock().unwrap().applies(&cur.host, self.now()) {
+                cur.scheme = "https".into();
+                if cur.port == Some(80) {
+                    cur.port = None;
+                }
+            }
+            // Credentials never follow a redirect to another origin.
+            if origin_of(&cur) != first_origin {
+                hdrs.retain(|(k, _)| {
+                    !k.eq_ignore_ascii_case("authorization") && !k.eq_ignore_ascii_case("cookie")
+                });
+            }
+            let mut key_url = cur.clone();
+            key_url.fragment = None;
+            let key = key_url.to_string();
+            let mut extra = hdrs.clone();
+            let now = self.now();
+            let mut stale = false;
+            if cur.scheme == "https" || cur.scheme == "http" {
+                let cache = self.cache.lock().unwrap();
+                if let Some(e) = cache.get(&key) {
+                    if cache::Cache::is_fresh(e, now) {
+                        let mut r = e.resp.clone();
+                        r.url = cur.clone();
+                        return Ok(r);
+                    }
+                    if let Some(t) = e.resp.header("etag") {
+                        extra.push(("If-None-Match".into(), t.to_string()));
+                        stale = true;
+                    }
+                    if let Some(t) = e.resp.header("last-modified") {
+                        extra.push(("If-Modified-Since".into(), t.to_string()));
+                        stale = true;
+                    }
+                }
+            }
+            let https = cur.scheme == "https";
+            if let Some(c) = self
+                .jar
+                .lock()
+                .unwrap()
+                .header_for(&cur.host, &cur.path, https, now)
+            {
+                extra.push(("Cookie".into(), c));
+            }
+            let resp = request_once(&cur, opts, deadline, &extra)?;
+            let now = self.now();
+            {
+                let mut jar = self.jar.lock().unwrap();
+                for (k, v) in &resp.headers {
+                    if k.eq_ignore_ascii_case("set-cookie") {
+                        jar.set_from_header(v, &cur.host, &cur.path, https, now);
+                    }
+                }
+            }
+            if https
+                && !cur.host.parse::<IpAddr>().is_ok()
+                && let Some(v) = resp.header("strict-transport-security")
+            {
+                self.hsts.lock().unwrap().record(&cur.host, v, now);
+            }
+            if resp.status == 304
+                && stale
+                && let Some(mut r) = self.cache.lock().unwrap().refresh(&key, &resp, now)
+            {
+                r.url = cur.clone();
+                return Ok(r);
+            }
+            if resp.status == 200 {
+                self.cache.lock().unwrap().put(key, resp.clone(), now);
+            }
+            if matches!(resp.status, 301 | 302 | 303 | 307 | 308)
+                && let Some(loc) = resp.header("location")
+            {
+                cur = cur
+                    .join(loc.trim())
+                    .map_err(|e| NetError::BadUrl(format!("redirect: {e:?}")))?;
+                continue;
+            }
+            return Ok(resp);
+        }
+        Err(NetError::TooManyRedirects)
+    }
 }
 
 fn check_text(s: &str, what: &str) -> Result<(), NetError> {
@@ -189,7 +325,12 @@ fn map_io(e: std::io::Error) -> NetError {
     }
 }
 
-fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response, NetError> {
+fn request_once(
+    url: &Url,
+    opts: &Options,
+    deadline: Instant,
+    extra: &[(String, String)],
+) -> Result<Response, NetError> {
     match url.scheme.as_str() {
         "http" | "https" => {}
         s => return Err(NetError::UnsupportedScheme(s.into())),
@@ -207,7 +348,7 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
     if url.path.contains(' ') || query.contains(' ') {
         return Err(NetError::BadUrl("space in path or query".into()));
     }
-    for (k, v) in &opts.headers {
+    for (k, v) in extra {
         check_text(k, "header name")?;
         check_text(v, "header value")?;
     }
@@ -296,9 +437,9 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
         target = format!("http://{host_hdr}{target}");
     }
     let mut req = format!(
-        "GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\nUser-Agent: {USER_AGENT}\r\nAccept: text/html,*/*;q=0.8\r\nAccept-Encoding: identity\r\nConnection: close\r\n"
+        "GET {target} HTTP/1.1\r\nHost: {host_hdr}\r\nUser-Agent: {USER_AGENT}\r\nAccept: text/html,*/*;q=0.8\r\nAccept-Encoding: gzip, deflate, br\r\nConnection: close\r\n"
     );
-    for (k, v) in &opts.headers {
+    for (k, v) in extra {
         req.push_str(&format!("{k}: {v}\r\n"));
     }
     req.push_str("\r\n");
@@ -364,7 +505,18 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
         deadline,
     };
     let (status, reason, headers) = read_head(&mut r)?;
-    let body = read_body(&mut r, status, &headers, opts.max_body)?;
+    let mut headers = headers;
+    let mut body = read_body(&mut r, status, &headers, opts.max_body)?;
+    if let Some(enc) = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-encoding"))
+        .map(|(_, v)| v.clone())
+    {
+        body = decode::decode(&enc, body, opts.max_body)?;
+        headers.retain(|(k, _)| {
+            !k.eq_ignore_ascii_case("content-encoding") && !k.eq_ignore_ascii_case("content-length")
+        });
+    }
     Ok(Response {
         url: url.clone(),
         status,

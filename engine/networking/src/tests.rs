@@ -47,7 +47,7 @@ fn content_length_body_and_request_shape() {
     assert!(req.starts_with("GET /a/b?x=1 HTTP/1.1\r\n"), "{req}");
     assert!(req.contains(&format!("Host: 127.0.0.1:{p}\r\n")));
     assert!(req.contains("User-Agent: luno/0.1\r\n"));
-    assert!(req.contains("Accept-Encoding: identity\r\n"));
+    assert!(req.contains("Accept-Encoding: gzip, deflate, br\r\n"));
 }
 
 #[test]
@@ -242,4 +242,181 @@ fn connection_refused_reports_connect_error() {
     drop(l);
     let e = get(&format!("http://127.0.0.1:{p}/"), &local()).unwrap_err();
     assert!(matches!(e, NetError::Connect(_)), "{e:?}");
+}
+
+// ---------- Client: compression, cookies, cache ----------
+
+fn gz(d: &[u8]) -> Vec<u8> {
+    let mut e = flate2::write::GzEncoder::new(vec![], flate2::Compression::default());
+    e.write_all(d).unwrap();
+    e.finish().unwrap()
+}
+
+fn http(status: &str, headers: &str, body: &[u8]) -> Vec<u8> {
+    let mut v = format!(
+        "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    v.extend_from_slice(body);
+    v
+}
+
+#[test]
+fn gzip_response_is_decoded_and_request_advertises_encodings() {
+    let (p, rx) = serve(vec![http(
+        "200 OK",
+        "Content-Encoding: gzip\r\nContent-Type: text/html\r\n",
+        &gz(b"<p>zipped page</p>"),
+    )]);
+    let r = get(&format!("http://127.0.0.1:{p}/"), &local()).unwrap();
+    assert_eq!(r.text(), "<p>zipped page</p>");
+    assert!(r.header("content-encoding").is_none());
+    assert!(
+        rx.recv()
+            .unwrap()
+            .contains("Accept-Encoding: gzip, deflate, br")
+    );
+}
+
+#[test]
+fn gzip_bomb_over_http_is_rejected() {
+    let (p, _) = serve(vec![http(
+        "200 OK",
+        "Content-Encoding: gzip\r\n",
+        &gz(&vec![0u8; 20 * 1024 * 1024]),
+    )]);
+    let o = Options {
+        max_body: 1 << 20,
+        ..local()
+    };
+    assert_eq!(
+        get(&format!("http://127.0.0.1:{p}/"), &o).unwrap_err(),
+        NetError::TooLarge(1 << 20)
+    );
+}
+
+#[test]
+fn cookies_persist_across_requests_and_set_on_redirects() {
+    let (p, rx) = serve(vec![
+        http(
+            "302 Found",
+            "Location: /home\r\nSet-Cookie: sid=abc; Path=/\r\n",
+            b"",
+        ),
+        http(
+            "200 OK",
+            "Set-Cookie: theme=dark; Path=/; Max-Age=3600\r\n",
+            b"home",
+        ),
+        http("200 OK", "", b"again"),
+    ]);
+    let c = Client::new();
+    let base = format!("http://127.0.0.1:{p}");
+    c.get(&format!("{base}/login"), &local()).unwrap();
+    let first = rx.recv().unwrap();
+    assert!(
+        !first.contains("Cookie:"),
+        "no cookie on first request: {first}"
+    );
+    let second = rx.recv().unwrap();
+    assert!(
+        second.contains("Cookie: sid=abc"),
+        "cookie set on a redirect response must be sent: {second}"
+    );
+    c.get(&format!("{base}/other"), &local()).unwrap();
+    let third = rx.recv().unwrap();
+    assert!(
+        third.contains("sid=abc") && third.contains("theme=dark"),
+        "{third}"
+    );
+    // persistence across clients through export/import (session cookie is not exported)
+    let saved = c.export_cookies();
+    assert!(saved.contains("theme") && !saved.contains("sid"));
+    let c2 = Client::new();
+    c2.import_cookies(&saved);
+    assert_eq!(c2.cookie_count(), 1);
+}
+
+#[test]
+fn free_get_does_not_share_cookies() {
+    let (p, rx) = serve(vec![
+        http("200 OK", "Set-Cookie: a=1\r\n", b"x"),
+        http("200 OK", "", b"y"),
+    ]);
+    let u = format!("http://127.0.0.1:{p}/");
+    get(&u, &local()).unwrap();
+    get(&u, &local()).unwrap();
+    rx.recv().unwrap();
+    assert!(!rx.recv().unwrap().contains("Cookie:"));
+}
+
+#[test]
+fn cache_serves_fresh_entries_without_network_and_expires() {
+    let (p, rx) = serve(vec![
+        http("200 OK", "Cache-Control: max-age=60\r\n", b"v1"),
+        http("200 OK", "Cache-Control: max-age=60\r\n", b"v2"),
+    ]);
+    let mut c = Client::new();
+    c.clock = Some(1_000_000);
+    let u = format!("http://127.0.0.1:{p}/res");
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "v1");
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "v1"); // served from cache
+    assert_eq!(
+        rx.try_iter().count(),
+        1,
+        "second call must not hit the server"
+    );
+    c.clock = Some(1_000_061);
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "v2"); // stale -> refetch
+    assert_eq!(rx.try_iter().count(), 1);
+}
+
+#[test]
+fn etag_revalidation_uses_304() {
+    let (p, rx) = serve(vec![
+        http(
+            "200 OK",
+            "ETag: \"abc\"\r\nCache-Control: max-age=0\r\n",
+            b"body-1",
+        ),
+        http("304 Not Modified", "ETag: \"abc\"\r\n", b""),
+    ]);
+    let c = Client::new();
+    let u = format!("http://127.0.0.1:{p}/e");
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "body-1");
+    let r = c.get(&u, &local()).unwrap();
+    assert_eq!((r.status, r.text().as_str()), (200, "body-1"));
+    rx.recv().unwrap();
+    assert!(rx.recv().unwrap().contains("If-None-Match: \"abc\""));
+}
+
+#[test]
+fn no_store_and_set_cookie_responses_are_not_cached() {
+    let (p, rx) = serve(vec![
+        http("200 OK", "Cache-Control: no-store\r\n", b"a"),
+        http("200 OK", "Cache-Control: no-store\r\n", b"b"),
+    ]);
+    let c = Client::new();
+    let u = format!("http://127.0.0.1:{p}/n");
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "a");
+    assert_eq!(c.get(&u, &local()).unwrap().text(), "b");
+    assert_eq!(rx.try_iter().count(), 2);
+}
+
+#[test]
+fn authorization_is_dropped_on_cross_origin_redirect() {
+    let (p2, rx2) = serve(vec![http("200 OK", "", b"done")]);
+    let (p1, rx1) = serve(vec![http(
+        "302 Found",
+        &format!("Location: http://127.0.0.1:{p2}/landing\r\n"),
+        b"",
+    )]);
+    let o = Options {
+        headers: vec![("Authorization".into(), "Bearer secret".into())],
+        ..local()
+    };
+    get(&format!("http://127.0.0.1:{p1}/"), &o).unwrap();
+    assert!(rx1.recv().unwrap().contains("Authorization: Bearer secret"));
+    assert!(!rx2.recv().unwrap().contains("Authorization"));
 }

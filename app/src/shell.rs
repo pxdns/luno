@@ -52,6 +52,7 @@ pub struct Shell {
     config: PathBuf,
     /// Background page fetches: URL -> (started, None while loading).
     net: NetCache,
+    client: Arc<luno_networking::Client>,
 }
 
 fn token() -> String {
@@ -107,7 +108,11 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         assets,
         config,
         net: Arc::default(),
+        client: Arc::new(luno_networking::Client::new()),
     };
+    if let Ok(t) = std::fs::read_to_string(sh.config.join("cookies.txt")) {
+        sh.client.import_cookies(&t);
+    }
     sh.fill_all_titles();
     println!(
         "luno shell listening on http://127.0.0.1:{port}/?t={}",
@@ -644,6 +649,7 @@ impl Shell {
         net.insert(url.to_string(), (Instant::now(), None));
         drop(net);
         let (shared, url) = (Arc::clone(&self.net), url.to_string());
+        let (client, cookie_file) = (Arc::clone(&self.client), self.config.join("cookies.txt"));
         std::thread::spawn(move || {
             // The user's own browsing may reach private/LAN addresses.
             let opts = luno_networking::Options {
@@ -652,7 +658,9 @@ impl Shell {
                 total_timeout: Duration::from_secs(20),
                 ..Default::default()
             };
-            let view = match luno_networking::get(&url, &opts) {
+            let result = client.get(&url, &opts);
+            save_private(&cookie_file, &client.export_cookies());
+            let view = match result {
                 Ok(r) => {
                     let doc = luno_html::parse(&r.text());
                     let tree = luno_a11y::build(&doc);
@@ -931,6 +939,7 @@ impl Shell {
                 let t = num("tab")?;
                 if let Ok(tab) = self.browser.tab(t) {
                     self.net.lock().unwrap().remove(&tab.url);
+                    self.client.forget(&tab.url);
                 }
                 Ok(())
             }
@@ -939,6 +948,7 @@ impl Shell {
                 let input = text("url")?;
                 let url = normalize_input(&input);
                 self.net.lock().unwrap().remove(&url); // navigating always refetches
+                self.client.forget(&url);
                 e(self.browser.navigate(t, &url))?;
                 if let Some(tab) = self.browser.tab(t).ok().cloned() {
                     let title = match self.page_view(&tab).str_field("kind") {
@@ -1227,6 +1237,27 @@ pub fn default_assets() -> PathBuf {
         }
     }
     cwd.to_path_buf()
+}
+
+/// Writes a file readable only by the owner (cookies are credentials).
+fn save_private(path: &Path, text: &str) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)
+        {
+            let _ = f.write_all(text.as_bytes());
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = std::fs::write(path, text);
+    }
 }
 
 #[cfg(test)]

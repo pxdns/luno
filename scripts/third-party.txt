@@ -1,11 +1,18 @@
+adler2
+alloc-no-stdlib
+alloc-stdlib
 bitflags
+brotli-decompressor
 cc
 cfg-if
 core-foundation
 core-foundation-sys
+crc32fast
 find-msvc-tools
+flate2
 getrandom
 libc
+miniz_oxide
 once_cell
 openssl-probe
 ring
@@ -17,6 +24,7 @@ schannel
 security-framework
 security-framework-sys
 shlex
+simd-adler32
 subtle
 untrusted
 wasi
