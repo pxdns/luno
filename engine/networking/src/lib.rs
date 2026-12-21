@@ -6,12 +6,12 @@
 //! policy that refuses private/loopback addresses *after* DNS resolution
 //! (so a hostname cannot rebind to an internal address).
 //!
-//! Not implemented yet: TLS (https:// returns `NetError::TlsUnavailable`),
-//! HTTP/2, HTTP/3, cookies, cache, compression, proxies, CORS.
+//! https:// uses luno-tls. Not implemented yet: HTTP/2, HTTP/3, cookies, cache, compression, proxies, CORS.
 
 use luno_security::Url;
 use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 pub const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -22,7 +22,7 @@ pub const USER_AGENT: &str = "luno/0.1";
 pub enum NetError {
     BadUrl(String),
     UnsupportedScheme(String),
-    TlsUnavailable,
+    Tls(String),
     Dns(String),
     Blocked(String),
     Connect(String),
@@ -39,7 +39,7 @@ impl std::fmt::Display for NetError {
         match self {
             BadUrl(m) => write!(f, "bad URL: {m}"),
             UnsupportedScheme(s) => write!(f, "{s}:// is not a network scheme"),
-            TlsUnavailable => write!(f, "https:// needs TLS, which is not implemented yet"),
+            Tls(m) => write!(f, "secure connection failed: {m}"),
             Dns(m) => write!(f, "could not resolve host: {m}"),
             Blocked(m) => write!(f, "blocked: {m}"),
             Connect(m) => write!(f, "connection failed: {m}"),
@@ -185,15 +185,15 @@ fn map_io(e: std::io::Error) -> NetError {
 
 fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response, NetError> {
     match url.scheme.as_str() {
-        "http" => {}
-        "https" => return Err(NetError::TlsUnavailable),
+        "http" | "https" => {}
         s => return Err(NetError::UnsupportedScheme(s.into())),
     }
     let host = url.host.clone();
     if host.is_empty() {
         return Err(NetError::BadUrl("no host".into()));
     }
-    let port = url.effective_port().unwrap_or(80);
+    let https = url.scheme == "https";
+    let port = url.effective_port().unwrap_or(if https { 443 } else { 80 });
     check_text(&host, "host")?;
     check_text(&url.path, "path")?;
     let query = url.query.as_deref().unwrap_or("");
@@ -236,7 +236,7 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
             Err(e) => last = Some(e),
         }
     }
-    let mut stream = stream.ok_or_else(|| {
+    let stream = stream.ok_or_else(|| {
         let e = last.expect("addrs non-empty");
         if matches!(
             e.kind(),
@@ -261,7 +261,7 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
         target.push('?');
         target.push_str(query);
     }
-    let host_hdr = if Some(port) == luno_security::default_port("http") {
+    let host_hdr = if Some(port) == luno_security::default_port(&url.scheme) {
         host.clone()
     } else {
         format!("{host}:{port}")
@@ -276,10 +276,28 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
     stream
         .set_write_timeout(Some(remaining(deadline)?))
         .map_err(map_io)?;
-    stream.write_all(req.as_bytes()).map_err(map_io)?;
 
+    let conn: Box<dyn Conn> = if https {
+        let anchors = anchors()?;
+        stream
+            .set_read_timeout(Some(remaining(deadline)?))
+            .map_err(map_io)?;
+        let cfg = luno_tls::client::Config {
+            anchors,
+            now: luno_tls::client::unix_now(),
+            alpn: &["http/1.1"],
+        };
+        let bare_host = host.trim_start_matches('[').trim_end_matches(']');
+        let tls = luno_tls::client::TlsStream::connect(stream, bare_host, &cfg)
+            .map_err(|e| NetError::Tls(e.0))?;
+        Box::new(tls)
+    } else {
+        Box::new(stream)
+    };
+    let mut conn = conn;
+    conn.write_all(req.as_bytes()).map_err(map_io)?;
     let mut r = Reader {
-        s: stream,
+        s: conn,
         buf: Vec::new(),
         pos: 0,
         deadline,
@@ -295,8 +313,29 @@ fn request_once(url: &Url, opts: &Options, deadline: Instant) -> Result<Response
     })
 }
 
+trait Conn: Read + Write {
+    fn set_timeout(&self, t: Duration) -> std::io::Result<()>;
+}
+impl Conn for TcpStream {
+    fn set_timeout(&self, t: Duration) -> std::io::Result<()> {
+        self.set_read_timeout(Some(t))
+    }
+}
+impl Conn for luno_tls::client::TlsStream<TcpStream> {
+    fn set_timeout(&self, t: Duration) -> std::io::Result<()> {
+        self.get_ref().set_read_timeout(Some(t))
+    }
+}
+
+fn anchors() -> Result<&'static [luno_tls::x509::Cert], NetError> {
+    static A: OnceLock<Result<Vec<luno_tls::x509::Cert>, String>> = OnceLock::new();
+    A.get_or_init(luno_tls::client::load_system_anchors)
+        .as_deref()
+        .map_err(|e| NetError::Tls(e.clone()))
+}
+
 struct Reader {
-    s: TcpStream,
+    s: Box<dyn Conn>,
     buf: Vec<u8>,
     pos: usize,
     deadline: Instant,
@@ -306,7 +345,7 @@ impl Reader {
     /// Reads more bytes; Ok(0) means EOF.
     fn fill(&mut self) -> Result<usize, NetError> {
         self.s
-            .set_read_timeout(Some(remaining(self.deadline)?))
+            .set_timeout(remaining(self.deadline)?)
             .map_err(map_io)?;
         let mut tmp = [0u8; 8192];
         let n = self.s.read(&mut tmp).map_err(map_io)?;

@@ -221,10 +221,10 @@ fn url_and_header_injection_rejected() {
 
 #[test]
 fn schemes() {
-    assert_eq!(
-        get("https://example.com/", &local()).unwrap_err(),
-        NetError::TlsUnavailable
-    );
+    assert!(matches!(
+        get("https://127.0.0.1:1/", &local()),
+        Err(NetError::Connect(_))
+    ));
     assert!(matches!(
         get("ftp://example.com/", &local()),
         Err(NetError::UnsupportedScheme(_))

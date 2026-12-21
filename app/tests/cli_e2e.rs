@@ -128,10 +128,10 @@ fn agent_drives_a_local_page_end_to_end() {
     assert!(text.contains("second page"), "{text}");
     let (err, msg) = m.tool(
         "browser_navigate",
-        Json::obj([("tab", tab.into()), ("url", "https://example.com/".into())]),
+        Json::obj([("tab", tab.into()), ("url", "https://127.0.0.1:1/".into())]),
     );
     assert!(
-        err && msg.contains("needs TLS, which is not implemented"),
+        err && !msg.is_empty(),
         "remote fetch must fail honestly: {msg}"
     );
     let _ = std::fs::remove_dir_all(dir);

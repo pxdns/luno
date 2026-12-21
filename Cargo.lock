@@ -109,6 +109,7 @@ name = "luno-networking"
 version = "0.1.0"
 dependencies = [
  "luno-security",
+ "luno-tls",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
 //!
 //! SECURITY STATUS: unaudited. Do not rely on it for sensitive logins.
 
+pub mod client;
 pub mod pem;
 pub mod verify;
 pub mod x509;
