@@ -219,6 +219,7 @@ dependencies = [
  "flate2",
  "luno-security",
  "psl",
+ "ring",
  "rustls",
  "rustls-native-certs",
 ]

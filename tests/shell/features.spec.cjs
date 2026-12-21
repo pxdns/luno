@@ -51,7 +51,7 @@ function png(w, h, rgb) {
   ok("tutorial shows on first launch, spotlights real UI, keyboard works, skip persists");
 
   await page.keyboard.press("Control+k"); await page.fill("#palette-input", "tutorial");
-  await page.waitForSelector("#palette-list li");
+  await page.waitForFunction(() => /Show tutorial/.test(document.querySelector("#palette-list li")?.innerText || ""));
   assert.match(await page.locator("#palette-list li").first().innerText(), /Show tutorial/);
   await page.keyboard.press("Enter");
   await page.waitForSelector("#tour");

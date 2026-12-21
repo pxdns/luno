@@ -51,7 +51,8 @@ pub struct Download {
     written: usize,
     total: Option<u64>,
     pub status: u16,
-    progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+    /// Return false to cancel the download.
+    progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
 }
 
 const DISCARD_LIMIT: usize = 1 << 20;
@@ -60,7 +61,7 @@ impl Download {
     pub fn new(
         dest: &Path,
         max: usize,
-        progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+        progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
     ) -> Download {
         let mut name = dest.as_os_str().to_owned();
         name.push(".part");
@@ -113,7 +114,9 @@ impl BodySink for Download {
                 f.write_all(data)
                     .map_err(|e| NetError::Io(format!("disk write failed: {e}")))?;
                 self.written += data.len();
-                (self.progress)(self.written as u64, self.total);
+                if !(self.progress)(self.written as u64, self.total) {
+                    return Err(NetError::Cancelled);
+                }
             }
             Mode::Discard => {
                 self.written += data.len();
@@ -205,5 +208,59 @@ mod tests {
         };
         s.write(b"abc").unwrap();
         assert_eq!(s.write(b"de").unwrap_err(), NetError::TooLarge(4));
+    }
+}
+
+/// Lower-case hex SHA-256 of a file, read in chunks (downloads can be large).
+pub fn sha256_file(path: &Path) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path)?;
+    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        ctx.update(&buf[..n]);
+    }
+    Ok(ctx
+        .finish()
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// Pulls a SHA-256 out of whatever a publisher wrote: a bare digest,
+/// `digest  filename` (sha256sum) or `SHA256 (file) = digest`. Case-insensitive.
+pub fn parse_sha256(text: &str) -> Option<String> {
+    text.split(|c: char| !c.is_ascii_hexdigit())
+        .find(|t| t.len() == 64)
+        .map(|t| t.to_ascii_lowercase())
+}
+
+#[cfg(test)]
+mod hash_tests {
+    use super::*;
+
+    #[test]
+    fn sha256_known_vector_and_parsing() {
+        let p = std::env::temp_dir().join(format!("luno-sha-{}", std::process::id()));
+        std::fs::write(&p, b"abc").unwrap();
+        let h = sha256_file(&p).unwrap();
+        assert_eq!(
+            h,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let _ = std::fs::remove_file(&p);
+        assert_eq!(
+            parse_sha256(&format!("  {}  luno.dmg\n", h.to_uppercase())),
+            Some(h.clone())
+        );
+        assert_eq!(parse_sha256(&format!("SHA256 (luno.dmg) = {h}")), Some(h));
+        assert_eq!(parse_sha256("not a hash"), None);
+        assert_eq!(parse_sha256(&"a".repeat(63)), None);
+        assert_eq!(parse_sha256(&"a".repeat(65)), None);
     }
 }

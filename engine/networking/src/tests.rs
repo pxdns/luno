@@ -463,8 +463,8 @@ fn tmpdir(tag: &str) -> std::path::PathBuf {
     d
 }
 
-fn noprogress() -> Box<dyn FnMut(u64, Option<u64>) + Send> {
-    Box::new(|_, _| {})
+fn noprogress() -> Box<dyn FnMut(u64, Option<u64>) -> bool + Send> {
+    Box::new(|_, _| true)
 }
 
 #[test]
@@ -486,7 +486,10 @@ fn download_streams_to_file_with_progress_and_filename() {
             &dest,
             1 << 20,
             &local(),
-            Box::new(move |n, t| *s2.lock().unwrap() = (n, t)),
+            Box::new(move |n, t| {
+                *s2.lock().unwrap() = (n, t);
+                true
+            }),
         )
         .unwrap();
     assert!(info.saved);
@@ -715,4 +718,20 @@ fn doh_failures_are_dns_errors() {
         get("http://fail2.test/", &o),
         Err(NetError::Dns(_))
     ));
+}
+
+#[test]
+fn download_can_be_cancelled_and_cleans_up() {
+    let (port, _rx) = serve(vec![http("200 OK", "", &vec![1u8; 100_000])]);
+    let d = tmpdir("cancel");
+    let dest = d.join("c.bin");
+    let r = Client::new().download(
+        &format!("http://127.0.0.1:{port}/"),
+        &dest,
+        1 << 20,
+        &local(),
+        Box::new(|_, _| false),
+    );
+    assert!(matches!(r, Err(NetError::Cancelled)), "{r:?}");
+    assert!(!dest.exists() && !d.join("c.bin.part").exists());
 }

@@ -975,6 +975,14 @@ impl Shell {
                 self.downloads.start(Arc::clone(&self.client), dir, url);
                 Ok(())
             }
+            "cancel_download" => {
+                self.downloads.cancel(num("id")?);
+                Ok(())
+            }
+            "verify_download" => {
+                self.downloads.verify(num("id")?, &text("hash")?)?;
+                Ok(())
+            }
             "clear_downloads" => {
                 self.downloads.clear_finished();
                 Ok(())

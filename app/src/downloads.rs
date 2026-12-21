@@ -3,6 +3,7 @@
 
 use luno_json::Json;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ const KEEP: usize = 50;
 pub enum State {
     Running,
     Done,
+    Cancelled,
     Failed(String),
 }
 
@@ -25,6 +27,11 @@ pub struct Item {
     pub bytes: u64,
     pub total: Option<u64>,
     pub state: State,
+    pub cancel: Arc<AtomicBool>,
+    /// SHA-256 of the saved file (filled in shortly after it completes).
+    pub sha256: Option<String>,
+    /// Result of comparing against a digest the user pasted.
+    pub verified: Option<bool>,
 }
 
 #[derive(Default)]
@@ -82,6 +89,9 @@ impl Downloads {
                 bytes: 0,
                 total: None,
                 state: State::Running,
+                cancel: Arc::default(),
+                sha256: None,
+                verified: None,
             });
             let n = g.items.len();
             if n > KEEP {
@@ -101,16 +111,34 @@ impl Downloads {
         let me = self.clone();
         std::thread::spawn(move || {
             let result = me.run(&client, &dir, &url, id);
+            let mut hash_later = None;
             let mut g = me.inner.lock().unwrap();
             if let Some(it) = g.items.iter_mut().find(|i| i.id == id) {
                 match result {
+                    Err(e) if e == "cancelled" => it.state = State::Cancelled,
                     Ok((path, name, bytes)) => {
-                        it.path = Some(path);
+                        it.path = Some(path.clone());
+                        hash_later = Some(path);
                         it.name = name;
                         it.bytes = bytes;
                         it.state = State::Done;
                     }
                     Err(e) => it.state = State::Failed(e),
+                }
+            }
+            drop(g);
+            // Hash after marking Done so big files don't look stuck.
+            if let Some(path) = hash_later {
+                let h = luno_networking::sha256_file(&path).ok();
+                if let Some(it) = me
+                    .inner
+                    .lock()
+                    .unwrap()
+                    .items
+                    .iter_mut()
+                    .find(|i| i.id == id)
+                {
+                    it.sha256 = h;
                 }
             }
         });
@@ -133,6 +161,15 @@ impl Downloads {
             ..Default::default()
         };
         let me = self.clone();
+        let cancel = self
+            .inner
+            .lock()
+            .unwrap()
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .map(|i| Arc::clone(&i.cancel))
+            .unwrap_or_default();
         let progress = Box::new(move |n: u64, total: Option<u64>| {
             if let Some(it) = me
                 .inner
@@ -145,6 +182,7 @@ impl Downloads {
                 it.bytes = n;
                 it.total = total;
             }
+            !cancel.load(Ordering::Relaxed)
         });
         let info = client
             .download(url, &tmp, MAX_DOWNLOAD_BYTES, &opts, progress)
@@ -166,6 +204,40 @@ impl Downloads {
         Ok((dest, final_name, info.bytes))
     }
 
+    pub fn cancel(&self, id: u64) -> bool {
+        let g = self.inner.lock().unwrap();
+        match g
+            .items
+            .iter()
+            .find(|i| i.id == id && i.state == State::Running)
+        {
+            Some(i) => {
+                i.cancel.store(true, Ordering::Relaxed);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Compares the file's digest with one the user pasted.
+    pub fn verify(&self, id: u64, pasted: &str) -> Result<bool, String> {
+        let want = luno_networking::parse_sha256(pasted)
+            .ok_or("That doesn't contain a SHA-256 (64 hexadecimal characters).")?;
+        let mut g = self.inner.lock().unwrap();
+        let it = g
+            .items
+            .iter_mut()
+            .find(|i| i.id == id)
+            .ok_or("No such download.")?;
+        let have = it
+            .sha256
+            .clone()
+            .ok_or("The checksum isn't ready yet. Try again in a moment.")?;
+        let ok = have == want;
+        it.verified = Some(ok);
+        Ok(ok)
+    }
+
     pub fn clear_finished(&self) {
         self.inner
             .lock()
@@ -180,6 +252,7 @@ impl Downloads {
             let (state, error) = match &i.state {
                 State::Running => ("running", String::new()),
                 State::Done => ("done", String::new()),
+                State::Cancelled => ("cancelled", String::new()),
                 State::Failed(e) => ("failed", e.clone()),
             };
             Json::obj([
@@ -197,6 +270,8 @@ impl Downloads {
                 ("total", i.total.map_or(Json::Null, |t| Json::Num(t as f64))),
                 ("state", Json::Str(state.into())),
                 ("error", Json::Str(error)),
+                ("sha256", i.sha256.clone().map_or(Json::Null, Json::Str)),
+                ("verified", i.verified.map_or(Json::Null, Json::Bool)),
                 (
                     "path",
                     Json::Str(

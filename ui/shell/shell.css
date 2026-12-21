@@ -173,7 +173,25 @@ kbd { font: 10.5px var(--mono); padding: 1px 5px; border: 1px solid var(--border
 .popover .dl-bar i.ind { animation: dlind 1.1s ease-in-out infinite alternate; }
 @keyframes dlind { from { margin-left: 0; } to { margin-left: 70%; } }
 .popover .dl-clear { margin-top: 8px; }
+#downloads { position: relative; }
 #downloads.busy { color: var(--accent); }
+#downloads.busy::after { content: ""; position: absolute; inset: 1px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--accent) var(--dl-p, 0deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 11px, #000 12px); mask: radial-gradient(circle, transparent 11px, #000 12px); }
+#downloads.busy.indet::after { background: conic-gradient(var(--accent) 90deg, transparent 0); animation: dlspin 1s linear infinite; }
+@keyframes dlspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #downloads.busy.indet::after { animation: none; } }
+.popover .dl-top { display: flex; align-items: center; gap: 8px; }
+.popover .dl-top .dl-name { flex: 1; min-width: 0; }
+.menu.popover button.dl-x { display: block; width: auto; height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r); background: transparent; color: var(--text); font-size: 11px; }
+.menu.popover button.dl-x:hover { background: var(--accent-soft); color: var(--text); }
+.popover .dl-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--dim); }
+.popover .dl-sum .mono { font-family: var(--mono, ui-monospace, monospace); }
+.popover .dl .dl-add { margin: 6px 0 0; }
+.popover .dl .dl-add input { height: 26px; font-size: 11px; }
+.popover .dl-ok, .popover .dl-bad { margin-top: 6px; padding: 6px 8px; border-radius: var(--r); font-size: 11.5px; line-height: 1.4; }
+.popover .dl-ok { background: var(--accent-soft); color: var(--text); }
+.popover .dl-bad { background: color-mix(in srgb, var(--danger, #c0392b) 18%, transparent); color: var(--text); border: 1px solid var(--danger, #c0392b); }
 @media (prefers-reduced-motion: reduce) { .popover .dl-bar i.ind { animation: none; } }
 .popover .row:first-of-type { border-top: 0; }
 .popover .row .ic { color: var(--dim); display: grid; }

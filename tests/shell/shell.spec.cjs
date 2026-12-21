@@ -94,7 +94,19 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
     const saved = fs.readFileSync(`${dir}/data set.bin`);
     assert.equal(saved.length, 600000); assert.equal(saved.subarray(0, 9).toString(), "LUNO-FILE");
     assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith(".luno-download")), [], "no temp files left");
+    await page.waitForSelector("#dl-pop .dl-sum .mono", { timeout: 10000 });
+    const want = require("node:crypto").createHash("sha256").update(saved).digest("hex");
+    assert.equal(await page.locator("#dl-pop .dl-sum .mono").getAttribute("title"), want, "shown SHA-256 equals the real digest of the saved file");
     await shot("dl-done");
+    // Verify: a wrong digest is called out loudly, the right one (in sha256sum format) passes.
+    await page.fill("#dl-pop .dl-hash", "0".repeat(64)); await page.keyboard.press("Enter");
+    await page.waitForSelector("#dl-pop .dl-bad"); assert.match(await page.locator("#dl-pop .dl-bad").innerText(), /Does NOT match/);
+    await shot("dl-mismatch");
+    await page.fill("#dl-pop .dl-hash", `${want.toUpperCase()}  data set.bin`); await page.keyboard.press("Enter");
+    await page.waitForSelector("#dl-pop .dl-ok"); assert.equal(await page.locator("#dl-pop .dl-bad").count(), 0);
+    await shot("dl-match");
+    await page.fill("#dl-pop .dl-hash", "hello"); await page.keyboard.press("Enter");
+    await page.waitForSelector("#toast.show"); assert.match(await page.locator("#toast").innerText(), /SHA-256/);
     // Same name again: nothing is overwritten.
     await page.fill("#dl-url", `http://127.0.0.1:${fp}/again`); await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.querySelectorAll('#dl-pop .dl[data-state="done"]').length === 2, null, { timeout: 30000 });
@@ -104,9 +116,18 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
     await page.waitForSelector('#dl-pop .dl[data-state="failed"]', { timeout: 15000 });
     assert.match(await page.locator('#dl-pop .dl[data-state="failed"] .dl-meta').innerText(), /404/);
     assert.equal(fs.readdirSync(dir).filter((f) => !f.startsWith("data set")).length, 0);
+    // Cancel mid-transfer: the entry says cancelled and nothing is left on disk.
+    await page.fill("#dl-url", `http://127.0.0.1:${fp}/slow`); await page.keyboard.press("Enter");
+    await page.waitForSelector('#dl-pop .dl[data-state="running"]', { timeout: 15000 });
+    assert.ok(await page.evaluate(() => document.getElementById("downloads").classList.contains("busy")), "toolbar button shows the progress ring");
+    await shot("dl-ring");
+    await page.locator("#dl-pop .dl-x", { hasText: "Cancel" }).click();
+    await page.waitForSelector('#dl-pop .dl[data-state="cancelled"]', { timeout: 15000 });
+    assert.equal(fs.readdirSync(dir).filter((f) => !f.startsWith("data set")).length, 0, "no partial files after cancel");
+    await page.waitForFunction(() => !document.getElementById("downloads").classList.contains("busy"));
     // Non-web schemes are refused.
     await page.fill("#dl-url", "file:///etc/passwd"); await page.keyboard.press("Enter");
-    await page.waitForSelector("#toast.show"); assert.match(await page.locator("#toast").innerText(), /http/i);
+    await page.waitForFunction(() => /only http/i.test(document.getElementById("toast").textContent));
     await page.getByRole("button", { name: "Clear finished" }).click();
     await page.waitForFunction(() => !document.querySelector("#dl-pop .dl"));
     await page.keyboard.press("Escape");

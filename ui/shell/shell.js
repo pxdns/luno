@@ -295,11 +295,23 @@ function dlNode() {
   urlIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
   const rows = list.map((d) => {
     const pct = d.total ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : null;
-    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)}` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.error;
-    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state },
-      el("div", { class: "dl-name", title: d.state === "done" ? d.path : d.url }, d.name),
-      el("div", { class: "dl-meta" }, meta),
-      d.state === "running" ? el("div", { class: "dl-bar", role: "progressbar", "aria-valuenow": pct ?? "" }, el("i", { style: pct === null ? "width:30%" : `width:${pct}%`, class: pct === null ? "ind" : "" })) : "");
+    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)}` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.state === "cancelled" ? "Cancelled" : d.error;
+    const kids = [
+      el("div", { class: "dl-top" }, el("div", { class: "dl-name", title: d.state === "done" ? d.path : d.url }, d.name),
+        d.state === "running" ? el("button", { class: "dl-x", type: "button", "aria-label": `Cancel ${d.name}`, title: "Cancel", onclick: async () => { await api({ op: "cancel_download", id: d.id }); dlTick(true); } }, "Cancel") : ""),
+      el("div", { class: "dl-meta" }, meta)];
+    if (d.state === "running") kids.push(el("div", { class: "dl-bar", role: "progressbar", "aria-valuenow": pct ?? "" }, el("i", { style: pct === null ? "width:30%" : `width:${pct}%`, class: pct === null ? "ind" : "" })));
+    if (d.state === "done") {
+      const hin = el("input", { type: "text", class: "dl-hash", placeholder: "Paste expected SHA-256", "aria-label": `Expected SHA-256 for ${d.name}`, spellcheck: "false" });
+      const check = async () => { if (hin.value.trim()) { await api({ op: "verify_download", id: d.id, hash: hin.value }); dlTick(true); } };
+      hin.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+      kids.push(el("div", { class: "dl-sum" }, d.sha256 ? el("span", { class: "mono", title: d.sha256 }, `SHA-256 ${d.sha256.slice(0, 10)}…${d.sha256.slice(-6)}`) : el("span", {}, "Computing SHA-256…"),
+        d.sha256 ? el("button", { class: "dl-x", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(d.sha256); toast("SHA-256 copied"); } catch { toast("Couldn’t copy"); } } }, "Copy") : ""));
+      if (d.sha256) kids.push(el("div", { class: "dl-add" }, hin, el("button", { type: "button", class: "dl-x", onclick: check }, "Check")));
+      if (d.verified === true) kids.push(el("div", { class: "dl-ok", role: "status" }, "Matches the checksum you pasted. The file is intact."));
+      if (d.verified === false) kids.push(el("div", { class: "dl-bad", role: "alert" }, "Does NOT match. The file differs from what the publisher signed off on. Don’t open it."));
+    }
+    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state, "data-id": d.id }, ...kids);
   });
   const node = el("div", { id: "dl-pop" }, el("h4", {}, "Downloads"),
     el("div", { class: "dl-add" }, urlIn, el("button", { class: "btn", onclick: go }, "Download")),
@@ -307,15 +319,23 @@ function dlNode() {
     list.some((d) => d.state !== "running") ? el("button", { class: "btn dl-clear", onclick: async () => { await api({ op: "clear_downloads" }); } }, "Clear finished") : "");
   return node;
 }
-async function dlTick() {
+function dlRing() {
+  const run = (S.downloads || []).filter((d) => d.state === "running"), b = $("downloads");
+  b.classList.toggle("busy", run.length > 0);
+  const tot = run.reduce((a, d) => a + (d.total || 0), 0), got = run.reduce((a, d) => a + (d.total ? d.bytes : 0), 0);
+  b.classList.toggle("indet", run.length > 0 && !tot);
+  b.style.setProperty("--dl-p", tot ? `${Math.round((got / tot) * 360)}deg` : "0deg");
+}
+async function dlTick(force) {
   clearTimeout(window.__dlPoll);
   const pop = $("dl-pop");
   const busy = S && (S.downloads || []).some((d) => d.state === "running");
   if (!busy && !pop) return;
   S = await (await fetch("/api/state")).json();
   const p2 = $("dl-pop");
-  if (p2) { const keep = p2.querySelector("#dl-url")?.value || ""; const f = document.activeElement?.id === "dl-url"; const n = dlNode(); p2.replaceChildren(...n.childNodes); const i = p2.querySelector("#dl-url"); if (i) { i.value = keep; if (f) i.focus(); } }
-  $("downloads").classList.toggle("busy", S.downloads.some((d) => d.state === "running"));
+  const typing = p2 && [...p2.querySelectorAll(".dl-hash")].some((i) => i.value || document.activeElement === i);
+  if (p2 && !(typing && !force && !S.downloads.some((d) => d.state === "running"))) { const keep = p2.querySelector("#dl-url")?.value || ""; const f = document.activeElement?.id === "dl-url"; const n = dlNode(); p2.replaceChildren(...n.childNodes); const i = p2.querySelector("#dl-url"); if (i) { i.value = keep; if (f) i.focus(); } }
+  dlRing();
   if (S.downloads.some((d) => d.state === "running") || $("dl-pop")) window.__dlPoll = setTimeout(dlTick, 500);
 }
 function render(light) {
@@ -328,7 +348,7 @@ function render(light) {
   const t = activeTab(), A = Appearance.A.icons;
   const setIcon = (id, ref, size = 17) => { const b = $(id); b.replaceChildren(ic(ref, size)); };
   setIcon("collapse", "panel"); setIcon("back", "back"); setIcon("forward", "forward"); setIcon("reload", "reload");
-  setIcon("downloads", "download"); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
+  setIcon("downloads", "download"); dlRing(); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
   setIcon("add-space", "plus"); setIcon("open-settings", A.settings, 18); setIcon("space-menu", "more"); setIcon("palette-icon", "search");
   $("new-tab").replaceChildren(ic("plus", 15), "New Tab", el("kbd", {}, `${MOD} T`));
   $("back").disabled = !t || !t.canBack; $("forward").disabled = !t || !t.canForward; $("reload").disabled = !t || t.terminal;

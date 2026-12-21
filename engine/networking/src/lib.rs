@@ -15,7 +15,7 @@ mod decode;
 pub mod doh;
 mod h2;
 pub mod sink;
-pub use sink::{BodySink, Download, VecSink, suggested_filename};
+pub use sink::{BodySink, Download, VecSink, parse_sha256, sha256_file, suggested_filename};
 pub mod hpack;
 
 use luno_security::Url;
@@ -40,6 +40,7 @@ pub enum NetError {
     Io(String),
     Protocol(String),
     TooLarge(usize),
+    Cancelled,
     TooManyRedirects,
 }
 
@@ -48,6 +49,7 @@ impl std::fmt::Display for NetError {
         use NetError::*;
         match self {
             BadUrl(m) => write!(f, "bad URL: {m}"),
+            Cancelled => write!(f, "cancelled"),
             UnsupportedScheme(s) => write!(f, "{s}:// is not a network scheme"),
             Tls(m) => write!(f, "secure connection failed: {m}"),
             Dns(m) => write!(f, "could not resolve host: {m}"),
@@ -267,7 +269,7 @@ impl Client {
         dest: &std::path::Path,
         max_bytes: usize,
         opts: &Options,
-        progress: Box<dyn FnMut(u64, Option<u64>) + Send>,
+        progress: Box<dyn FnMut(u64, Option<u64>) -> bool + Send>,
     ) -> Result<DownloadInfo, NetError> {
         let mut sink = Download::new(dest, max_bytes, progress);
         let part = sink.part.clone();
