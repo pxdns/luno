@@ -21,10 +21,10 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.waitForSelector(".tab");
 
   // ---- reader + tabs ----
-  await page.locator("#tabs .tab", { hasText: "page.html" }).click();
+  await page.locator("#tabs .tab", { hasText: "Hello luno" }).click();
   await page.waitForFunction(() => document.querySelector(".reader h1")?.textContent === "Hello luno");
   assert.equal(await page.locator(".reader h1").innerText(), "Hello luno");
-  assert.deepEqual(await treeTitles(), ["page.html", "a.html", "b.html", "c.html"]);
+  assert.deepEqual(await treeTitles(), ["Hello luno", "Page a", "Page b", "Page c"]);
   ok("local file loads into reader view; 4 tabs from the command line");
   await shot("01-light-reader");
 
@@ -68,18 +68,18 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   ok("⌘K fuzzy search ranks New Terminal in the top 3");
 
   // ---- drag & drop: reorder, folders, pin ----
-  await page.locator("#tabs .tab", { hasText: "c.html" }).dragTo(page.locator("#tabs .tab", { hasText: "a.html" }), { targetPosition: { x: 40, y: 4 } });
-  await page.waitForFunction(() => [...document.querySelectorAll("#tabs .tab .t-title")].map((e) => e.textContent).slice(0, 3).join() === "page.html,c.html,a.html");
+  await page.locator("#tabs .tab", { hasText: "Page c" }).dragTo(page.locator("#tabs .tab", { hasText: "Page a" }), { targetPosition: { x: 40, y: 4 } });
+  await page.waitForFunction(() => [...document.querySelectorAll("#tabs .tab .t-title")].map((e) => e.textContent).slice(0, 3).join() === "Hello luno,Page c,Page a");
   ok("drag a tab to reorder it");
   await page.click("#space-menu"); await page.getByRole("menuitem", { name: /New folder/ }).click();
   await page.fill("#f-name", "Docs"); await page.keyboard.press("Enter");
   await page.waitForSelector(".folder-head");
-  await page.locator("#tabs .tab", { hasText: "b.html" }).dragTo(page.locator(".folder-head"));
-  await page.waitForFunction(() => document.querySelector(".folder-body .tab .t-title")?.textContent === "b.html");
+  await page.locator("#tabs .tab", { hasText: "Page b" }).dragTo(page.locator(".folder-head"));
+  await page.waitForFunction(() => document.querySelector(".folder-body .tab .t-title")?.textContent === "Page b");
   assert.equal(await page.locator(".folder-head .count").innerText(), "1");
   ok("drag a tab into a folder");
   await shot("04-folder");
-  const src = await page.locator("#tabs .tab", { hasText: "a.html" }).boundingBox();
+  const src = await page.locator("#tabs .tab", { hasText: "Page a" }).boundingBox();
   await page.mouse.move(src.x + 40, src.y + 15); await page.mouse.down(); await page.mouse.move(src.x + 50, src.y + 25, { steps: 4 });
   await page.waitForSelector("#pin-drop.show");
   const zone = await page.locator("#pin-drop").boundingBox();
@@ -92,7 +92,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   ok("drag a pinned tab back to unpin it");
 
   // ---- context menu ----
-  await page.locator("#tabs .tab", { hasText: "c.html" }).click({ button: "right" });
+  await page.locator("#tabs .tab", { hasText: "Page c" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pin to top" }).waitFor();
   await shot("05-tab-menu");
   await page.getByRole("menuitem", { name: "Sleep tab" }).click();
@@ -165,10 +165,71 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.waitForFunction(() => document.querySelectorAll('.tab[data-state="sleeping"]').length >= 2);
   ok("site-info + downloads popovers; 'sleep other tabs' footer action");
 
+  // ---- keyboard & accessibility ----
+  await page.locator("#tabs .tab").first().focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains("tab")), true);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector('.tab[aria-current="true"]') === document.activeElement || !!document.querySelector('.tab[aria-current="true"]'));
+  assert.equal(await page.locator('.tab[aria-current="true"]').count(), 1);
+  if ((await page.locator("#space-list .space-btn").count()) < 2) await page.evaluate(() => Luno.op({ op: "new_space", name: "Kbd" }));
+  await page.waitForFunction(() => document.querySelectorAll("#space-list .space-btn").length >= 2);
+  await page.locator("#space-list .space-btn").first().focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("role")), "tab");
+  assert.equal(await page.locator('#space-list [role=tab][aria-selected="true"]').count(), 1);
+  ok("arrow-key navigation in the tab list and Space rail; exactly one current tab / selected Space");
+  await page.click("#add-space"); await page.getByRole("menuitem", { name: "New Space…" }).click();
+  const focusable = await page.evaluate(() => { const f = [...document.querySelectorAll(".dialog input,.dialog textarea,.dialog button:not(:disabled)")]; return f.length; });
+  for (let i = 0; i < focusable + 2; i++) await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => !!document.activeElement.closest(".dialog")), true);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".dialog"));
+  ok("dialog traps Tab focus and closes on Escape");
+  await page.locator("#tabs .tab").first().click({ button: "right" });
+  await page.keyboard.press("ArrowDown");
+  const focusBg = await page.evaluate(() => getComputedStyle(document.activeElement).backgroundColor);
+  assert.notEqual(focusBg, "rgba(0, 0, 0, 0)");
+  assert.equal(await page.evaluate(() => document.activeElement.closest(".menu").getAttribute("role")), "menu");
+  await page.keyboard.press("Escape");
+  ok("menus are keyboard-navigable with a visible focus state");
+
+  // ---- back / forward ----
+  await page.keyboard.press("Control+t"); await page.waitForSelector(".newtab");
+  await page.keyboard.press("Control+l"); await page.keyboard.type(`${work}/a.html`); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".reader h1")?.textContent === "Page a");
+  assert.equal(await page.locator(".tab.active .t-title").innerText(), "Page a");
+  await page.keyboard.press("Control+l"); await page.keyboard.type(`${work}/b.html`); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".reader h1")?.textContent === "Page b");
+  await page.click("#back");
+  await page.waitForFunction(() => document.querySelector(".reader h1")?.textContent === "Page a");
+  assert.equal(await page.locator("#forward").isEnabled(), true);
+  await page.click("#forward");
+  await page.waitForFunction(() => document.querySelector(".reader h1")?.textContent === "Page b");
+  ok("address bar navigation, page titles as tab titles, back and forward");
+
+  // ---- narrow window ----
+  await page.setViewportSize({ width: 720, height: 600 });
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator("#panel").isHidden(), true, "panel folds away");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no horizontal overflow");
+  assert.ok((await page.locator("#omni").boundingBox()).width > 200, "address bar stays usable");
+  assert.equal(await page.locator("#terminal").isVisible(), true);
+  await page.click("#collapse");
+  await page.waitForFunction(() => document.getElementById("panel").offsetWidth > 0);
+  await shot("08b-narrow-panel-open");
+  await page.click("#collapse");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  ok("narrow window: sidebar folds away, toolbar stays usable, no overflow; collapse button reopens it");
+
+  // ---- shortcut hints follow the platform ----
+  assert.match(await page.locator(".omni-kbd").evaluate((e) => e.textContent), /^(Ctrl|⌘) L$/);
+  ok("shortcut hints use the platform modifier");
+
   // ---- split ----
   await page.keyboard.press("Control+1");
   await page.waitForFunction(() => document.getElementById("space-name").textContent === "Home");
-  await page.locator("#tabs .tab", { hasText: "c.html" }).click();
+  await page.locator("#tabs .tab", { hasText: "Page c" }).click();
   await page.click("#split");
   await page.waitForFunction(() => document.querySelectorAll(".pane").length === 2);
   await shot("08-split");
@@ -296,7 +357,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.locator('.seg[aria-label="Appearance mode"] button[data-value="light"]').click();
   await page.locator("#close-settings").click();
   await shot("13-light-newtab-glass");
-  await page.locator("#tabs .tab", { hasText: "c.html" }).click({ button: "right" });
+  await page.locator("#tabs .tab", { hasText: "Page c" }).click({ button: "right" });
   await shot("14-light-menu-glass");
   await page.keyboard.press("Escape");
   ok("glass renders over the wallpaper in dark and light");

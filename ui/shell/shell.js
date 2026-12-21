@@ -1,5 +1,6 @@
 "use strict";
 let S = null, settingsOpen = false;
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl";
 const folderClosed = new Set();       // folder ids the user collapsed (open by default)
 
 // ---------- helpers ----------
@@ -47,7 +48,7 @@ const ui = {
     for (const it of items) {
       if (it === "-") { m.append(el("hr")); continue; }
       if (it.label && it.header) { m.append(el("div", { class: "menu-label" }, it.label)); continue; }
-      m.append(el("button", { type: "button", role: "menuitem", class: it.danger ? "danger" : "", ...(it.disabled ? { disabled: "" } : {}), onclick: () => { ui.closeMenu(); it.run && it.run(); } }, el("span", { class: "ic" }, it.icon ? ic(it.icon, 15) : el("span", { style: "width:15px" })), it.label));
+      m.append(el("button", { type: "button", role: "menuitem", class: it.danger ? "danger" : "", ...(it.disabled ? { disabled: "" } : {}), onclick: () => { ui.closeMenu(); it.run && it.run(); } }, el("span", { class: "ic" }, it.icon ? ic(it.icon, 16) : ""), el("span", {}, it.label), el("span", { class: "kb" }, it.kbd || "")));
     }
     $("menu-root").append(m);
     const r = m.getBoundingClientRect();
@@ -88,7 +89,10 @@ const ui = {
     }
     if (extra) form.append(extra.node);
     form.append(err, el("div", { class: "btns" }, el("button", { type: "button", class: "btn", onclick: close }, "Cancel"), el("button", { type: "submit", class: "btn " + (danger ? "danger" : "primary") }, ok)));
-    form.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    form.onkeydown = (e) => {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      else if (e.key === "Tab") { const f = [...form.querySelectorAll("input,textarea,button:not(:disabled)")]; const i = f.indexOf(document.activeElement); const n = f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length]; n.focus(); e.preventDefault(); }
+    };
     const ov = el("div", { class: "overlay", onmousedown: (e) => e.target === ov && close() }, form);
     root.replaceChildren(ov);
     const first = form.querySelector("input,textarea") || form.querySelector("button[type=submit]"); first.focus(); first.select && first.select();
@@ -131,8 +135,7 @@ const ui = {
       onok: async (v) => {
         const name = v.name.trim(); if (!name) throw new Error("Give the Space a name");
         if (existing) { if (name !== existing.name && !(await api({ op: "rename_space", space: existing.id, name }))) return false; return api({ op: "space_style", space: existing.id, color, icon }); }
-        if (!(await api({ op: "new_space", name }))) return false;
-        return api({ op: "space_style", space: S.space, color, icon });
+        return api({ op: "new_space", name, color, icon });
       } });
   },
 };
@@ -151,7 +154,7 @@ function tabCtxItems(t, s) {
     if (t.folder !== null) items.push({ label: "Remove from folder", icon: "x", run: () => api({ op: "to_folder", tab: t.id, folder: null }) });
     items.push("-");
   }
-  items.push({ label: "Close tab", icon: "x", danger: true, run: () => api({ op: "close", tab: t.id }) });
+  items.push({ label: "Close tab", icon: "x", kbd: `${MOD} W`, danger: true, run: () => api({ op: "close", tab: t.id }) });
   return items;
 }
 
@@ -179,17 +182,23 @@ async function dropOnTab(id, targetId, after) {
   await chain(ops);
 }
 function renderTab(t, s, inPinned) {
-  const row = el("div", { class: `tab st-${t.state} ${s.active === t.id ? "active" : ""} ${t.loading ? "loading" : ""}`, role: "listitem", tabindex: "0", draggable: "true", "data-tab": t.id, "data-state": t.state, "data-pinned": String(t.pinned), title: `${tabLabel(t)}\n${t.url}`,
+  const row = el("div", { class: `tab st-${t.state} ${s.active === t.id ? "active" : ""} ${t.loading ? "loading" : ""}`, role: "listitem", tabindex: "0", draggable: "true", "aria-current": s.active === t.id ? "true" : "false", "data-tab": t.id, "data-state": t.state, "data-pinned": String(t.pinned), title: `${tabLabel(t)}\n${t.url}`,
     onclick: () => api({ op: "focus", tab: t.id }),
     onauxclick: (e) => { if (e.button === 1) api({ op: "close", tab: t.id }); },
     oncontextmenu: (e) => { e.preventDefault(); ui.menu(e.clientX, e.clientY, tabCtxItems(t, s), "Tab actions"); },
-    onkeydown: (e) => { if (e.key === "Enter") api({ op: "focus", tab: t.id }); else if (e.key === "Delete") api({ op: "close", tab: t.id }); },
+    onkeydown: (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); api({ op: "focus", tab: t.id }); }
+      else if (e.key === "Delete") api({ op: "close", tab: t.id });
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const all = [...document.querySelectorAll("#panel .tab")]; const n = all[all.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)]; if (n) { n.focus(); e.preventDefault(); } }
+    },
     ondragstart: (e) => { dragId = t.id; document.body.classList.add("dragging-tab"); showPinZone(t); e.dataTransfer.setData("text/plain", String(t.id)); e.dataTransfer.effectAllowed = "move"; setTimeout(() => row.classList.add("dragging"), 0); },
     ondragend: () => { dragId = null; document.body.classList.remove("dragging-tab"); row.classList.remove("dragging"); clearDrop(); },
     ondragover: (e) => { if (dragId == null || dragId === t.id) return; e.preventDefault(); e.stopPropagation(); clearDrop(); const r = row.getBoundingClientRect(); const after = inPinned ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2; row.classList.add(after ? "drop-after" : "drop-before"); },
     ondrop: (e) => { e.preventDefault(); e.stopPropagation(); const after = row.classList.contains("drop-after"); clearDrop(); document.body.classList.remove("dragging-tab"); dropOnTab(dragId, t.id, after); } },
     el("span", { class: "fav" }, ic(favRef(t), 16)),
+    inPinned ? el("span", { class: "pin-label" }, tabLabel(t)) : "",
     el("span", { class: "t-title" }, tabLabel(t)),
+    t.state === "sleeping" ? el("span", { class: "zz", title: "Sleeping", "aria-label": "Sleeping" }, ic("moon", 12)) : "",
     el("button", { type: "button", class: "t-close", title: "Close tab", "aria-label": `Close ${tabLabel(t)}`, tabindex: "-1", onclick: (e) => { e.stopPropagation(); api({ op: "close", tab: t.id }); } }, ic("x", 13)));
   return row;
 }
@@ -203,6 +212,7 @@ function renderRail() {
       ondragover: (e) => { if (spaceDrag == null || spaceDrag === x.id) return; e.preventDefault(); clearDrop(); const r = b.getBoundingClientRect(); b.classList.add(e.clientY > r.top + r.height / 2 ? "drop-after" : "drop-before"); },
       ondrop: (e) => { e.preventDefault(); const after = b.classList.contains("drop-after"), id = spaceDrag; clearDrop(); const rest = S.spaces.filter((q) => q.id !== id); api({ op: "move_space", space: id, index: rest.findIndex((q) => q.id === x.id) + (after ? 1 : 0) }); }, "aria-selected": String(x.id === S.space), "data-space": x.id, title: `${x.name}${i < 9 ? `  (Ctrl+${i + 1})` : ""}`, "aria-label": `Space ${x.name}${x.locked ? " (locked)" : ""}`,
       onclick: () => api({ op: "switch_space", space: x.id }),
+      onkeydown: (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { const all = [...document.querySelectorAll("#space-list .space-btn")]; const n = all[all.indexOf(b) + (e.key === "ArrowDown" ? 1 : -1)]; if (n) { n.focus(); e.preventDefault(); } } },
       oncontextmenu: (e) => { e.preventDefault(); spaceMenu(e.clientX, e.clientY, x); } },
       ic(x.icon, 19), i < 9 ? el("span", { class: "num", "aria-hidden": "true" }, String(i + 1)) : "", x.locked ? el("span", { class: "lock" }, ic("lock", 8)) : "");
     b.style.setProperty("--c", x.color); b.style.setProperty("--on-c", C.on(x.color));
@@ -289,7 +299,7 @@ function render(light) {
   setIcon("collapse", "panel"); setIcon("back", "back"); setIcon("forward", "forward"); setIcon("reload", "reload");
   setIcon("downloads", "download"); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
   setIcon("add-space", "plus"); setIcon("open-settings", A.settings, 18); setIcon("space-menu", "more"); setIcon("palette-icon", "search");
-  $("new-tab").replaceChildren(ic("plus", 15), "New Tab", el("kbd", {}, "Ctrl T"));
+  $("new-tab").replaceChildren(ic("plus", 15), "New Tab", el("kbd", {}, `${MOD} T`));
   $("back").disabled = !t || !t.canBack; $("forward").disabled = !t || !t.canForward; $("reload").disabled = !t || t.terminal;
   $("split").classList.toggle("on", !!s.split); $("split").setAttribute("aria-pressed", String(!!s.split));
   $("omni-icon").replaceChildren(ic(!t ? "search" : t.terminal ? "terminal" : t.url.startsWith("file://") ? "file" : t.url === "about:newtab" ? "sparkle" : "globe", 15));
@@ -386,7 +396,9 @@ function wire() {
   $("reload").onclick = refresh;
   $("blocker").onclick = () => api({ op: "toggle_blocker" });
   $("cmdk").onclick = openPalette;
-  $("collapse").onclick = () => $("app").classList.toggle("collapsed");
+  $("collapse").onclick = () => $("app").classList.toggle(matchMedia("(max-width: 860px)").matches ? "open-narrow" : "collapsed");
+  document.querySelectorAll("[title*='Ctrl+']").forEach((e) => e.title = e.title.replace(/Ctrl\+/g, MOD === "⌘" ? "⌘" : "Ctrl+"));
+  document.querySelector(".omni-kbd").textContent = `${MOD} L`;
   $("split").onclick = () => api(space().split ? { op: "clear_split" } : { op: "command", name: "SplitView" });
   $("add-space").onclick = (e) => {
     const r = e.currentTarget.getBoundingClientRect();

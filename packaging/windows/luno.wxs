@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WiX v4 source for the luno Windows installer. NOT yet built or tested: the
+     authoring container is Linux. Built by .github/workflows/_package.yml. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="luno" Manufacturer="luno" Version="$(var.Version)"
+           UpgradeCode="6B1C7E52-3D0A-4C57-9F4B-1A2E8D5C7F10" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of luno is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="luno">
+        <Component Id="LunoExe" Guid="*">
+          <File Id="LunoExeFile" Source="$(var.ExePath)" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main" Title="luno" Level="1">
+      <ComponentRef Id="LunoExe" />
+    </Feature>
+  </Package>
+</Wix>

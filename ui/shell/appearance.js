@@ -43,7 +43,7 @@ const PRESETS = [
 ];
 
 // ---------- store ----------
-const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.5, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [] });
+const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.3, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [] });
 const Appearance = {
   A: DEFAULTS(), draft: null, mq: window.matchMedia("(prefers-color-scheme: dark)"),
   rt: window.matchMedia("(prefers-reduced-transparency: reduce)"), hc: window.matchMedia("(prefers-contrast: more)"),
@@ -58,7 +58,7 @@ const Appearance = {
     a.mode = ["light", "dark", "system"].includes(a.mode) ? a.mode : "system";
     a.material = a.material === "solid" ? "solid" : "glass";
     a.glass = Math.min(1, Math.max(0, Number.isFinite(+j.glass) ? +j.glass : 0.5));
-    a.tint = Math.min(1, Math.max(0, Number.isFinite(+j.tint) ? +j.tint : 0.5));
+    a.tint = Math.min(1, Math.max(0, Number.isFinite(+j.tint) ? +j.tint : 0.3));
     a.themes = (Array.isArray(j.themes) ? j.themes : []).filter((t) => t && typeof t.id === "string" && PALETTE_KEYS.every((k) => hexRe.test(t.dark?.[k] || "") && hexRe.test(t.light?.[k] || ""))).map((t) => ({ id: String(t.id).slice(0, 40), name: String(t.name || "Theme").slice(0, 40), dark: pick(t.dark), light: pick(t.light) }));
     a.customIcons = (Array.isArray(j.customIcons) ? j.customIcons : []).map((c) => { const r = sanitizeSvg(c && c.svg); return r.ok ? { id: String(c.id).slice(0, 24).replace(/[^\w-]/g, ""), name: String(c.name || "Icon").slice(0, 30), svg: c.svg, spec: r.spec } : null; }).filter(Boolean);
     a.icons = { ...d.icons, ...(j.icons || {}) };
@@ -94,7 +94,13 @@ const Appearance = {
     const edge = dark ? "rgb(255 255 255 / .09)" : "rgb(0 0 0 / .09)", hl = dark ? "rgb(255 255 255 / .07)" : "rgb(255 255 255 / .75)";
     const lv = this.A.glass;
     const A = glass ? { rail: 0.93 - 0.26 * lv, frame: 0.9 - 0.34 * lv, pop: 0.9 - 0.14 * lv, dlg: 0.95 - 0.1 * lv } : { rail: 1, frame: 1, pop: 1, dlg: 1 };
+    const sideBase = dark ? C.mix(base, pal.text, 0.05) : C.mix(base, "#ffffff", 0.55);
+    const shadows = dark
+      ? { f: "0 1px 2px rgb(0 0 0 / .22), 0 10px 28px rgb(0 0 0 / .22)", p: "0 2px 6px rgb(0 0 0 / .2), 0 14px 36px rgb(0 0 0 / .32)" }
+      : { f: "0 1px 2px rgb(20 24 40 / .07), 0 10px 28px rgb(20 24 40 / .10)", p: "0 2px 6px rgb(20 24 40 / .10), 0 14px 36px rgb(20 24 40 / .18)" };
     return {
+      "--side-bg": C.a(sideBase, glass ? Math.min(0.96, A.frame + 0.06) : 1), "--side-rail": C.a(pal.text, dark ? 0.035 : 0.045),
+      "--shadow-float": shadows.f, "--shadow-pop": shadows.p, "--menu-hl": dark ? "rgb(255 255 255 / .10)" : "rgb(255 255 255 / .85)",
       "--g-rail": C.a(rail, A.rail), "--g-frame": C.a(base, A.frame), "--g-pop": C.a(pal.surface, A.pop), "--g-dialog": C.a(pal.surface, A.dlg),
       "--g-blur": glass ? "blur(22px) saturate(1.5)" : "none", "--g-scrim": glass ? "rgb(8 9 12 / .28)" : "rgb(8 9 12 / .5)",
       "--edge": edge, "--hl": hl, "--tint-a": glass ? "0.8" : "1",

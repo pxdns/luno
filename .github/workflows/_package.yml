@@ -51,6 +51,15 @@ jobs:
       - name: Package + checksum
         shell: bash
         run: python3 scripts/package.py ${{ matrix.name }} ${{ matrix.target }}
+      - name: Build MSI (Windows only; untested until first CI run)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)' | Select-Object -First 1).Matches.Groups[1].Value
+          wix build packaging/windows/luno.wxs -d Version=$v -d ExePath=target/${{ matrix.target }}/release/luno.exe -arch x64 -o dist/luno-windows-x64.msi
+          $h = (Get-FileHash dist/luno-windows-x64.msi -Algorithm SHA256).Hash.ToLower()
+          "$h  luno-windows-x64.msi" | Out-File -Encoding ascii dist/luno-windows-x64.msi.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: luno-${{ matrix.name }}

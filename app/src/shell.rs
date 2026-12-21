@@ -92,6 +92,7 @@ pub fn run(port: u16, assets: PathBuf, config: PathBuf, files: &[String]) -> Res
         assets,
         config,
     };
+    sh.fill_all_titles();
     println!(
         "luno shell listening on http://127.0.0.1:{port}/?t={}",
         sh.token
@@ -226,6 +227,35 @@ impl Shell {
         let tmp = self.config.join("workspace.json.tmp");
         if std::fs::write(&tmp, self.browser.save_workspace()).is_ok() {
             let _ = std::fs::rename(&tmp, self.config.join("workspace.json"));
+        }
+    }
+
+    /// Give a file tab its page `<title>` when it has none yet.
+    fn fill_title(&mut self, t: TabId) {
+        let Ok(tab) = self.browser.tab(t).cloned() else {
+            return;
+        };
+        if !tab.title.is_empty() || tab.kind != TabKind::Web {
+            return;
+        }
+        let v = self.page_view(&tab);
+        if v.str_field("kind") == Some("reader")
+            && let Some(title) = v.str_field("title").filter(|x| !x.is_empty())
+        {
+            let _ = self.browser.set_title(t, title);
+        }
+    }
+
+    fn fill_all_titles(&mut self) {
+        let ids: Vec<TabId> = self
+            .browser
+            .spaces
+            .iter()
+            .filter(|s| !s.locked)
+            .flat_map(|s| s.tabs.iter().map(|t| t.id))
+            .collect();
+        for id in ids {
+            self.fill_title(id);
         }
     }
 
@@ -617,7 +647,12 @@ impl Shell {
                 .open_terminal_tab(sp)
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
-            "focus" => e(self.browser.focus_tab(num("tab")?)),
+            "focus" => {
+                let t = num("tab")?;
+                e(self.browser.focus_tab(t))?;
+                self.fill_title(t);
+                Ok(())
+            }
             "close" => e(self.browser.close_tab(num("tab")?)),
             "reopen" => self
                 .browser
@@ -676,10 +711,16 @@ impl Shell {
             "new_space" => {
                 let name = text("name")?;
                 let colors = [
-                    "#6c7bff", "#e5748b", "#4fb286", "#d9a441", "#8f6bd6", "#3fa7c9",
+                    "#4da593", "#d9774e", "#7c8ce0", "#c9a24a", "#b66fa8", "#5a9fd0", "#d0626f",
+                    "#8c9a5b",
                 ];
                 let c = colors[self.browser.spaces.len() % colors.len()];
                 let id = self.browser.create_space(name.trim(), "circle", c);
+                if let Err(err) = self.style_space(id, req) {
+                    // never leave a half-created Space behind
+                    self.browser.spaces.retain(|s| s.id != id);
+                    return Err(err);
+                }
                 let _ = self.browser.open_tab(id, "about:newtab");
                 e(self.browser.switch_space(id))
             }
@@ -720,33 +761,7 @@ impl Shell {
             "space_style" => {
                 let id = num("space")?;
                 e(self.browser.space(id).map(|_| ()))?;
-                let i = self
-                    .browser
-                    .spaces
-                    .iter()
-                    .position(|s| s.id == id)
-                    .ok_or("no such space")?;
-                if let Some(c) = req.str_field("color") {
-                    let ok = c.len() == 7
-                        && c.starts_with('#')
-                        && c[1..].chars().all(|h| h.is_ascii_hexdigit());
-                    if !ok {
-                        return Err("color must be #rrggbb".into());
-                    }
-                    self.browser.spaces[i].color = c.to_ascii_lowercase();
-                }
-                if let Some(ic) = req.str_field("icon") {
-                    let ok = !ic.is_empty()
-                        && ic.len() <= 64
-                        && ic
-                            .chars()
-                            .all(|h| h.is_ascii_alphanumeric() || "-_:".contains(h));
-                    if !ok {
-                        return Err("invalid icon id".into());
-                    }
-                    self.browser.spaces[i].icon = ic.to_string();
-                }
-                Ok(())
+                self.style_space(id, req)
             }
             "move_space" => {
                 let id = num("space")?;
@@ -805,6 +820,42 @@ impl Shell {
             }
             _ => Err(format!("unknown op {op:?}")),
         }
+    }
+
+    /// Validate and apply optional `color` / `icon` fields from a request.
+    fn style_space(&mut self, id: u64, req: &Json) -> Result<(), String> {
+        let i = self
+            .browser
+            .spaces
+            .iter()
+            .position(|s| s.id == id)
+            .ok_or("no such space")?;
+        let color = req.str_field("color");
+        let icon = req.str_field("icon");
+        if let Some(c) = color {
+            let ok =
+                c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|h| h.is_ascii_hexdigit());
+            if !ok {
+                return Err("color must be #rrggbb".into());
+            }
+        }
+        if let Some(ic) = icon {
+            let ok = !ic.is_empty()
+                && ic.len() <= 64
+                && ic
+                    .chars()
+                    .all(|h| h.is_ascii_alphanumeric() || "-_:".contains(h));
+            if !ok {
+                return Err("invalid icon id".into());
+            }
+        }
+        if let Some(c) = color {
+            self.browser.spaces[i].color = c.to_ascii_lowercase();
+        }
+        if let Some(ic) = icon {
+            self.browser.spaces[i].icon = ic.to_string();
+        }
+        Ok(())
     }
 
     fn run_command(&mut self, name: &str) -> Result<(), String> {

@@ -21,3 +21,10 @@ url=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log")
 [ -n "$url" ] || { cat "$work/log"; exit 1; }
 export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 WORK="$work" node tests/shell/shell.spec.cjs "$url" "$@"
+# second launch on the same config dir: nothing may be lost
+kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+./target/debug/luno shell --config "$work/cfg" > "$work/log2" 2>&1 &
+pid=$!
+for _ in $(seq 50); do grep -q 'listening' "$work/log2" 2>/dev/null && break; sleep 0.1; done
+url2=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log2")
+node tests/shell/persistence.spec.cjs "$url2"
