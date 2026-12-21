@@ -43,7 +43,7 @@ const PRESETS = [
 ];
 
 // ---------- store ----------
-const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.3, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [] });
+const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.3, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [], galaxy: null });
 const Appearance = {
   A: DEFAULTS(), draft: null, mq: window.matchMedia("(prefers-color-scheme: dark)"),
   rt: window.matchMedia("(prefers-reduced-transparency: reduce)"), hc: window.matchMedia("(prefers-contrast: more)"),
@@ -61,6 +61,7 @@ const Appearance = {
     a.tint = Math.min(1, Math.max(0, Number.isFinite(+j.tint) ? +j.tint : 0.3));
     a.themes = (Array.isArray(j.themes) ? j.themes : []).filter((t) => t && typeof t.id === "string" && PALETTE_KEYS.every((k) => hexRe.test(t.dark?.[k] || "") && hexRe.test(t.light?.[k] || ""))).map((t) => ({ id: String(t.id).slice(0, 40), name: String(t.name || "Theme").slice(0, 40), dark: pick(t.dark), light: pick(t.light) }));
     a.customIcons = (Array.isArray(j.customIcons) ? j.customIcons : []).map((c) => { const r = sanitizeSvg(c && c.svg); return r.ok ? { id: String(c.id).slice(0, 24).replace(/[^\w-]/g, ""), name: String(c.name || "Icon").slice(0, 30), svg: c.svg, spec: r.spec } : null; }).filter(Boolean);
+    a.galaxy = j.galaxy && typeof j.galaxy === "object" && window.LunoGalaxy ? window.LunoGalaxy.sanitize(j.galaxy) : null;
     a.icons = { ...d.icons, ...(j.icons || {}) };
     a.wallpaper = { ...d.wallpaper, ...(j.wallpaper || {}) };
     a.spaceOverrides = j.spaceOverrides && typeof j.spaceOverrides === "object" ? j.spaceOverrides : {};
@@ -314,6 +315,7 @@ function renderAppearance(root) {
   for (const [k, label] of slots) ic.append(h("div", { class: "icon-row", "data-slot": k }, h("span", {}, label), h("button", { type: "button", class: "icon-tile", "aria-label": `Icon for ${label}`, onclick: (e) => L.ui.iconPicker(e.currentTarget, A.icons[k], (ref) => { A.icons[k] = ref; commit(); rerender(); }) }, mkIcon(A.icons[k], 18))));
   const cust = h("div", { class: "customs" });
   for (const c of A.customIcons) cust.append(h("div", { class: "custom-icon" }, h("span", { class: "icon-tile" }, customIcon(c.spec, 18)), h("span", { class: "nm" }, c.name), h("button", { type: "button", class: "btn", "aria-label": `Remove ${c.name}`, onclick: () => { A.customIcons = A.customIcons.filter((x) => x !== c); for (const key of Object.keys(A.icons)) if (A.icons[key] === "custom:" + c.id) A.icons[key] = DEFAULTS().icons[key]; commit(); rerender(); } }, "Remove")));
+  root.append(section("Galaxy toy", "A particle galaxy with a black hole. Drag to orbit, scroll to zoom, hover to pull stars. Your settings are remembered.", h("div", { class: "row-actions" }, btn("Open galaxy toy", () => window.GalaxyToy.open()), h("span", { class: "dim small" }, `Shortcut: ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}+Shift+G`))));
   root.append(section("Icons", "One built-in set across the browser. Add your own SVG shapes (monochrome, max 8 KB).", ic, h("div", { class: "row-actions" }, btn("Add custom SVG…", () => L.ui.svgDialog(() => { commit(); rerender(); })), h("span", { class: "dim small" }, `${A.customIcons.length} custom`)), cust,
     h("div", { class: "brand-row" }, h("img", { src: "/brand/app-icon.svg", width: "36", height: "36", alt: "" }), h("div", {}, h("strong", {}, "Browser icon"), h("p", { class: "dim small" }, "The luno mark is used for the tab icon and sidebar. Replacing the app icon will come with packaging.")))));
 }

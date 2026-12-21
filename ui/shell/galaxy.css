@@ -1,0 +1,24 @@
+/* Galaxy toy overlay — mono labels, square controls, accent from the active theme */
+.gt{position:fixed;inset:0;z-index:60;background:#000;color:#fff;font:12px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.gt canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+.gt canvas:active{cursor:grabbing}
+.gt-bar{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.gt-bar>*{pointer-events:auto}
+.gt-grow{flex:1;pointer-events:none}
+.gt-title{padding:8px 12px;background:#000b;border:1px solid #ffffff29;backdrop-filter:blur(8px)}
+.gt-views{padding:0 0 0 12px;display:flex;gap:6px;align-items:center;color:#ffffffa0;background:#000b;border:1px solid #ffffff29;backdrop-filter:blur(8px)}
+.gt-btn{font:inherit;letter-spacing:inherit;text-transform:inherit;color:#fff;background:#000b;border:1px solid #ffffff29;padding:8px 12px;cursor:pointer;backdrop-filter:blur(8px)}
+.gt-views .gt-btn{border:0;border-left:1px solid #ffffff29;padding:8px 10px}
+.gt-btn:hover{background:#ffffff1f}
+.gt-btn:focus-visible,.gt input:focus-visible{outline:2px solid var(--accent,#27e07b);outline-offset:2px}
+.gt kbd{font:inherit;border:1px solid #ffffff4d;padding:0 5px;margin-left:6px;color:#ffffffb0}
+.gt-panel{position:absolute;top:58px;right:12px;bottom:48px;width:260px;overflow:auto;padding:14px;background:#000c;border:1px solid #ffffff29;backdrop-filter:blur(10px);display:grid;gap:10px;align-content:start;transition:transform .25s ease,opacity .25s}
+.gt.no-panel .gt-panel{transform:translateX(110%);opacity:0;pointer-events:none}
+.gt-panel label{display:grid;grid-template-columns:1fr auto;gap:2px 10px;color:#ffffffb0;font-size:11px}
+.gt-panel output{color:#fff}
+.gt-panel input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent,#27e07b);margin:0;height:16px}
+.gt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gt-row input[type=color]{width:44px;height:34px;padding:2px;background:#000;border:1px solid #ffffff3d}
+.gt-hud{position:absolute;left:12px;bottom:12px;padding:6px 10px;background:#000b;border:1px solid #ffffff29;color:#ffffffa0;font-size:11px}
+@media (max-width:640px){.gt-panel{width:auto;left:12px;top:auto;bottom:48px;max-height:42%}.gt-views{display:none}}
+@media (prefers-reduced-motion:reduce){.gt-panel{transition:none}}

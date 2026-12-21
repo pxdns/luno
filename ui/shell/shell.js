@@ -362,12 +362,14 @@ function closeSettings() { settingsOpen = false; if (Appearance.draft) { Appeara
 
 // ---------- command bar ----------
 let paletteHits = [], paletteSel = 0, paletteSeq = 0;
-const kindIcon = { command: "command", tab: "file", space: "grid", url: "globe", setting: "gear" };
+const kindIcon = { toy: "sparkle", command: "command", tab: "file", space: "grid", url: "globe", setting: "gear" };
 async function openPalette() { $("palette").hidden = false; $("palette-input").value = ""; await runSearch(""); $("palette-input").focus(); }
 function closePalette() { $("palette").hidden = true; }
 async function runSearch(q) {
   const seq = ++paletteSeq; const hits = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
-  if (seq !== paletteSeq) return; paletteHits = hits; paletteSel = 0; renderPalette();
+  if (seq !== paletteSeq) return;
+  if (/gala|star|toy|particle|black ?hole|space ?toy/i.test(q) && window.GalaxyToy) hits.unshift({ kind: "toy", id: "galaxy", title: "Galaxy toy", subtitle: "Particle galaxy · drag to orbit" });
+  paletteHits = hits; paletteSel = 0; renderPalette();
 }
 function renderPalette() {
   const ul = $("palette-list"); ul.replaceChildren();
@@ -381,7 +383,8 @@ async function choose(i) {
     if (h.id === "Settings") return openSettings();
     if (h.id === "NewSpace") return ui.spaceDialog();
     await api({ op: "command", name: h.id });
-  } else if (h.kind === "tab") await api({ op: "focus", tab: Number(h.id) });
+  } else if (h.kind === "toy") GalaxyToy.open();
+  else if (h.kind === "tab") await api({ op: "focus", tab: Number(h.id) });
   else if (h.kind === "space") await api({ op: "switch_space", space: Number(h.id) });
   else if (h.kind === "url") { const t = activeTab(); if (t && !t.terminal) await api({ op: "navigate", tab: t.id, url: h.id }); else await api({ op: "new_tab" }); }
   else if (h.kind === "setting") h.title === "Appearance" ? openSettings() : toast(`${h.title} settings aren’t built yet`);
@@ -429,7 +432,8 @@ function wire() {
     if (e.key === "Alt") $("app").classList.add("show-nums");
     const mod = e.ctrlKey || e.metaKey; if (!mod || !$("dialog-root").childElementCount === false) return;
     const k = e.key.toLowerCase(), t = activeTab();
-    if (k === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); }
+    if (k === "g" && e.shiftKey) { e.preventDefault(); GalaxyToy.open(); }
+    else if (k === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); }
     else if (k === "t") { e.preventDefault(); api({ op: "new_tab" }); }
     else if (k === "w" && t) { e.preventDefault(); api({ op: "close", tab: t.id }); }
     else if (k === "l") { e.preventDefault(); $("omni").focus(); $("omni").select(); }

@@ -376,6 +376,34 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   for (const [name, mode, tr, dr] of worst) { assert.ok(tr >= 4.5 && dr >= 4.5, `${name}/${mode}: text ${tr.toFixed(2)} dim ${dr.toFixed(2)}`); }
   ok("every preset keeps text ≥4.5:1 on the wallpaper-tinted chrome");
 
+  // ---- galaxy toy ----
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.fill("#palette-input", "galaxy");
+  await page.waitForFunction(() => [...document.querySelectorAll("#palette-list .ttl")].some((n) => n.textContent === "Galaxy toy"));
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#galaxy-toy canvas");
+  assert.equal(await page.evaluate(() => GalaxyToy.isOpen()), true);
+  await page.waitForTimeout(1200);
+  const lit = await page.evaluate(() => { const c = document.querySelector("#galaxy-toy canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; });
+  assert.ok(lit > 200, "galaxy canvas draws particles (lit samples: " + lit + ")");
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/15-galaxy-toy.png" });
+  await page.locator('#galaxy-toy input[aria-label="Arms"]').fill("6");
+  assert.equal(await page.evaluate(() => GalaxyToy.instance.params.arms), 6);
+  await page.keyboard.press("m");
+  assert.equal(await page.evaluate(() => document.getElementById("galaxy-toy").classList.contains("no-panel")), true);
+  await page.keyboard.press("x");
+  await page.keyboard.press("3");
+  assert.ok(await page.evaluate(() => GalaxyToy.instance.params.tilt) < 20, "view 3 looks from above");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => GalaxyToy.isOpen()), false);
+  await page.keyboard.press("Control+Shift+G");
+  await page.waitForSelector("#galaxy-toy");
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === "gt-close");
+  await page.locator("#gt-close").click();
+  assert.equal(await page.locator("#galaxy-toy").count(), 0);
+  ok("galaxy toy: opens from the command bar and Ctrl+Shift+G, renders, controls + keys work, Esc closes");
+
   assert.deepEqual(errors, [], "no console/page errors");
   ok("no console or page errors");
   await browser.close();

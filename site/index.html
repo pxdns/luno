@@ -3,421 +3,135 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>luno — a lightweight browser with Spaces</title>
-<meta name="description" content="luno is a lightweight, privacy-first browser built from scratch in Rust: Spaces, a built-in blocker, and permissioned AI control. Download for macOS, Windows and Linux.">
-<meta name="theme-color" content="#060807">
+<title>luno: a browser that keeps tabs in Spaces</title>
+<meta name="description" content="luno is an early, from-scratch browser written in Rust. Tabs live in Spaces. It has a built-in tracker blocker, opt-in AI access over MCP, and a galaxy toy.">
 <link rel="icon" href="assets/luno-mark-dark.svg" type="image/svg+xml">
-<style>
-:root{
-  --bg:#060807; --ink:#f3f6f4; --dim:#9aa5a0; --line:#ffffff1a;
-  --g:#27e07b; --g2:#0f7a43; --gs:#27e07b26;
-  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --serif:"Newsreader",Georgia,"Times New Roman",serif;
-  --ease:cubic-bezier(.65,0,.35,1); --out:cubic-bezier(.16,1,.3,1);
-}
-*{box-sizing:border-box;margin:0}
-html{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
-body{min-height:100vh;overflow-x:hidden}
-a{color:inherit}
-em,.it{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em}
-:focus-visible{outline:2px solid var(--g);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
-
-/* nav */
-nav.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(18px) saturate(1.4);background:#060807b3;border-bottom:1px solid var(--line)}
-nav.top .wrap{display:flex;align-items:center;gap:28px;height:58px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;text-decoration:none;font-size:18px}
-.brand img{width:26px;height:26px}
-nav.top .links{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--dim)}
-nav.top .links a{text-decoration:none}nav.top .links a:hover{color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font:600 14px var(--sans);text-decoration:none;cursor:pointer;transition:transform .2s var(--out),background .2s,border-color .2s}
-.btn:hover{transform:translateY(-1px);background:#ffffff18}
-.btn.p{background:var(--g);color:#03140b;border-color:transparent;box-shadow:0 0 0 0 var(--gs),0 10px 30px -8px #27e07b80}
-.btn.p:hover{background:#4af096}
-nav.top .btn{height:36px;padding:0 16px}
-
-/* hero */
-.hero{position:relative;padding:72px 0 40px;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:-20% -10% auto;height:90%;background:radial-gradient(60% 60% at 70% 30%,#0f7a4366,transparent 70%),radial-gradient(40% 50% at 10% 0,#27e07b1a,transparent 70%);pointer-events:none}
-.hero .wrap{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
-.kicker{display:inline-flex;gap:8px;align-items:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--g);border:1px solid #27e07b40;background:#27e07b12;border-radius:999px;padding:6px 12px}
-.kicker i{width:6px;height:6px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
-h1{font-size:clamp(44px,7vw,92px);line-height:.95;letter-spacing:-.045em;font-weight:700;margin:22px 0 20px}
-h1 .it{font-size:1.04em;color:var(--g)}
-.lede{font-size:18px;line-height:1.55;color:var(--dim);max-width:520px}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
-.fine{font-size:12.5px;color:var(--dim);margin-top:16px;max-width:520px;line-height:1.5}
-
-/* ---------- trailer stages ---------- */
-.reel{position:relative;border-radius:26px;overflow:hidden;background:#000;border:1px solid var(--line);box-shadow:0 40px 90px -30px #000,0 0 0 1px #000,0 0 80px -30px #27e07b55;isolation:isolate;container-type:size;user-select:none}
-.reel.v{aspect-ratio:9/16;width:min(100%,380px);margin:0 auto}
-.reel.s{aspect-ratio:1/1;width:min(100%,560px)}
-.reel .bgfx{position:absolute;inset:0;z-index:-1}
-.reel .scene{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
-.reel .ctl{position:absolute;left:12px;right:12px;bottom:12px;z-index:9;display:flex;gap:10px;align-items:center;opacity:0;transition:opacity .25s}
-.reel:hover .ctl,.reel:focus-within .ctl{opacity:1}
-.reel .ctl button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#000a;color:#fff;cursor:pointer;backdrop-filter:blur(8px);display:grid;place-items:center;font-size:11px}
-.reel .bar{flex:1;height:3px;background:#ffffff26;border-radius:3px;overflow:hidden}
-.reel .bar i{display:block;height:100%;width:0;background:var(--g)}
-.reel .tag{position:absolute;top:12px;left:14px;z-index:9;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff90;display:flex;gap:6px;align-items:center}
-.reel .tag img{width:14px}
-
-/* type used by both reels (cqw so it scales with the stage) */
-.big{font-weight:700;letter-spacing:-.045em;line-height:.92;text-align:center}
-.reel .t1{font-size:15cqw}.reel .t2{font-size:11cqw}.reel .t3{font-size:8.5cqw}.reel .t4{font-size:6cqw}
-.line{display:block;overflow:hidden;padding:.06em .04em}
-.line>span{display:block;transform:translateY(105%);animation:up .9s var(--out) forwards;animation-delay:calc(var(--i,0)*.12s)}
-@keyframes up{to{transform:none}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes blurin{from{opacity:0;filter:blur(18px);transform:scale(1.06)}to{opacity:1;filter:none;transform:none}}
-@keyframes blurout{to{opacity:0;filter:blur(16px);transform:scale(.96)}}
-@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
-@keyframes drift{from{translate:0 0;scale:1.04}to{translate:-2% -1.5%;scale:1.12}}
-@keyframes glowpulse{0%,100%{opacity:.55}50%{opacity:1}}
-@keyframes sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
-@keyframes floaty{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-3cqw) rotate(calc(var(--r,0deg) + 2deg))}}
-.out{animation:blurout .45s var(--ease) forwards}
-
-/* 9:16 reel: monochrome, green-lit, 3D-ish */
-.mono{background:radial-gradient(120% 80% at 50% 10%,#2b302d 0,#0b0d0c 60%,#000 100%)}
-.emboss{color:#1b1f1d;text-shadow:0 -1px 0 #ffffff30,0 2px 3px #000,0 0 40px #0008}
-.emboss.light{color:#e9efec;text-shadow:0 2px 24px #000a}
-.scan{position:absolute;left:0;right:0;height:1.2cqw;background:linear-gradient(90deg,transparent,#d6ffe6,transparent);box-shadow:0 0 3cqw #27e07b;animation:sweep 2.4s var(--ease) infinite}
-.orb{position:relative;width:46cqw;height:46cqw;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0,#a8b2ad 7%,#3a413e 30%,#0a0c0b 62%,#000 100%);box-shadow:inset -3cqw -4cqw 8cqw #000,inset 2cqw 2cqw 5cqw #ffffff22,0 5cqw 10cqw -2cqw #000,0 0 14cqw #27e07b33;animation:floaty 5s ease-in-out infinite}
-.orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(60% 30% at 40% 12%,#ffffff55,transparent 70%)}
-.orb img{position:absolute;inset:26%;width:48%;filter:drop-shadow(0 .5cqw 1cqw #000)}
-.laptop{position:absolute;width:92cqw;left:50%;top:50%;transform:translate(-50%,-50%) perspective(1400px) rotateX(var(--rx,18deg)) rotateY(var(--ry,-14deg)) rotateZ(var(--rz,0deg));transform-style:preserve-3d}
-.laptop .lid{aspect-ratio:16/10;border-radius:1.6cqw;background:#0b0c0c;padding:1.1cqw;box-shadow:0 0 0 1px #ffffff24,0 6cqw 12cqw -3cqw #000,0 0 12cqw #27e07b30}
-.laptop .lid img{width:100%;height:100%;object-fit:cover;border-radius:.8cqw;display:block}
-.laptop .base{height:2.6cqw;margin:0 -4cqw;border-radius:0 0 3cqw 3cqw;background:linear-gradient(#5a605d,#1b1e1d);box-shadow:0 3cqw 6cqw #000}
-.laptop.drift{animation:drift 6s linear forwards}
-.cap{position:absolute;left:0;right:0;text-align:center;color:#fff;text-shadow:0 2px 20px #000}
-.cap.tl{top:11%}.cap.bl{bottom:15%}.cap.mid{top:50%;transform:translateY(-50%)}
-.tilecard{position:absolute;border-radius:2cqw;overflow:hidden;border:1px solid #ffffff30;background:#0d0f0e;box-shadow:0 3cqw 6cqw -2cqw #000,0 0 6cqw #27e07b30;animation:pop .7s var(--out) both,floaty 5s ease-in-out infinite;animation-delay:calc(var(--i)*.1s),calc(var(--i)*.3s)}
-.tilecard img{width:100%;height:100%;object-fit:cover;display:block}
-.chip3d{position:absolute;display:grid;place-items:center;width:15cqw;height:15cqw;border-radius:3cqw;background:#f5f7f6;color:#0b0d0c;font-weight:700;font-size:4cqw;line-height:1;box-shadow:0 0 0 .6cqw #fff,0 0 6cqw #fffa,0 2cqw 4cqw #0008;animation:pop .6s var(--out) both,floaty 4s ease-in-out infinite;animation-delay:calc(var(--i)*.12s),calc(var(--i)*.4s);--r:-12deg}
-.chip3d small{display:block;font-size:2.2cqw;font-weight:600;margin-top:.5cqw;opacity:.6}
-.chip3d svg{width:6.4cqw;height:6.4cqw}
-.tl-wrap{position:absolute;left:0;right:0;bottom:0;height:44%;background:#0a0c0b;border-top:1px solid #ffffff20;overflow:hidden}
-.tl-row{position:absolute;left:4%;width:84%;height:3.2cqw;border-radius:.8cqw;background:#9fd6b4;transform-origin:left;transform:scaleX(0);animation:grow 1.4s var(--out) forwards;animation-delay:calc(var(--i)*.14s)}
-.tl-row.w{background:#fff}
-@keyframes grow{to{transform:scaleX(var(--w))}}
-.playhead{position:absolute;top:0;bottom:0;width:.5cqw;background:var(--g);box-shadow:0 0 3cqw var(--g);left:4%;animation:ph 3s linear forwards}
-@keyframes ph{to{left:88%}}
-.grid-bg{position:absolute;inset:-10%;display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw;transform:rotate(-8deg) scale(1.25);opacity:.7}
-.grid-bg div{border-radius:2cqw;overflow:hidden;background:#0f1211;border:1px solid #ffffff1c;aspect-ratio:1.2}
-.grid-bg img{width:100%;height:100%;object-fit:cover}
-.pill{display:inline-block;padding:1.2cqw 3.4cqw;border-radius:999px;background:var(--g);color:#03140b;font-weight:700;font-size:4cqw;box-shadow:0 0 5cqw #27e07b88}
-
-/* 1:1 reel: green aura on black, kinetic UI */
-.aura{background:#000}
-.aura::before{content:"";position:absolute;inset:0;background:radial-gradient(40% 40% at 12% 100%,#0f7a43aa,transparent 70%),radial-gradient(50% 60% at 95% 70%,#0a5a3277,transparent 70%);animation:glowpulse 4s ease-in-out infinite}
-.s .scene>*{position:relative}
-.mk{width:17cqw;filter:drop-shadow(0 0 5cqw #27e07b99)}
-.row{display:flex;align-items:center;gap:3cqw}
-.word{font-weight:700;letter-spacing:-.03em;font-size:8cqw}
-.avatar{display:grid;justify-items:center;gap:1.4cqw;font-size:2.8cqw;font-weight:600;animation:pop .6s var(--out) both;animation-delay:calc(var(--i)*.14s)}
-.avatar b{display:grid;place-items:center;width:14cqw;height:14cqw;border-radius:50%;border:.5cqw solid #fff;background:#e9f6ee;color:#0a2a1a}
-.avatar b svg{width:6.4cqw;height:6.4cqw}
-.avatar.on b{border-color:var(--g);box-shadow:0 0 0 1cqw #27e07b44,0 0 6cqw #27e07b99}
-.avatar small{color:var(--dim);font-size:2.2cqw;font-weight:500}
-.blur-h{font-size:7cqw;font-weight:700;letter-spacing:-.035em;animation:blurin 1s var(--out) both}
-.blur-p{font-size:2.5cqw;line-height:1.45;color:#cfd8d3;max-width:46cqw;margin-top:2cqw;animation:blurin 1s var(--out) .2s both}
-.ghost{display:inline-flex;gap:1cqw;align-items:center;margin-top:3cqw;padding:1.2cqw 2.4cqw;border-radius:1.4cqw;background:#ffffff14;border:1px solid #ffffff1a;font-size:2.4cqw;animation:blurin 1s var(--out) .4s both}
-.chips{display:flex;gap:2cqw}
-.chip{padding:2cqw 4.6cqw;border-radius:999px;border:.4cqw solid #ffffff55;background:#ffffff10;font-weight:600;font-size:4.2cqw;transition:all .45s var(--out)}
-.chip.on{background:var(--g);color:#03140b;border-color:#bfffd9;box-shadow:0 0 6cqw #27e07b99}
-.track{display:flex;gap:2cqw;align-items:center;font-size:2.6cqw;color:#dfe8e3;animation:blurin .8s var(--out) both;animation-delay:calc(var(--i)*.1s)}
-.track img{width:9cqw;height:9cqw;border-radius:1.2cqw;object-fit:cover}
-.track div b{display:block;font-size:3cqw}.track div span{color:var(--dim)}
-.rise{animation:blurin 1s var(--out) both}
-.logo-blob{width:17cqw;animation:blurin .9s var(--out) both}
-
-
-/* AI reel (reference video 3): blue aura, prompt box, streamed text */
-.blue{background:#000}
-.blue::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 40% at 50% 8%,#1b2cff44,transparent 70%);animation:glowpulse 4s ease-in-out infinite}
-.blue .floor{position:absolute;left:-10%;right:-10%;bottom:-14%;height:36%;background:radial-gradient(50% 70% at 50% 100%,#58a6ffcc,#2a4bff55 45%,transparent 72%);animation:blurin 1.2s both}
-.star{width:30cqw;height:30cqw;filter:drop-shadow(0 0 6cqw #2a3cff);animation:starin 1.1s var(--out) both}
-@keyframes starin{from{transform:scale(.2) translateY(30%);opacity:0}to{transform:none;opacity:1}}
-.gword{font-size:6.4cqw;font-weight:500;letter-spacing:-.02em;color:#dfe3ff}
-.prompt{width:78cqw;min-height:15cqw;border-radius:3cqw;background:#050507;border:1px solid #ffffff14;box-shadow:0 0 12cqw #1b2cff55,0 2cqw 6cqw #000;padding:3cqw 3.4cqw;display:grid;gap:3cqw;animation:blurin .8s var(--out) both;position:relative}
-.prompt .txt{font-size:3.3cqw;color:#f2f4ff;min-height:4cqw;white-space:nowrap;overflow:hidden}
-.prompt .txt::after{content:"";display:inline-block;width:.35cqw;height:3.6cqw;background:#4a6bff;margin-left:.4cqw;vertical-align:-.6cqw;animation:glowpulse .8s steps(2) infinite}
-.prompt .bar2{display:flex;align-items:center;gap:2.4cqw;font-size:2.6cqw;color:#cfd3f2}
-.prompt .bar2 .sp{flex:1}
-.prompt .mode{padding:.8cqw 1.8cqw;border-radius:1.2cqw;border:1px solid transparent;transition:all .3s}
-.prompt .mode.hot{border-color:#4a6bff88;background:#1b2cff30}
-.menu3{position:absolute;right:3cqw;top:100%;margin-top:1.6cqw;width:40cqw;border-radius:2.4cqw;background:#08090fee;border:1px solid #3a52ff66;box-shadow:0 0 6cqw #1b2cff66;padding:1.4cqw;font-size:2.7cqw;animation:blurin .5s var(--out) both}
-.menu3 div{padding:1.2cqw 1.6cqw;border-radius:1.4cqw;color:#fff}
-.menu3 div.on{background:#ffffff18}
-.menu3 small{display:block;color:#9aa0c8;font-size:2.1cqw;margin-top:.3cqw}
-.gen{font-size:6.4cqw;font-weight:500;color:#cfd6ff;animation:blurin .9s var(--out) both}
-.stream{font-size:2.9cqw;line-height:1.35;color:#fff;width:46cqw;text-align:left;text-shadow:0 0 4cqw #fff6}
-.stream span{opacity:0;animation:blurin .5s var(--out) forwards;animation-delay:calc(var(--i)*.28s)}
-.cursor-ic{position:absolute;width:4cqw;right:7.4cqw;bottom:-1cqw;animation:blurin .4s both .1s}
-
-/* sections */
-section.s{padding:96px 0;position:relative}
-h2{font-size:clamp(34px,5vw,64px);letter-spacing:-.04em;line-height:1;font-weight:700;max-width:800px}
-h2 .it{color:var(--g)}
-.sub{color:var(--dim);font-size:17px;line-height:1.55;max-width:560px;margin-top:16px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
-.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
-.card{border:1px solid var(--line);border-radius:20px;padding:26px;background:linear-gradient(180deg,#ffffff0b,#ffffff04);position:relative;overflow:hidden;transition:border-color .3s,transform .3s var(--out)}
-.card:hover{border-color:#27e07b55;transform:translateY(-3px)}
-.card svg{width:26px;height:26px;stroke:var(--g);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:46px}
-.card h3{font-size:19px;letter-spacing:-.02em;margin-bottom:8px}
-.card p{font-size:14.5px;line-height:1.55;color:var(--dim)}
-.shot{border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 40px 90px -40px #000,0 0 80px -40px #27e07b66}
-.shot img{display:block;width:100%}
-.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
-.os{border:1px solid var(--line);border-radius:22px;padding:28px;background:#ffffff08}
-.os h3{font-size:22px;letter-spacing:-.02em}
-.os p{color:var(--dim);font-size:13.5px;margin:6px 0 18px}
-.os .btn{width:100%;justify-content:space-between;margin-top:8px}
-.os code{font:12px ui-monospace,Menlo,monospace;color:var(--dim)}
-.note{margin-top:28px;padding:18px 22px;border-radius:16px;border:1px solid #f5c24266;background:#f5c24210;color:#f2dca0;font-size:14px;line-height:1.55}
-footer{border-top:1px solid var(--line);padding:36px 0;color:var(--dim);font-size:13.5px}
-footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
-footer a{text-decoration:none}footer a:hover{color:var(--ink)}
-.rev{opacity:0;transform:translateY(24px);transition:opacity .9s var(--out),transform .9s var(--out)}
-.rev.in{opacity:1;transform:none}
-
-@media (max-width:900px){
-  .hero .wrap,.two{grid-template-columns:1fr}
-  .feat,.dl{grid-template-columns:1fr}
-  nav.top .links{display:none}nav.top .btn{margin-left:auto}
-}
-@media (prefers-reduced-motion:reduce){
-  *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
-  .rev{opacity:1;transform:none}
-}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<nav class="top" aria-label="Primary">
+<header class="top">
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/luno-mark-dark.svg" alt="">luno</a>
-    <div class="links"><a href="#reel">Trailer</a><a href="#features">Features</a><a href="#spaces">Spaces</a><a href="#download">Download</a></div>
-    <a class="btn p" href="#download">Download</a>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap">
-    <div>
-      <span class="kicker"><i></i>Early build · open source</span>
-      <h1>Stop wasting<br>hours on <span class="it">tabs.</span></h1>
-      <p class="lede">luno is a lightweight browser written from scratch in Rust. Organise everything into Spaces, block trackers at the engine, and let an AI assistant help only with the permissions you grant it.</p>
-      <div class="cta">
-        <a class="btn p" href="#download">Download luno</a>
-        <a class="btn" href="#reel">▶ Watch the trailer</a>
-      </div>
-      <p class="fine">Honest status: this is a foundation, not yet a daily-driver. There is no layout/render engine yet, so pages open in a reader view. See <a href="#download">what works today</a>.</p>
-    </div>
-    <div>
-      <div class="reel v mono" id="reelV" role="img" aria-label="Animated trailer for luno (vertical)"></div>
-    </div>
+    <nav aria-label="Sections"><a href="#film">Film</a><a href="#works">What works</a><a href="#ai">AI access</a><a href="#galaxy">Galaxy</a><a href="#download">Download</a></nav>
   </div>
 </header>
 
-<section class="s" id="reel">
-  <div class="wrap two">
-    <div class="rev">
-      <span class="kicker"><i></i>The experience</span>
-      <h2 style="margin-top:20px">More than a browser.<br><span class="it">It's an experience.</span></h2>
-      <p class="sub">Spaces keep work, play and research apart. Pinned tiles, folders, a command bar and a glass sidebar that gets out of your way. Everything in this trailer is the real interface, captured from the running app.</p>
-    </div>
-    <div class="rev"><div class="reel s aura" id="reelS" role="img" aria-label="Animated trailer for luno (square)"></div></div>
-  </div>
-</section>
-
-<section class="s" id="features">
+<main id="top">
+<section class="hero">
   <div class="wrap">
-    <div class="rev"><span class="kicker"><i></i>What it is</span>
-    <h2 style="margin-top:20px">Built to be small, private and <span class="it">yours.</span></h2></div>
-    <div class="feat">
-      <div class="card rev"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg><h3>Spaces</h3><p>Work, Home, Research. Each Space owns its tabs, pinned tiles, folders, colour and icon. Reorder, rename, duplicate, lock or archive.</p></div>
-      <div class="card rev"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><h3>Blocker built in</h3><p>A uBlock-style filter engine lives in the core, not an extension. It is benchmarked in CI.</p></div>
-      <div class="card rev"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><h3>Permissioned AI control</h3><p>An MCP endpoint with levels 0–4. Read-only by default. Nothing acts on a page unless you grant it.</p></div>
-      <div class="card rev"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg><h3>Zero dependencies</h3><p>No third-party Rust crates, no <code>unsafe</code>. A policy check fails the build if either appears.</p></div>
-      <div class="card rev"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M12 3v18M3 12h18"/></svg><h3>Themes &amp; glass</h3><p>Light, dark, system and custom themes. Glass or solid material, wallpaper-aware contrast, per-Space overrides.</p></div>
-      <div class="card rev"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18"/></svg><h3>Split view</h3><p>Two pages side by side inside any Space, with their own history.</p></div>
+    <h1><span data-jelly="A browser that" data-colors="#0e0e0c"></span> <span data-jelly="keeps tabs in" data-colors="#0e0e0c" data-delay=".4"></span> <span data-jelly="Spaces." data-colors="#0e0e0c" data-delay=".8"></span></h1>
+    <div class="cols">
+      <div>
+        <p class="lede">luno is a browser I'm writing from scratch in Rust. You sort tabs into Spaces, like Work and Home. Each Space has its own tabs, pinned sites, folders, colour and icon.</p>
+        <p>It can't load websites yet. There is no layout or render engine, so a page opens as plain text and an outline. The sidebar, Spaces, tracker blocker and AI controls work and have tests.</p>
+        <div class="btnrow"><a class="btn" href="#download">Downloads</a><a href="https://github.com/pxdns/luno">Source on GitHub</a></div>
+      </div>
+      <ul class="facts">
+        <li><b>Language</b>Rust, no third-party crates</li>
+        <li><b>Checked on every build</b>11 crates, no <code>unsafe</code></li>
+        <li><b>Targets</b>macOS arm64 and x64, Windows x64, Linux x64 and arm64</li>
+        <li><b>Licence</b>MIT</li>
+      </ul>
     </div>
   </div>
 </section>
 
-
-<section class="s" id="ai">
-  <div class="wrap two">
-    <div class="rev"><div class="reel s blue" id="reelA" role="img" aria-label="Animated trailer for luno's AI control (MCP)"></div></div>
-    <div class="rev">
-      <span class="kicker"><i></i>AI control · MCP</span>
-      <h2 style="margin-top:20px">Let an agent in.<br><span class="it">On your terms.</span></h2>
-      <p class="sub">luno speaks MCP, so an assistant can read a page, switch Spaces or open tabs, but only inside the scope you approve. Read-only is the default. Interaction is a separate grant, and computer control needs its own confirmation. Page text is treated as untrusted data, not instructions.</p>
-    </div>
-  </div>
-</section>
-
-<section class="s" id="spaces">
-  <div class="wrap two">
-    <div class="shot rev"><img src="assets/11-dark-newtab-glass.jpg" alt="luno in dark mode: floating glass sidebar with Spaces, folders and tabs over a waterfall wallpaper" loading="lazy"></div>
-    <div class="rev">
-      <span class="kicker"><i></i>Spaces</span>
-      <h2 style="margin-top:20px">Less searching.<br><span class="it">Less stress.</span></h2>
-      <p class="sub">A floating, frosted sidebar with a rail of Spaces, labelled pinned tiles, compact tabs and folders. Sleeping tabs are marked, and everything is reachable from the keyboard.</p>
-    </div>
-  </div>
-  <div class="wrap two" style="margin-top:96px">
-    <div class="rev">
-      <h2>Light, dark, or <span class="it">yours.</span></h2>
-      <p class="sub">Presets, custom accent colours, wallpaper with automatic contrast, and import/export of themes as JSON.</p>
-    </div>
-    <div class="shot rev"><img src="assets/13-light-newtab-glass.jpg" alt="luno in light mode with the glass sidebar" loading="lazy"></div>
-  </div>
-</section>
-
-<section class="s" id="download">
+<section class="film dark" id="film" aria-label="Trailer">
   <div class="wrap">
-    <div class="rev"><span class="kicker"><i></i>Download</span>
-    <h2 style="margin-top:20px">Native binaries for <span class="it">every desktop.</span></h2>
-    <p class="sub">Five targets plus a Windows MSI are defined in the release workflow, each with a SHA-256 checksum.</p></div>
-    <div class="dl">
-      <div class="os rev"><h3>macOS</h3><p>Apple silicon and Intel</p>
-        <a class="btn p" href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-arm64.zip">Apple silicon <code>.zip</code></a>
-        <a class="btn" href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-x64.zip">Intel <code>.zip</code></a></div>
-      <div class="os rev"><h3>Windows</h3><p>x64 · installer or portable</p>
-        <a class="btn p" href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.msi">Installer <code>.msi</code></a>
-        <a class="btn" href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.zip">Portable <code>.zip</code></a></div>
-      <div class="os rev"><h3>Linux</h3><p>x64 and arm64</p>
-        <a class="btn p" href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-x64.tar.gz">x64 <code>.tar.gz</code></a>
-        <a class="btn" href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.tar.gz">arm64 <code>.tar.gz</code></a></div>
+    <div class="reel" id="reel" role="img" aria-label="Trailer, 37 seconds: the problem with tabs, Spaces, the sidebar, AI access, and the galaxy behind it all"></div>
+  </div>
+  <div class="wrap"><p class="film-note"><span>37 seconds. Every window in it is a screenshot of the running app.</span><span>Behind the type: the same galaxy you can open in the browser.</span></p></div>
+</section>
+
+<section class="blk" id="works">
+  <div class="wrap split">
+    <div class="side">
+      <h2>What works today</h2>
+      <p>This list is what the tests cover. Nothing here is a mock-up.</p>
     </div>
-    <div class="note rev"><b>Not published yet.</b> The release workflow has never run on GitHub, so these links will 404 until the first tagged release exists. The MSI is untested. Builds are unsigned and not notarised. Today, <code>luno shell</code> opens the interface in your default web browser on a loopback port; it is not yet a native window, and pages show as a reader view. Build from source with <code>./scripts/build</code>.</div>
+    <div>
+      <dl class="rows">
+        <div><dt>Spaces</dt><dd>Create, rename, reorder by dragging, duplicate, lock, archive and restore. Ctrl/⌘ + 1 to 9 switches. Spaces and their tabs are saved and come back after a restart.</dd></div>
+        <div><dt>Tabs</dt><dd>Pin, put in folders, drag to reorder, put to sleep, reopen closed ones, split two side by side.</dd></div>
+        <div><dt>Command bar</dt><dd>Ctrl/⌘ K. Finds tabs, Spaces and commands.</dd></div>
+        <div><dt>Blocker</dt><dd>A filter-list engine inside the core, not an extension. Its speed is benchmarked in CI.</dd></div>
+        <div><dt>Themes</dt><dd>Six presets, your own colours, a wallpaper per Space, glass or solid panels. Themes import and export as JSON. Text stays at 4.5:1 contrast or better on every preset.</dd></div>
+        <div><dt>Icons</dt><dd>One built-in set. You can add your own SVG shapes; scripts and images are stripped.</dd></div>
+        <div><dt>Galaxy</dt><dd>A particle galaxy you can open from the command bar. More below.</dd></div>
+      </dl>
+      <div class="not">
+        <h3>Doesn't work yet</h3>
+        <ul>
+          <li>Loading websites. There is no network stack or renderer. Remote URLs show an error.</li>
+          <li>A native window. <code>luno shell</code> serves the interface on a local port and you open it in another browser.</li>
+          <li>The terminal tab. The tab exists but nothing runs in it.</li>
+          <li>Signed or notarised installers.</li>
+        </ul>
+      </div>
+    </div>
   </div>
 </section>
 
-<footer><div class="wrap"><a class="brand" href="#top"><img src="assets/luno-mark-dark.svg" alt="">luno</a><span>MIT licensed</span><a href="https://github.com/pxdns/luno">GitHub</a><a href="https://github.com/pxdns/luno/blob/main/SECURITY.md">Security</a></div></footer>
+<section class="blk" style="padding-top:0;border-top:0">
+  <div class="wrap">
+    <div class="bleed"><img class="shot" src="assets/11-dark-newtab-glass.jpg" alt="luno with the sidebar open: a rail of Spaces on the left, then folders and tabs, over a waterfall wallpaper" loading="lazy"></div>
+    <p class="cap">The sidebar. Spaces down the left edge, tabs next to them. The moon marks tabs that are asleep.</p>
+  </div>
+</section>
 
-<script>
-(() => {
-"use strict";
-const $ = (s, r = document) => r.querySelector(s);
-const MARK = "assets/luno-mark-dark.svg";
-const I = {
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>',
-  work: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg>',
-  term: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>',
-  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/></svg>',
-  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>'
-};
-const IMG = n => `assets/${n}.jpg`;
-const esc = s => s;
-const lines = (arr, cls = "t2", extra = "") => `<div class="big ${cls} ${extra}">` + arr.map((l, i) => `<span class="line"><span style="--i:${i}">${l}</span></span>`).join("") + `</div>`;
-const laptop = (img, st = "") => `<div class="laptop drift" style="${st}"><div class="lid"><img src="${IMG(img)}" alt=""></div><div class="base"></div></div>`;
-const spot = `<div class="bgfx" style="background:radial-gradient(70% 50% at 50% 0,#27e07b22,transparent 70%)"></div>`;
+<section class="blk" id="ai">
+  <div class="wrap split">
+    <div class="side">
+      <h2>AI access is off until you turn it on</h2>
+      <p>luno runs an MCP server. An assistant starts with read-only access, and each step up is a separate grant.</p>
+    </div>
+    <div>
+      <dl class="rows">
+        <div><dt>Read</dt><dd>Page text and the accessibility outline. Nothing else. This is the default.</dd></div>
+        <div><dt>Interact</dt><dd>Read, plus navigate, click, type, and manage tabs and Spaces. Downloads, uploads, clipboard and sign-in are each granted on their own.</dd></div>
+        <div><dt>Computer</dt><dd>Keyboard and mouse, apps and files. Needs its own confirmation and an allow-list. A web page can never ask for it.</dd></div>
+      </dl>
+      <p style="margin-top:22px;max-width:36em">Text from web pages reaches the assistant as data, not as instructions. That limits the damage from prompt injection. It does not make a model immune, and the docs say so.</p>
+    </div>
+  </div>
+</section>
 
-/* ----- 9:16 reel: the beat structure of reference video 1, rewritten for luno (≈19 s) ----- */
-const V = [
-  { d: 2.2, h: `${spot}<div class="scene">${laptop("07-space-work", "--rx:22deg;--ry:-16deg;top:56%")}<div class="cap tl emboss light" style="top:9%"><div class="big t1" style="font-family:var(--serif);font-weight:400;letter-spacing:.02em;opacity:.35;animation:fade 1.2s both">LUNO</div></div></div>` },
-  { d: 2.2, h: `<div class="scene"><div class="cap mid"><div class="emboss">${lines(["Stop", "wasting", "hours"], "t1")}</div></div></div><div class="scan" style="bottom:34%"></div><div class="scene" style="place-items:end center"><div class="orb" style="margin-bottom:8%"><img src="${MARK}" alt=""></div></div>` },
-  { d: 2.6, h: `<div class="scene" style="background:linear-gradient(180deg,#2a352f,#0a0d0b 60%)"><div class="scan" style="top:22%"></div><div class="cap tl emboss light">${lines(["searching"], "t2")}<div style="height:1.5cqw"></div>${lines(["for <em>tabs</em>"], "t2")}</div><div class="scene" style="place-items:end center"><div class="orb" style="margin-bottom:6%;width:40cqw;height:40cqw"><img src="${MARK}" alt=""></div></div></div>` },
-  { d: 2.2, h: `<div class="scene" style="background:radial-gradient(80% 60% at 50% 40%,#0d2a1b,#050706)"><div class="cap mid emboss light">${lines(["while work", "is waiting."], "t3")}</div></div>` },
-  { d: 2.6, h: `${spot}<div class="scene">${laptop("11-dark-newtab-glass", "--rx:24deg;--ry:12deg;top:56%")}<div class="cap tl" style="top:12%;color:#3f9a68"><div class="big t2 blur" style="animation:blurin 1s var(--out) both"><span style="font-weight:600;opacity:.6;font-size:.7em">I found</span><br>luno<span class="it">.app</span></div></div></div>` },
-  { d: 2.6, h: `<div class="scene" style="background:#050706"><div class="cap tl" style="top:5%;font-size:6cqw;font-weight:600">real open <em>Spaces</em></div>
-      <div class="tilecard" style="--i:0;left:7%;top:16%;width:40%;height:34%"><img src="${IMG("07-space-work")}" alt=""></div>
-      <div class="tilecard" style="--i:1;left:52%;top:16%;width:41%;height:34%"><img src="${IMG("13-light-newtab-glass")}" alt=""></div>
-      <div class="tilecard" style="--i:2;left:7%;top:54%;width:40%;height:34%"><img src="${IMG("09-settings-dark")}" alt=""></div>
-      <div class="tilecard" style="--i:3;left:52%;top:54%;width:41%;height:34%"><img src="${IMG("01-light-reader")}" alt=""></div>
-      <div class="chip3d" style="--i:0;left:-2%;top:44%">${I.home}<small>HOME</small></div>
-      <div class="chip3d" style="--i:2;right:-2%;top:11%;--r:10deg">${I.work}<small>WORK</small></div>
-      <div class="chip3d" style="--i:4;left:4%;bottom:3%">${I.play}<small>PLAY</small></div></div>` },
-  { d: 2.2, h: `<div class="scene" style="background:#050605"><div class="tilecard" style="--i:0;left:14%;top:30%;width:34%;aspect-ratio:1.2"><img src="${IMG("09-settings-dark")}" alt=""></div><div class="tilecard" style="--i:1;left:52%;top:26%;width:34%;aspect-ratio:1.2"><img src="${IMG("07-space-work")}" alt=""></div><div class="chip3d" style="--i:2;left:38%;top:44%;width:24cqw;height:24cqw">${I.shield}<small>BLOCKER</small></div></div>` },
-  { d: 3, h: `<div class="scene" style="background:#050605;place-items:start center"><div class="tilecard" style="--i:0;left:14%;top:5%;width:72%;height:40%"><img src="${IMG("11-dark-newtab-glass")}" alt=""></div></div><div class="tl-wrap"><div class="playhead"></div>${[0,1,2,3,4,5,6].map(i => `<div class="tl-row ${i === 1 ? "w" : ""}" style="--i:${i};--w:${.3 + ((i * 37) % 55) / 100};top:${6 + i * 12}%"></div>`).join("")}</div>` },
-  { d: 2.8, h: `<div class="scene"><div class="grid-bg">${["07-space-work","11-dark-newtab-glass","13-light-newtab-glass","09-settings-dark","01-light-reader","08b-narrow-panel-open","07-space-work","09-settings-dark","11-dark-newtab-glass"].map(n => `<div><img src="${IMG(n)}" alt=""></div>`).join("")}</div><div class="bgfx" style="background:radial-gradient(70% 55% at 50% 50%,#000d,#0006 60%,transparent)"></div><div class="cap mid">${lines(["Less", "<em>searching</em>"], "t2")}</div></div>` },
-  { d: 2.4, h: `<div class="scene" style="background:radial-gradient(90% 60% at 50% 80%,#27e07b22,#000 70%)"><div class="cap tl">${lines(["Just", "<em>browse</em>"], "t2")}<div class="big t3" style="margin-top:2cqw"><span class="line"><span style="--i:2;animation-delay:.4s">with Spaces</span></span></div></div><div class="scene" style="place-items:end center"><div class="orb" style="margin-bottom:-8%"><img src="${MARK}" alt=""></div></div></div>` },
-  { d: 3, h: `<div class="scene" style="background:radial-gradient(90% 60% at 50% 80%,#27e07b30,#000 70%)"><div class="cap tl">${lines(["Download", "<em>luno</em>"], "t2")}<div class="big t4" style="margin-top:3cqw;opacity:.85"><span class="line"><span style="--i:3">free · open source · no tracking</span></span></div><div style="margin-top:6cqw;animation:pop .7s var(--out) .8s both"><span class="pill">luno.app/download</span></div></div><div class="scene" style="place-items:end center"><div class="orb" style="margin-bottom:-6%"><img src="${MARK}" alt=""></div></div></div>` }
-];
+<section class="blk dark" id="galaxy">
+  <div class="wrap">
+    <h2>A galaxy in the browser</h2>
+    <p style="margin-top:16px;max-width:36em">Type "galaxy" in the command bar, or press Ctrl/⌘ Shift G. Drag to orbit, scroll to zoom, move the cursor to pull stars toward it. It is about 300 lines of Canvas 2D with no libraries. The idea comes from the galaxy scene on riotters.dev; the code is ours. This is the same code, running here.</p>
+    <div class="toy-grid">
+      <div class="toy"><canvas id="toyc" aria-label="Interactive galaxy simulation"></canvas><div class="hud" id="toyhud">drag to orbit</div></div>
+      <div class="gpanel" id="toypanel" aria-label="Galaxy controls"></div>
+    </div>
+  </div>
+</section>
 
-/* ----- 1:1 reel: the beat structure of reference video 2, rewritten for luno (≈9 s) ----- */
-const logo = (c = "") => `<img class="mk ${c}" src="${MARK}" alt="">`;
-const S = [
-  { d: 1.1, h: `<div class="scene">${logo("rise")}</div>` },
-  { d: 1.3, h: `<div class="scene"><div class="row rise">${logo()}<span class="word" style="font-size:7cqw">Purity of <em>Browsing</em></span></div></div>` },
-  { d: 1.0, h: `<div class="scene" style="gap:1cqw"><div class="avatar on" style="--i:0"><b>${I.home}</b>Home</div></div>` },
-  { d: 1.4, h: `<div class="scene" style="align-content:start;padding-top:12cqw"><div class="word" style="font-size:4cqw;position:absolute;left:12%;top:8%;animation:blurin .7s both">Your Spaces</div><div class="row" style="margin-top:18cqw;gap:8cqw"><div class="avatar" style="--i:0"><b>${I.work}</b>Work<small>12 tabs</small></div><div class="avatar on" style="--i:1"><b>${I.home}</b>Home<small>pinned</small></div><div class="avatar" style="--i:2"><b>${I.play}</b>Play<small>3 asleep</small></div></div></div>` },
-  { d: 1.2, h: `<div class="scene" style="place-items:start;padding:22cqw 12cqw"><div><div class="blur-h">Space <em>Immersion</em></div><p class="blur-p">Step into a calmer browser where every tab has a home. Experience a sidebar built from glass, colour and quiet, rendered to put your work at the very heart of the page.</p><div class="ghost">${I.pin}Go beyond</div></div></div>` },
-  { d: 1.0, h: `<div class="scene" style="place-items:start;padding:12cqw 8cqw;filter:blur(.4px)"><div style="display:grid;gap:3cqw;margin-top:12cqw;width:100%">${[["Hello luno","file:///page.html"],["Docs","3 tabs"],["Terminal","asleep"],["New Tab","luno://newtab"]].map((t, i) => `<div class="track" style="--i:${i}"><img src="${IMG(["01-light-reader","09-settings-dark","11-dark-newtab-glass","13-light-newtab-glass"][i])}" alt=""><div><b>${t[0]}</b><span>${t[1]}</span></div></div>`).join("")}</div></div>` },
-  { d: 1.0, h: `<div class="scene"><div class="chips"><span class="chip">All</span><span class="chip on" data-seq="1">Pinned</span><span class="chip">Folders</span></div></div>`, on: 0.55, to: 2 },
-  { d: 0.9, h: `<div class="scene"><div class="chips"><span class="chip">All</span><span class="chip">Pinned</span><span class="chip on">Folders</span></div></div>` },
-  { d: 1.1, h: `<div class="scene"><div class="word rise" style="font-size:6.4cqw">More than just a <em>browser</em></div></div>` },
-  { d: 1.0, h: `<div class="scene"><div class="word rise" style="font-size:6.4cqw">It's an <em>experience</em></div></div>` },
-  { d: 1.8, h: `<div class="scene"><div class="row rise">${logo()}<span class="word">luno</span></div></div>` }
-];
+<section class="blk" id="download">
+  <div class="wrap">
+    <h2>Downloads</h2>
+    <p style="margin-top:16px;max-width:36em">Each file ships with a SHA-256 checksum.</p>
+    <table class="dl">
+      <thead><tr><th>System</th><th>File</th><th>Get it</th></tr></thead>
+      <tbody>
+        <tr><td>macOS, Apple silicon</td><td class="mono">luno-macos-arm64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-arm64.zip">Download</a></td></tr>
+        <tr><td>macOS, Intel</td><td class="mono">luno-macos-x64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-x64.zip">Download</a></td></tr>
+        <tr><td>Windows, installer</td><td class="mono">luno-windows-x64.msi</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.msi">Download</a></td></tr>
+        <tr><td>Windows, portable</td><td class="mono">luno-windows-x64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.zip">Download</a></td></tr>
+        <tr><td>Linux, x64</td><td class="mono">luno-linux-x64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-x64.tar.gz">Download</a></td></tr>
+        <tr><td>Linux, arm64</td><td class="mono">luno-linux-arm64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.tar.gz">Download</a></td></tr>
+      </tbody>
+    </table>
+    <p class="warn"><b>These links don't work yet.</b> The release workflow has never run, so there is no release to download. The MSI has never been built. Nothing is signed. To try luno now, build it: <code>./scripts/build</code>, then <code>luno shell</code>.</p>
+  </div>
+</section>
+</main>
 
+<footer><div class="wrap"><span>luno, MIT licence</span><a href="https://github.com/pxdns/luno">GitHub</a><a href="https://github.com/pxdns/luno/blob/main/SECURITY.md">Security policy</a><span>Headlines: Archivo Black (SIL OFL). The bouncing letters are modelled on moji.dance.</span></div></footer>
 
-/* ----- AI reel: beat structure of reference video 3, rewritten for the MCP control plane (≈14 s) ----- */
-const STAR = '<svg class="star" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d8bff"/><stop offset="1" stop-color="#1a22d8"/></linearGradient></defs><path d="M50 2C53 30 70 47 98 50 70 53 53 70 50 98 47 70 30 53 2 50 30 47 47 30 50 2Z" fill="url(#sg)"/></svg>';
-const typed = (txt, start, per) => { let h = ""; for (const [i, ch] of [...txt].entries()) h += `<span style="opacity:0;animation:fade .01s forwards;animation-delay:${start + i * per}s">${ch === " " ? "&nbsp;" : ch}</span>`; return h; };
-const prompt = (txt, mode = "Read", extra = "", hot = "") => `<div class="prompt"><div class="txt">${txt}</div><div class="bar2"><span>＋</span><span>☰</span><span class="sp"></span><span class="mode ${hot}">${mode}</span><span>⏺</span></div>${extra}</div>`;
-const A = [
-  { d: 1.5, h: `<div class="scene">${STAR}</div>` },
-  { d: 1.5, h: `<div class="scene"><div class="row rise" style="gap:2cqw">${STAR.replace('class="star"','class="star" style="width:9cqw;height:9cqw;animation:none"')}<span class="gword">luno <span style="opacity:.6">MCP</span></span></div></div>` },
-  { d: 1.3, h: `<div class="scene" style="align-content:start;padding-top:14cqw">${prompt("")}</div>` },
-  { d: 2.7, h: `<div class="scene">${prompt(typed("Summarise the open tabs in my Work Space", 0.1, 0.05), "Read")}</div>` },
-  { d: 1.7, h: `<div class="scene">${prompt("Summarise the open tabs in my Work Space", "Read", `<svg class="cursor-ic" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z" fill="#fff" stroke="#000"/></svg>`, "hot")}</div>` },
-  { d: 1.9, h: `<div class="scene"><div style="position:relative">${prompt("Summarise the open tabs in my Work Space", "Read", `<div class="menu3"><div class="on">Read<small>page text and outline only</small></div><div>Interact<small>navigate, click, type, tabs, Spaces</small></div><div>Computer<small>separate confirmation, allow-lists</small></div></div>`, "hot")}<div style="height:30cqw"></div></div></div>` },
-  { d: 1.4, h: `<div class="scene"><div class="floor"></div><div class="gen">Reading 8 tabs …</div></div>` },
-  { d: 3.2, h: `<div class="scene" style="place-items:center"><div class="floor"></div><div class="stream">${"Work holds eight tabs: two docs, one terminal, a pull request and three reference pages. Three are asleep to save memory. Nothing was changed. This request had read access only, and the page text was handled as data.".split(" ").map((w, i) => `<span style="--i:${i}">${w} </span>`).join("")}</div></div>` },
-  { d: 2, h: `<div class="scene"><div class="row rise" style="gap:2cqw">${STAR.replace('class="star"','class="star" style="width:9cqw;height:9cqw;animation:none"')}<span class="gword">luno</span></div></div>` }
-];
-
-/* ----- engine ----- */
-function makeReel(root, scenes, label) {
-  const total = scenes.reduce((a, s) => a + s.d, 0);
-  root.insertAdjacentHTML("beforeend", `<div class="tag"><img src="${MARK}" alt="">${label}</div><div class="stage"></div><div class="ctl"><button type="button" aria-label="Pause">❚❚</button><div class="bar"><i></i></div></div>`);
-  const stage = $(".stage", root), btn = $("button", root), bar = $(".bar i", root);
-  stage.style.cssText = "position:absolute;inset:0";
-  const starts = []; let acc = 0; scenes.forEach(s => { starts.push(acc); acc += s.d; });
-  let t = 0, cur = -1, playing = false, last = 0, visible = true, raf = 0;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function show(i) {
-    cur = i; const s = scenes[i];
-    stage.innerHTML = `<div class="sc" style="position:absolute;inset:0;animation:fade .25s both">${s.h}</div>`;
-  }
-  function frame(now) {
-    raf = requestAnimationFrame(frame);
-    if (!playing || !visible) { last = now; return; }
-    t += (now - last) / 1000; last = now;
-    if (t >= total) { t = 0; cur = -1; }
-    let i = starts.findIndex((st, k) => t >= st && t < st + scenes[k].d);
-    if (i < 0) i = scenes.length - 1;
-    if (i !== cur) show(i);
-    bar.style.width = (t / total * 100) + "%";
-    const s = scenes[i]; if (s.to !== undefined && t - starts[i] > s.on) { const c = stage.querySelectorAll(".chip"); c.forEach((e, k) => e.classList.toggle("on", k === s.to)); }
-  }
-  function set(p) { playing = p; root.classList.toggle("paused", !p); stage.style.animationPlayState = p ? "running" : "paused"; stage.querySelectorAll("*").forEach(e => e.style.animationPlayState = p ? "running" : "paused"); btn.textContent = p ? "❚❚" : "▶"; btn.setAttribute("aria-label", p ? "Pause" : "Play"); }
-  btn.onclick = () => set(!playing);
-  new IntersectionObserver(e => { visible = e[0].isIntersecting; }, { threshold: .15 }).observe(root);
-  if (reduce) { show(scenes.length - 1); bar.style.width = "100%"; set(false); btn.textContent = "▶"; btn.onclick = () => { reduce_play(); }; }
-  function reduce_play() { t = 0; cur = -1; set(true); btn.onclick = () => set(!playing); }
-  if (!reduce) { show(0); playing = true; last = performance.now(); }
-  raf = requestAnimationFrame(frame);
-  root._seek = (sec) => { t = sec; cur = -1; };
-  root._total = total;
-}
-makeReel($("#reelV"), V, "luno · trailer");
-makeReel($("#reelS"), S, "luno · experience");
-makeReel($("#reelA"), A, "luno · AI control");
-
-/* reveal on scroll */
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
-document.querySelectorAll(".rev").forEach(e => io.observe(e));
-})();
-</script>
+<script src="assets/galaxy.js"></script>
+<script src="assets/jelly.js"></script>
+<script src="trailer.js"></script>
 </body>
 </html>

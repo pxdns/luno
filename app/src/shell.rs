@@ -23,6 +23,9 @@ const CSS: &str = include_str!("../../ui/shell/shell.css");
 const JS: &str = include_str!("../../ui/shell/shell.js");
 const MAX_BODY: usize = 300 * 1024;
 const MAX_APPEARANCE: usize = 256 * 1024;
+const GALAXY_JS: &str = include_str!("../../site/assets/galaxy.js");
+const GALAXY_UI_JS: &str = include_str!("../../ui/shell/galaxy-ui.js");
+const GALAXY_CSS: &str = include_str!("../../ui/shell/galaxy.css");
 const ICONS_JS: &str = include_str!("../../ui/shell/icons.js");
 const APPEARANCE_JS: &str = include_str!("../../ui/shell/appearance.js");
 const APPEARANCE_CSS: &str = include_str!("../../ui/shell/appearance.css");
@@ -301,6 +304,13 @@ impl Shell {
         match (r.method.as_str(), r.path.as_str()) {
             ("GET", "/shell.css") => respond(&mut s, 200, "text/css", "", CSS.as_bytes()),
             ("GET", "/shell.js") => respond(&mut s, 200, "text/javascript", "", JS.as_bytes()),
+            ("GET", "/galaxy.js") => {
+                respond(&mut s, 200, "text/javascript", "", GALAXY_JS.as_bytes())
+            }
+            ("GET", "/galaxy-ui.js") => {
+                respond(&mut s, 200, "text/javascript", "", GALAXY_UI_JS.as_bytes())
+            }
+            ("GET", "/galaxy.css") => respond(&mut s, 200, "text/css", "", GALAXY_CSS.as_bytes()),
             ("GET", "/icons.js") => {
                 respond(&mut s, 200, "text/javascript", "", ICONS_JS.as_bytes())
             }
