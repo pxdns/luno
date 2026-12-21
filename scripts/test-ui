@@ -38,3 +38,6 @@ pid=$!
 for _ in $(seq 50); do grep -q 'listening' "$work/log3" 2>/dev/null && break; sleep 0.1; done
 url3=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log3")
 WORK="$work" node tests/shell/features.spec.cjs "$url3"
+# downloads: per-Space folders, quarantine, pause/resume, dock, drag, compare, history, restart persistence
+kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+SHOTS="${SHOTS:-}" node tests/shell/downloads.spec.cjs

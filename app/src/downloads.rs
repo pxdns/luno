@@ -244,10 +244,14 @@ impl Downloads {
             State::Discarded => ("discarded", String::new()),
             State::Failed(e) => ("failed", e.clone()),
         };
-        let name = if i.name.is_empty() {
-            i.url.clone()
-        } else {
+        // Until the server names the file (Content-Disposition), show the
+        // file name from the address rather than the whole URL.
+        let name = if !i.name.is_empty() {
             i.name.clone()
+        } else {
+            luno_security::Url::parse(&i.url)
+                .map(|u| luno_networking::suggested_filename(None, &u.path))
+                .unwrap_or_else(|_| i.url.clone())
         };
         Json::obj([
             ("id", Json::Num(i.id as f64)),

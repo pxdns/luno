@@ -209,8 +209,8 @@ function renderRail() {
     const b = el("button", { type: "button", class: "space-btn", role: "tab", draggable: "true",
       ondragstart: (e) => { spaceDrag = x.id; e.dataTransfer.setData("text/plain", "space:" + x.id); e.dataTransfer.effectAllowed = "move"; setTimeout(() => b.classList.add("dragging"), 0); },
       ondragend: () => { spaceDrag = null; b.classList.remove("dragging"); clearDrop(); },
-      ondragover: (e) => { if (spaceDrag == null || spaceDrag === x.id) return; e.preventDefault(); clearDrop(); const r = b.getBoundingClientRect(); b.classList.add(e.clientY > r.top + r.height / 2 ? "drop-after" : "drop-before"); },
-      ondrop: (e) => { e.preventDefault(); const after = b.classList.contains("drop-after"), id = spaceDrag; clearDrop(); const rest = S.spaces.filter((q) => q.id !== id); api({ op: "move_space", space: id, index: rest.findIndex((q) => q.id === x.id) + (after ? 1 : 0) }); }, "aria-selected": String(x.id === S.space), "data-space": x.id, title: `${x.name}${i < 9 ? `  (Ctrl+${i + 1})` : ""}`, "aria-label": `Space ${x.name}${x.locked ? " (locked)" : ""}`,
+      ondragover: (e) => { if (window.__dlDrag != null) { e.preventDefault(); clearDrop(); b.classList.add("drop-target"); return; } if (spaceDrag == null || spaceDrag === x.id) return; e.preventDefault(); clearDrop(); const r = b.getBoundingClientRect(); b.classList.add(e.clientY > r.top + r.height / 2 ? "drop-after" : "drop-before"); },
+      ondrop: (e) => { if (window.__dlDrag != null) { e.preventDefault(); const id = window.__dlDrag; clearDrop(); api({ op: "move_download", id, space: x.id }).then((ok) => ok && toast(`Filed under ${x.name}`)); Downloads.poke(); return; } e.preventDefault(); const after = b.classList.contains("drop-after"), id = spaceDrag; clearDrop(); const rest = S.spaces.filter((q) => q.id !== id); api({ op: "move_space", space: id, index: rest.findIndex((q) => q.id === x.id) + (after ? 1 : 0) }); }, "aria-selected": String(x.id === S.space), "data-space": x.id, title: `${x.name}${i < 9 ? `  (Ctrl+${i + 1})` : ""}`, "aria-label": `Space ${x.name}${x.locked ? " (locked)" : ""}`,
       onclick: () => api({ op: "switch_space", space: x.id }),
       onkeydown: (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { const all = [...document.querySelectorAll("#space-list .space-btn")]; const n = all[all.indexOf(b) + (e.key === "ArrowDown" ? 1 : -1)]; if (n) { n.focus(); e.preventDefault(); } } },
       oncontextmenu: (e) => { e.preventDefault(); spaceMenu(e.clientX, e.clientY, x); } },
@@ -287,81 +287,6 @@ function spaceMenuAction(kind, sp) {
   if (kind === "folder") ui.dialog({ title: "New folder", fields: [{ name: "name", label: "Name", max: 40 }], ok: "Create", onok: async (v) => { if (!v.name.trim()) throw new Error("Give the folder a name"); if (sp.id !== S.space) await api({ op: "switch_space", space: sp.id }); return api({ op: "new_folder", name: v.name.trim() }); } });
 }
 
-const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
-// A checksum's "sigil": a mirrored 6x6 pattern and hue derived from the digest, so two files can be compared at a glance.
-function sigil(hex, px) {
-  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 6 6"); svg.setAttribute("width", px); svg.setAttribute("height", px); svg.setAttribute("class", "sigil"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("shape-rendering", "crispEdges");
-  const hue = Math.round(parseInt(hex.slice(0, 2), 16) / 255 * 360), hue2 = (hue + 40 + (parseInt(hex.slice(2, 4), 16) % 80)) % 360;
-  const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", 6); bg.setAttribute("height", 6); bg.setAttribute("fill", `hsl(${hue} 35% 18%)`); svg.append(bg);
-  for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) {
-    const nib = parseInt(hex[4 + r * 3 + c], 16), on = nib & 8; if (!on) continue;
-    for (const x of [c, 5 - c]) { const q = document.createElementNS(NS, "rect"); q.setAttribute("x", x); q.setAttribute("y", r); q.setAttribute("width", 1); q.setAttribute("height", 1); q.setAttribute("fill", `hsl(${nib & 4 ? hue : hue2} 80% ${55 + (nib & 3) * 6}%)`); svg.append(q); }
-  }
-  return svg;
-}
-function dlNode() {
-  const list = (S && S.downloads) || [];
-  const urlIn = el("input", { type: "text", placeholder: "Paste a link to download", "aria-label": "Address to download", id: "dl-url" });
-  const go = async () => { const u = urlIn.value.trim(); if (!u) return; if (await api({ op: "download", url: u })) { urlIn.value = ""; setTimeout(dlTick, 150); } };
-  urlIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
-  const rows = list.map((d) => {
-    const pct = d.total ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : null;
-    const base = d.state === "running" && /^https?:/.test(d.name) ? (d.name.split("?")[0].split("/").pop() || "") : d.name;
-    const ext = /^[A-Za-z0-9]{1,4}$/.test(base.split(".").pop()) && base.includes(".") ? base.split(".").pop() : "···";
-    const meta = d.state === "running" ? `${fmtBytes(d.bytes)}${d.total ? ` of ${fmtBytes(d.total)} · ${pct}%` : ""}` : d.state === "done" ? `${fmtBytes(d.bytes)} · saved` : d.state === "cancelled" ? "Cancelled" : d.error;
-    const tile = el("div", { class: "dl-tile", "aria-hidden": "true" }, el("div", { class: `dl-fill${d.state === "running" && pct === null ? " ind" : ""}`, style: d.state === "running" && pct !== null ? `--lvl:${pct}%` : "" }),
-      el("span", { class: "dl-ext" }, d.state === "failed" ? "!" : ext));
-    const body = [
-      el("div", { class: "dl-top" }, el("div", { class: "dl-name", title: d.state === "done" ? d.path : d.url }, d.name),
-        d.state === "running" ? el("button", { class: "dl-x", type: "button", "aria-label": `Cancel ${d.name}`, title: "Cancel", onclick: async () => { await api({ op: "cancel_download", id: d.id }); dlTick(true); } }, ic("x", 12)) : ""),
-      el("div", { class: "dl-meta" }, meta)];
-    if (d.state === "running") body.push(el("div", { role: "progressbar", "aria-label": `Downloading ${d.name}`, "aria-valuenow": pct ?? "", "aria-valuemin": "0", "aria-valuemax": "100", class: "sr-only" }));
-    if (d.state === "done") {
-      body.push(el("div", { class: "dl-seal" }, d.sha256 ? sigil(d.sha256, 30) : "",
-        d.sha256 ? el("span", { class: "mono", title: d.sha256 }, el("em", {}, "SHA-256"), `${d.sha256.slice(0, 8)}…${d.sha256.slice(-6)}`) : el("span", { class: "mono" }, "Computing SHA-256…"),
-        d.sha256 ? el("button", { class: "dl-b", type: "button", style: "height:24px;padding:0 9px;font-size:11px", onclick: async () => { try { await navigator.clipboard.writeText(d.sha256); toast("SHA-256 copied"); } catch { toast("Couldn’t copy"); } } }, "Copy") : ""));
-      if (d.sha256) {
-        const slot = el("span", { class: "slot", title: "Pattern of the checksum you paste. It should look identical to the file’s." });
-        if (d.verified === true) { slot.append(sigil(d.sha256, 24)); slot.className = "slot hit"; }
-        const hin = el("input", { type: "text", class: "dl-hash", placeholder: "Paste expected SHA-256", "aria-label": `Expected SHA-256 for ${d.name}`, spellcheck: "false", autocomplete: "off" });
-        const parse = () => (hin.value.match(/(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])/) || [""])[0].toLowerCase();
-        hin.oninput = () => { const h = parse(); slot.replaceChildren(h ? sigil(h, 24) : ""); slot.className = "slot" + (h ? (h === d.sha256 ? " hit" : " hit miss") : ""); };
-        const check = async () => { if (hin.value.trim()) { await api({ op: "verify_download", id: d.id, hash: hin.value }); dlTick(true); } };
-        hin.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
-        body.push(el("div", { class: "dl-check" }, slot, hin, el("button", { class: "dl-b", type: "button", style: "height:28px;padding:0 10px", onclick: check }, "Check")));
-      }
-      if (d.verified === true) body.push(el("div", { class: "dl-ok", role: "status" }, "Matches the checksum you pasted. The file is intact."));
-      if (d.verified === false) body.push(el("div", { class: "dl-bad", role: "alert" }, "Does NOT match. The file differs from what the publisher signed off on. Don’t open it."));
-    }
-    return el("div", { class: `dl dl-${d.state}`, "data-state": d.state, "data-id": d.id }, tile, el("div", { class: "dl-body" }, ...body));
-  });
-  const nRun = list.filter((d) => d.state === "running").length;
-  const node = el("div", { id: "dl-pop" }, el("h4", {}, "Downloads", el("small", {}, nRun ? `${nRun} in progress` : list.length ? `${list.length} total` : "")),
-    el("div", { class: "dl-add" }, urlIn, el("button", { class: "dl-b", type: "button", onclick: go }, "Download")),
-    rows.length ? el("div", { class: "dl-list" }, ...rows) : el("div", { class: "dl-empty" }, ic("download", 26), el("p", {}, "Nothing downloaded yet."), el("p", {}, "Files that aren’t web pages land here, saved to your Downloads folder.")),
-    list.some((d) => d.state !== "running") ? el("div", { class: "dl-foot" }, el("span", {}, "Matching patterns mean matching files."), el("button", { class: "dl-b dl-clear", type: "button", style: "height:24px;padding:0 9px;font-size:11px", onclick: async () => { await api({ op: "clear_downloads" }); dlTick(true); } }, "Clear finished")) : "");
-  return node;
-}
-function dlRing() {
-  const run = (S.downloads || []).filter((d) => d.state === "running"), b = $("downloads");
-  b.classList.toggle("busy", run.length > 0);
-  const tot = run.reduce((a, d) => a + (d.total || 0), 0), got = run.reduce((a, d) => a + (d.total ? d.bytes : 0), 0);
-  b.classList.toggle("indet", run.length > 0 && !tot);
-  b.style.setProperty("--dl-p", tot ? `${Math.round((got / tot) * 360)}deg` : "0deg");
-}
-async function dlTick(force) {
-  clearTimeout(window.__dlPoll);
-  const pop = $("dl-pop");
-  const busy = S && (S.downloads || []).some((d) => d.state === "running");
-  if (!busy && !pop) return;
-  S = await (await fetch("/api/state")).json();
-  const p2 = $("dl-pop");
-  const typing = p2 && [...p2.querySelectorAll(".dl-hash")].some((i) => i.value || document.activeElement === i);
-  if (p2 && !(typing && !force && !S.downloads.some((d) => d.state === "running"))) { const keep = p2.querySelector("#dl-url")?.value || ""; const f = document.activeElement?.id === "dl-url"; const n = dlNode(); p2.replaceChildren(...n.childNodes); const i = p2.querySelector("#dl-url"); if (i) { i.value = keep; if (f) i.focus(); } }
-  dlRing();
-  if (S.downloads.some((d) => d.state === "running") || $("dl-pop")) window.__dlPoll = setTimeout(dlTick, 500);
-}
 function render(light) {
   const s = space();
   Appearance.apply(s);
@@ -372,7 +297,7 @@ function render(light) {
   const t = activeTab(), A = Appearance.A.icons;
   const setIcon = (id, ref, size = 17) => { const b = $(id); b.replaceChildren(ic(ref, size)); };
   setIcon("collapse", "panel"); setIcon("back", "back"); setIcon("forward", "forward"); setIcon("reload", "reload");
-  setIcon("downloads", "download"); dlRing(); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
+  setIcon("downloads", "download"); Downloads.sync(); setIcon("extensions", "puzzle"); setIcon("cmdk", A.cmdk); setIcon("split", A.split); setIcon("blocker", A.blocker); setIcon("terminal", A.terminal);
   setIcon("add-space", "plus"); setIcon("open-settings", A.settings, 18); setIcon("space-menu", "more"); setIcon("palette-icon", "search");
   $("new-tab").replaceChildren(ic("plus", 15), "New Tab", el("kbd", {}, `${MOD} T`));
   $("back").disabled = !t || !t.canBack; $("forward").disabled = !t || !t.canForward; $("reload").disabled = !t || t.terminal;
@@ -426,7 +351,7 @@ function renderView(tab, v, s) {
   }
   if (v.kind === "terminal") return note("terminal", "Terminal", "The terminal tab exists in the browser model and has its own permission, but luno has no pseudo-terminal backend yet, so no shell is attached.", "Browser-level AI agents can’t see or open this tab without the terminal capability.");
   if (v.kind === "loading") { clearTimeout(window.__loadPoll); window.__loadPoll = setTimeout(refresh, 600); return note("globe", "Loading…", "Fetching the page over the network."); }
-  if (v.kind === "download") { setTimeout(dlTick, 100); return note("download", "Downloading a file", `${v.message} It is being saved to your Downloads folder. Open the downloads button in the toolbar to follow it.`); }
+  if (v.kind === "download") { setTimeout(() => Downloads.poke(), 100); return note("download", "Downloading a file", `${v.message} It is being saved to your Downloads folder. Open the downloads button in the toolbar to follow it.`); }
   if (v.kind === "error") return note("globe", "Can’t open this page", v.message);
   if (v.kind === "blank") return el("div", {});
   return el("div", { class: "reader" },
@@ -495,7 +420,7 @@ function wire() {
     const text = { terminal: ["luno built-in terminal", "Internal page. Not a website."], file: ["Local file", "This page was read from disk. It is not encrypted and has no network origin."], newtab: ["New Tab", "Internal page."], remote: ["Website", "Fetched over the network and shown as text. luno has no JavaScript or full page layout yet."], none: ["No page", ""] }[kind];
     ui.popover(e.currentTarget, el("div", {}, el("h4", {}, text[0]), el("p", {}, text[1]), el("div", { style: "height:8px" }), row("shield", "Content blocker", S.blocker ? "On" : "Off"), row("lock", "Connection", kind !== "remote" ? "Local" : t.url.startsWith("https://") ? "Encrypted (TLS)" : "Not encrypted"), row("info", "Page URL", t ? hostOf(t.url).slice(0, 22) || "—" : "—")));
   };
-  $("downloads").onclick = (e) => ui.popover(e.currentTarget, dlNode());
+  $("downloads").onclick = (e) => Downloads.openTray(e.currentTarget);
   $("extensions").onclick = (e) => ui.popover(e.currentTarget, el("div", {}, el("h4", {}, "Extensions"), el("p", {}, "Extensions aren’t supported yet. WebExtensions are on the roadmap.")));
   $("open-settings").onclick = () => (settingsOpen ? closeSettings() : openSettings());
   $("close-settings").onclick = closeSettings;
@@ -514,6 +439,7 @@ function wire() {
     const mod = e.ctrlKey || e.metaKey; if (!mod || !$("dialog-root").childElementCount === false) return;
     const k = e.key.toLowerCase(), t = activeTab();
     if (k === "g" && e.shiftKey) { e.preventDefault(); GalaxyToy.open(); }
+    else if (k === "j" && e.shiftKey) { e.preventDefault(); Downloads.openTray($("downloads").offsetParent ? $("downloads") : $("omni-icon")); }
     else if (k === "d") { e.preventDefault(); window.LunoExtras.toggleBookmark(); }
     else if (k === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); }
     else if (k === "t") { e.preventDefault(); api({ op: "new_tab" }); }

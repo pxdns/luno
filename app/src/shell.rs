@@ -33,6 +33,8 @@ const GALAXY_JS: &str = include_str!("../../site/assets/galaxy.js");
 const GALAXY_UI_JS: &str = include_str!("../../ui/shell/galaxy-ui.js");
 const GALAXY_CSS: &str = include_str!("../../ui/shell/galaxy.css");
 const EXTRAS_JS: &str = include_str!("../../ui/shell/extras.js");
+const DOWNLOADS_JS: &str = include_str!("../../ui/shell/downloads.js");
+const DOWNLOADS_CSS: &str = include_str!("../../ui/shell/downloads.css");
 const EXTRAS_CSS: &str = include_str!("../../ui/shell/extras.css");
 const ICONS_JS: &str = include_str!("../../ui/shell/icons.js");
 const APPEARANCE_JS: &str = include_str!("../../ui/shell/appearance.js");
@@ -407,6 +409,12 @@ impl Shell {
             }
             ("GET", "/extras.js") => {
                 respond(&mut s, 200, "text/javascript", "", EXTRAS_JS.as_bytes())
+            }
+            ("GET", "/downloads.js") => {
+                respond(&mut s, 200, "text/javascript", "", DOWNLOADS_JS.as_bytes())
+            }
+            ("GET", "/downloads.css") => {
+                respond(&mut s, 200, "text/css", "", DOWNLOADS_CSS.as_bytes())
             }
             ("GET", "/extras.css") => respond(&mut s, 200, "text/css", "", EXTRAS_CSS.as_bytes()),
             ("GET", p) if p.starts_with("/uploads/") => self.serve_upload(&mut s, &p[9..]),
