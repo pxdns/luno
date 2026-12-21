@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Repository policies that must hold on every commit:
+#  1. No third-party crates: Cargo.lock may only contain workspace members.
+#  2. No `unsafe` outside crates that explicitly opt out (none today).
+#  3. Pinned toolchain matches rust-version.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+fail=0
+members=$(grep -E '^name = "luno-' Cargo.lock | wc -l | tr -d ' ')
+total=$(grep -c '^name = ' Cargo.lock | tr -d ' ')
+if [ "$members" != "$total" ]; then
+  echo "policy: third-party crates found in Cargo.lock (luno-*: $members, total: $total)" >&2
+  grep '^name = ' Cargo.lock | grep -v '"luno-' >&2 || true
+  fail=1
+fi
+if grep -rn --include='*.rs' -E '\bunsafe\b' --exclude-dir=target . | grep -v '^\./target' | grep -vE '^\S+:[0-9]+:\s*(//|\*)' | grep -v 'unsafe_code'; then
+  echo "policy: 'unsafe' found; workspace lint forbids it" >&2
+  fail=1
+fi
+tc=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+rv=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' Cargo.toml)
+case "$tc" in "$rv"*) ;; *) echo "policy: toolchain $tc does not match rust-version $rv" >&2; fail=1;; esac
+[ $fail = 0 ] && echo "policy: ok ($members workspace crates, zero third-party dependencies, toolchain $tc)"
+exit $fail

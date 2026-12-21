@@ -1,0 +1,50 @@
+name: security
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A browser-automation vulnerability is a critical security issue: these suites
+  # (permission enforcement, locked Spaces, scope, terminal/file isolation, MCP
+  # authorization, workspace-smuggling, computer-use allow-lists) gate every PR.
+  ai-security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned toolchain
+        id: tc
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Permission, session, MCP and computer-use tests
+        run: cargo test --locked -p luno-ai
+      - name: Browser-state isolation tests (locked Spaces, terminal guard, workspace validation)
+        run: cargo test --locked -p luno-browser
+      - name: Origin / URL parsing tests
+        run: cargo test --locked -p luno-security
+      - name: End-to-end MCP over the real binary
+        run: cargo test --locked -p luno-app --test cli_e2e
+  supply-chain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # luno has a zero-third-party-dependency policy; this fails if one sneaks in
+      # and forbids `unsafe` (enforced again by the workspace lint).
+      - run: ./scripts/check-policy
+      - name: Dependency audit (RustSec)
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit

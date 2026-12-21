@@ -1,0 +1,60 @@
+name: benchmark
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Percent slowdown that fails the check; set repo variable BENCH_THRESHOLD to tune.
+  THRESHOLD: ${{ vars.BENCH_THRESHOLD || '25' }}
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read pinned toolchain
+        id: tc
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Benchmark HEAD
+        run: |
+          cargo build --locked --release -p luno-app -p luno-benchmarks
+          ./target/release/luno-bench --runs 15 --luno ./target/release/luno > bench-head.json
+          cat bench-head.json
+      # Base and head run on the same runner, back to back, so the comparison is
+      # relative and robust to runner-to-runner variance.
+      - name: Benchmark base (pull requests only)
+        if: github.event_name == 'pull_request'
+        run: |
+          base=${{ github.event.pull_request.base.sha }}
+          git worktree add ../luno-base "$base"
+          if [ ! -d ../luno-base/benchmarks ]; then
+            echo "base commit has no benchmarks yet; skipping comparison" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          (cd ../luno-base && cargo build --locked --release -p luno-app -p luno-benchmarks \
+            && ./target/release/luno-bench --runs 15 --luno ./target/release/luno > "$GITHUB_WORKSPACE/bench-base.json")
+      - name: Compare
+        if: github.event_name == 'pull_request'
+        run: |
+          [ -f bench-base.json ] || exit 0
+          python3 scripts/bench-compare.py bench-base.json bench-head.json --threshold "$THRESHOLD"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ github.sha }}
+          path: bench-*.json
+          retention-days: 90

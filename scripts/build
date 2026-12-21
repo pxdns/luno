@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Usage: ./scripts/build [--debug] [extra cargo args]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+profile=(--release)
+if [ "${1:-}" = "--debug" ]; then profile=(); shift; fi
+exec cargo build --locked "${profile[@]}" --workspace "$@"

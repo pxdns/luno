@@ -1,0 +1,60 @@
+# Reusable: builds, smoke-tests and packages luno for every supported target.
+# Called by build.yml (PRs/main), release.yml (tags) and nightly.yml.
+name: package
+on:
+  workflow_call:
+    inputs:
+      retention-days:
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64,  os: macos-14,         target: aarch64-apple-darwin,      smoke: true }
+          - { name: macos-x64,    os: macos-14,         target: x86_64-apple-darwin,       smoke: false } # cross-compiled on arm64 runner
+          - { name: windows-x64,  os: windows-2022,     target: x86_64-pc-windows-msvc,    smoke: true }
+          - { name: linux-x64,    os: ubuntu-24.04,     target: x86_64-unknown-linux-gnu,  smoke: true }
+          - { name: linux-arm64,  os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, smoke: true }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned toolchain
+        id: tc
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build (release, locked)
+        shell: bash
+        run: cargo build --locked --release --target ${{ matrix.target }} -p luno-app
+      - name: Smoke test
+        if: matrix.smoke
+        shell: bash
+        run: |
+          exe=target/${{ matrix.target }}/release/luno
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          "$exe" version
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | "$exe" mcp --grant read | grep -q '"name":"luno"'
+      - name: Package + checksum
+        shell: bash
+        run: python3 scripts/package.py ${{ matrix.name }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luno-${{ matrix.name }}
+          path: |
+            dist/luno-${{ matrix.name }}.*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

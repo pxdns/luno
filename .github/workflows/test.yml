@@ -1,0 +1,43 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-14, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned toolchain
+        id: tc
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+      - uses: Swatinem/rust-cache@v2
+      # Engine: html, css, dom, a11y, security(url/origin) | Browser: tabs, spaces,
+      # split view, peek, command bar, profiles, persistence | Privacy: blocker
+      # AI: automation API, permission enforcement, MCP, computer-use, CLI e2e
+      - name: Workspace tests
+        run: cargo test --locked --workspace
+  # Not wired up yet (see docs/ROADMAP.md): Web Platform Tests, rendering/layout
+  # tests, networking/storage/WASM/JS tests. Those subsystems do not exist yet, so
+  # there is deliberately no placeholder job pretending to run them.

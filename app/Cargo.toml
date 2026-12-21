@@ -1,0 +1,23 @@
+[package]
+name = "luno-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+luno-ai = { path = "../ai" }
+luno-browser = { path = "../browser" }
+luno-html = { path = "../engine/html" }
+luno-a11y = { path = "../engine/accessibility" }
+luno-blocker = { path = "../privacy/blocker" }
+luno-json = { path = "../util/json" }
+
+[[bin]]
+name = "luno"
+path = "src/main.rs"
+
+[dev-dependencies]
+luno-json = { path = "../util/json" }

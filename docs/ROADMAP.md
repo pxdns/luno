@@ -1,0 +1,70 @@
+# Status vs. the product spec
+
+Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts are from `./scripts/test`.
+
+## Engine
+| Area | Status | Notes |
+|---|---|---|
+| HTML tokenizer + tree builder | 🟡 | Real-world documents, implied end tags, raw text, entities, tables. Not the full WHATWG algorithm (no adoption agency / foster parenting / templates / foreign content). |
+| DOM | 🟡 | Arena DOM, mutation, serialization. No events, shadow DOM, custom elements. |
+| CSS | 🟡 | Parser, selectors (type/id/class/attr/`:first-child`, all combinators), specificity, cascade incl. `!important`/inline. No inheritance, computed values, media-query evaluation, `:is/:not/:has`, custom properties. |
+| Accessibility tree | ✅ | Roles, accessible names (aria-label/labelledby, label, alt, value), hidden-content exclusion via CSS, stable `n<id>` handles, find-by-role/name. |
+| URL / origin | ✅ | Parsing, normalization, userinfo-spoof safe, same-origin, secure-context, relative resolution. No IDNA/punycode, no public-suffix list. |
+| JavaScript engine (parser → bytecode → interpreter → JIT, GC) | ⛔ | Multi-year effort. |
+| WebAssembly | ⛔ | |
+| Layout, paint, display list, raster, compositor, GPU (Metal/D3D/Vulkan) | ⛔ | Blocks screenshots, scrolling, hover/drag, split-view rendering. |
+| Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | ⛔ | Remote URLs fail with an explicit error; only `file://` loads. |
+| Storage, media, WebRTC/WebGL/WebGPU/WebAudio, Service Workers, IndexedDB | ⛔ | |
+| Process isolation / sandboxing | ⛔ | Designed in docs/ARCHITECTURE.md, nothing to isolate yet. |
+| Web Platform Tests in CI | ⛔ | No test-runnable engine yet; there is deliberately no fake CI job. |
+
+## Browser shell
+| Feature | Status | Notes |
+|---|---|---|
+| Profiles vs Spaces | ✅ | Spaces reference a profile; profile stores arrive with the engine. |
+| Spaces: create/switch/lock/archive/restore/duplicate/search | ✅ | Locked Spaces are opaque *and* immutable, also to search, snapshots, AI. |
+| Tabs: pinned, folders, duplicates, recently closed, move/multi-move (atomic), history | ✅ | |
+| Lifecycle ACTIVE→IDLE→SLEEPING→ARCHIVED | ✅ | Time-driven, deterministic; real memory release comes with the engine. |
+| Split view 2–4 panes, H/V/grid, resize, reorder, save/restore | ✅ | Model only; no rendering. |
+| Peek, Little Window, link actions | ✅ | Model only. |
+| Snapshots, workspace save/restore | ✅ | Restore validates referential integrity; corrupt/hostile files rejected. |
+| Command bar (⌘K) | ✅ | Ranked fuzzy search over commands/tabs/Spaces/bookmarks/history/settings. |
+| Built-in terminal tab | 🟡 | Tab kind, guard rails and capability exist. **No PTY or UI yet.** |
+| Native windows, vertical-tab sidebar, compact mode, menus, gestures | ⛔ | UI not started. `ui/assets` holds wallpapers for it. |
+| Chrome import, sync, WebExtensions | ⛔ | |
+
+## Privacy
+| Feature | Status |
+|---|---|
+| Filter engine (`\|\|domain^`, anchors, `*`, `^`, `$third-party/type/domain`, `@@`, cosmetic `##`/`#@#`) | ✅ — 50k rules compile in ~20 ms; 2,000 checks in ~1 ms |
+| Regex rules, scriptlets (`+js`), `:has-text`, procedural cosmetics | ⛔ (skipped, counted, never mis-applied) |
+| Wiring into the network stack, list updates, per-Space toggle UI | ⛔ |
+
+## AI
+| Feature | Status |
+|---|---|
+| Capability levels 0–4, per-capability Level 3/4 grants | ✅ |
+| Permission prompt model + approval broker (can only narrow; separate computer-control confirmation) | ✅ |
+| Sessions: identity, expiry (24 h cap), scope (Spaces), audit log, revoke, active-agent indicator model | ✅ |
+| Web-origin capability requests | ✅ broker + policy (never Level 4, no opaque origins). ⛔ the in-page JS API that triggers it. |
+| Automation API: tabs, navigation, pages, a11y tree, DOM, text, find, click, type, select, GET forms, Spaces, snapshots, workspace | ✅ |
+| scroll, hover, press_key, drag, screenshot, screenshot_element | 🟡 gated, then return `Unsupported` (need layout/renderer/events) |
+| MCP server (stdio, tools filtered by grant, same enforcement) | ✅ — verified end-to-end against the real binary |
+| Computer use (mouse/keyboard/apps/windows/fs, app + path allow-lists) | 🟡 authorization complete; **no platform backend** (`NullBackend` refuses) |
+| Permission/approval *UI* | ⛔ (CLI flags today) |
+
+## Dev pipeline
+| Item | Status |
+|---|---|
+| build / test / lint / security / benchmark / release / nightly workflows | ✅ authored, `actionlint`-clean. **Not yet run on GitHub** (needs a push); first runs may need small fixes. |
+| 5-target matrix + artifacts + SHA-256 + release notes + nightly | ✅ (macOS x64 is cross-compiled on arm64 and not smoke-tested) |
+| Perf regression gate (base vs head on one runner) | ✅ comparator verified locally |
+| Pinned toolchain, lockfile, `--locked`, zero-dependency policy | ✅ |
+| Notarization / code signing | ⛔ |
+
+## Suggested order
+1. Window shell + sidebar/tabs UI on a native toolkit, driving the existing `browser` crate (unblocks UI review).
+2. Networking (HTTP/1.1 + TLS) behind `PageSource`, wire in the blocker.
+3. Layout + paint + software raster → screenshots, scroll, hover, split view.
+4. JS engine (interpreter first), then DOM bindings, then JIT.
+5. Terminal PTY backend; platform computer-use backends.

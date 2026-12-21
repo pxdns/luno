@@ -1,0 +1,21 @@
+[package]
+name = "luno-benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+luno-html = { path = "../engine/html" }
+luno-css = { path = "../engine/css" }
+luno-blocker = { path = "../privacy/blocker" }
+luno-browser = { path = "../browser" }
+luno-json = { path = "../util/json" }
+luno-a11y = { path = "../engine/accessibility" }
+luno-dom = { path = "../engine/dom" }
+
+[[bin]]
+name = "luno-bench"
+path = "src/main.rs"

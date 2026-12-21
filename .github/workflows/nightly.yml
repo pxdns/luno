@@ -1,0 +1,78 @@
+name: nightly
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)
+          cur=$(git rev-parse HEAD)
+          # the tag object may be a lightweight ref to a commit; compare commits
+          if [ -n "$last" ] && [ "$(git rev-parse "$last^{commit}" 2>/dev/null || true)" = "$cur" ] && [ "${{ github.event_name }}" = schedule ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"; echo "no new commits since last nightly"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+  test:
+    needs: changed
+    if: needs.changed.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read pinned toolchain
+        id: tc
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --workspace
+  package:
+    needs: test
+    uses: ./.github/workflows/_package.yml
+    with:
+      retention-days: 7
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: luno-*
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          cat ./*.sha256 | sort -k2 > SHA256SUMS
+          rm ./*.sha256
+      - name: Publish rolling "nightly" prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%F)
+          gh release delete nightly --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
+          gh release create nightly dist/* --prerelease --target main \
+            --title "luno Nightly $day" \
+            --notes "Automated build of \`main\` ($day). Unstable: for testing the latest engine without building from source." \
+            --repo "$GITHUB_REPOSITORY"
