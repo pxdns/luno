@@ -3,12 +3,95 @@
 
 usage: package.py <name> [target-triple]
 <name> is one of macos-arm64 macos-x64 windows-x64 linux-x64 linux-arm64."""
-import hashlib, os, sys, tarfile, zipfile
+import hashlib, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+LAUNCHER = """#!/bin/bash
+# Starts the luno shell on a free loopback port and opens it in the default
+# browser. Quit by stopping the "luno" process (Activity Monitor or Ctrl-C).
+here="$(cd "$(dirname "$0")" && pwd)"
+support="$HOME/Library/Application Support/luno"
+mkdir -p "$support"
+"$here/luno" shell --assets "$here/../Resources/assets" --config "$support" 2>&1 \\
+  | while IFS= read -r line; do
+      case "$line" in
+        *"listening on http://"*) open "${line##*listening on }" ;;
+      esac
+      printf '%s\\n' "$line" >> "$support/shell.log"
+    done
+"""
+
+PLIST = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Luno</string>
+<key>CFBundleDisplayName</key><string>Luno</string>
+<key>CFBundleIdentifier</key><string>io.github.pxdns.luno</string>
+<key>CFBundleExecutable</key><string>luno-launcher</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>{version}</string>
+<key>CFBundleVersion</key><string>{version}</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+"""
+
+
+def workspace_version():
+    with open(os.path.join(ROOT, "Cargo.toml")) as f:
+        m = re.search(r'^version = "(\d+\.\d+\.\d+[^"]*)"', f.read(), re.M)
+    return m.group(1) if m else "0.0.0"
+
+
+def build_app_bundle(parent, binary):
+    """Creates <parent>/Luno.app: a launcher that starts `luno shell` and opens it
+    in the default browser. Unsigned and without an icon (no icon pipeline yet)."""
+    app = os.path.join(parent, "Luno.app", "Contents")
+    macos, res = os.path.join(app, "MacOS"), os.path.join(app, "Resources")
+    os.makedirs(macos)
+    os.makedirs(res)
+    shutil.copy2(binary, os.path.join(macos, "luno"))
+    launcher = os.path.join(macos, "luno-launcher")
+    with open(launcher, "w") as f:
+        f.write(LAUNCHER)
+    for exe in (launcher, os.path.join(macos, "luno")):
+        os.chmod(exe, os.stat(exe).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    with open(os.path.join(app, "Info.plist"), "w") as f:
+        f.write(PLIST.format(version=workspace_version()))
+    assets = os.path.join(ROOT, "ui", "assets")
+    if os.path.isdir(assets):
+        shutil.copytree(assets, os.path.join(res, "assets"), ignore=shutil.ignore_patterns("*.md"))
+    return os.path.join(parent, "Luno.app")
+
+
+def build_dmg(binary, out):
+    """Disk image with Luno.app and an /Applications symlink to drag it onto."""
+    with tempfile.TemporaryDirectory() as stage:
+        build_app_bundle(stage, binary)
+        os.symlink("/Applications", os.path.join(stage, "Applications"))
+        if os.path.exists(out):
+            os.remove(out)
+        subprocess.run(
+            ["hdiutil", "create", "-volname", "Luno", "-srcfolder", stage, "-ov", "-format", "UDZO", out],
+            check=True,
+        )
+
+
+def checksum(out):
+    h = hashlib.sha256()
+    with open(out, "rb") as f:
+        h.update(f.read())
+    with open(out + ".sha256", "w") as f:
+        f.write(f"{h.hexdigest()}  {os.path.basename(out)}\n")
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--stage-app":
+        # Linux-testable: build the .app tree only. usage: package.py --stage-app <dir> <binary>
+        print(build_app_bundle(sys.argv[2], sys.argv[3]))
+        return
     name = sys.argv[1]
     target = sys.argv[2] if len(sys.argv) > 2 else None
     exe = "luno.exe" if name.startswith("windows") else "luno"
@@ -39,12 +122,13 @@ def main():
                 ti.mode = 0o755 if arc.endswith(exe) else 0o644
                 with open(src, "rb") as f:
                     t.addfile(ti, f)
-    h = hashlib.sha256()
-    with open(out, "rb") as f:
-        h.update(f.read())
-    with open(out + ".sha256", "w") as f:
-        f.write(f"{h.hexdigest()}  {os.path.basename(out)}\n")
+    checksum(out)
     print(out)
+    if name.startswith("macos") and sys.platform == "darwin":
+        dmg = os.path.join(dist, f"luno-{name}.dmg")
+        build_dmg(binary, dmg)
+        checksum(dmg)
+        print(dmg)
 
 
 main()

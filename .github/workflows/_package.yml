@@ -51,6 +51,17 @@ jobs:
       - name: Package + checksum
         shell: bash
         run: python3 scripts/package.py ${{ matrix.name }} ${{ matrix.target }}
+      - name: Verify DMG layout (macOS only)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          dmg=dist/luno-${{ matrix.name }}.dmg
+          test -f "$dmg"
+          hdiutil attach "$dmg" -mountpoint /Volumes/LunoCheck -nobrowse -quiet
+          test -x /Volumes/LunoCheck/Luno.app/Contents/MacOS/luno-launcher
+          test -L /Volumes/LunoCheck/Applications
+          [ "$(readlink /Volumes/LunoCheck/Applications)" = "/Applications" ]
+          hdiutil detach /Volumes/LunoCheck -quiet
       - name: Build MSI (Windows only; untested until first CI run)
         if: runner.os == 'Windows'
         shell: pwsh

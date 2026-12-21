@@ -94,13 +94,13 @@ author so far; the rest are untested until the workflows have run.
 
 | Artifact | Runner |
 |---|---|
-| `luno-macos-arm64.zip` | macOS (Apple Silicon) |
-| `luno-macos-x64.zip` | macOS, cross-compiled; not smoke-tested |
+| `luno-macos-arm64.dmg`, `.zip` | macOS (Apple Silicon). The DMG holds `Luno.app` and an `Applications` shortcut to drag it onto |
+| `luno-macos-x64.dmg`, `.zip` | macOS, cross-compiled; not smoke-tested |
 | `luno-windows-x64.zip` | Windows |
 | `luno-linux-x64.tar.gz` | Ubuntu x64 |
 | `luno-linux-arm64.tar.gz` | Ubuntu arm64 |
 
-Each package ships with a `.sha256` file. Binaries are unsigned and not notarized.
+Each package ships with a `.sha256` file. Binaries are unsigned and not notarized, so macOS Gatekeeper will ask you to approve `Luno.app` (System Settings → Privacy & Security → Open Anyway). `Luno.app` has no icon yet and is a launcher: it starts `luno shell` and opens it in your default browser; it is not a native window.
 
 ## Build and install
 

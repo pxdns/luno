@@ -251,15 +251,15 @@
     <table class="dl">
       <thead><tr><th>System</th><th>File</th><th>Get it</th></tr></thead>
       <tbody>
-        <tr><td>macOS, Apple silicon</td><td class="mono">luno-macos-arm64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-arm64.zip">Download</a></td></tr>
-        <tr><td>macOS, Intel</td><td class="mono">luno-macos-x64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-x64.zip">Download</a></td></tr>
+        <tr><td>macOS, Apple silicon</td><td class="mono">luno-macos-arm64.dmg</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-arm64.dmg">Download</a> <span class="dim">(also .zip)</span></td></tr>
+        <tr><td>macOS, Intel</td><td class="mono">luno-macos-x64.dmg</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-x64.dmg">Download</a> <span class="dim">(also .zip)</span></td></tr>
         <tr><td>Windows, installer</td><td class="mono">luno-windows-x64.msi</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.msi">Download</a></td></tr>
         <tr><td>Windows, portable</td><td class="mono">luno-windows-x64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.zip">Download</a></td></tr>
         <tr><td>Linux, x64</td><td class="mono">luno-linux-x64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-x64.tar.gz">Download</a></td></tr>
         <tr><td>Linux, arm64</td><td class="mono">luno-linux-arm64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.tar.gz">Download</a></td></tr>
       </tbody>
     </table>
-    <p class="warn"><b>These links don't work yet.</b> No release exists: the release workflow has never run and the MSI has never been built. To try luno today, build it with <span class="mono">./scripts/build</span> and run <span class="mono">luno shell</span>. That serves the interface on a local port, and you open it in another browser. It is not a native window yet.</p>
+    <p class="warn"><b>These links don't work yet.</b> No release exists: the release workflow has never run. The MSI and DMG are built by CI on every push but nobody has installed or opened them yet, and they are unsigned, so macOS and Windows will warn. To try luno today, build it with <span class="mono">./scripts/build</span> and run <span class="mono">luno shell</span>. That serves the interface on a local port, and you open it in another browser. It is not a native window yet.</p>
   </div>
 </section>
 </main>

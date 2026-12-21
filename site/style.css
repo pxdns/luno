@@ -207,3 +207,4 @@ footer .wrap{display:flex;gap:10px 26px;flex-wrap:wrap}
   .reel .dock{opacity:1}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+.dim{color:var(--dim)}
