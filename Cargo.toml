@@ -6,6 +6,7 @@ members = [
   "engine/html",
   "engine/css",
   "engine/layout",
+    "engine/networking",
   "engine/rendering",
   "engine/security",
   "engine/accessibility",

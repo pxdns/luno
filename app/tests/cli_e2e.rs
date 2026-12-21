@@ -131,7 +131,7 @@ fn agent_drives_a_local_page_end_to_end() {
         Json::obj([("tab", tab.into()), ("url", "https://example.com/".into())]),
     );
     assert!(
-        err && msg.contains("networking stack is not implemented"),
+        err && msg.contains("needs TLS, which is not implemented"),
         "remote fetch must fail honestly: {msg}"
     );
     let _ = std::fs::remove_dir_all(dir);

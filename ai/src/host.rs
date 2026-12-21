@@ -55,8 +55,8 @@ pub trait PageSource {
     fn fetch(&self, url: &Url) -> Result<String, String>;
 }
 
-/// Reads `file://` documents from disk. Remote schemes report that the
-/// network stack does not exist yet instead of pretending to load them.
+/// Reads `file://` documents from disk and http(s) pages over the network
+/// (https reports that TLS is not implemented yet).
 pub struct FilePageSource;
 impl PageSource for FilePageSource {
     fn fetch(&self, url: &Url) -> Result<String, String> {
@@ -66,9 +66,17 @@ impl PageSource for FilePageSource {
                 std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))
             }
             "about" if url.path == "blank" => Ok(String::new()),
-            s => Err(format!(
-                "the networking stack is not implemented yet ({s}:// cannot be fetched)"
-            )),
+            "http" | "https" => {
+                // Agent-originated fetches never reach private addresses.
+                let r =
+                    luno_networking::get(&url.to_string(), &luno_networking::Options::default())
+                        .map_err(|e| e.to_string())?;
+                if r.status >= 400 {
+                    return Err(format!("{} {}", r.status, r.reason));
+                }
+                Ok(r.text())
+            }
+            s => Err(format!("{s}:// cannot be fetched")),
         }
     }
 }

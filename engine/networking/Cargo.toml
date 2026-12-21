@@ -1,0 +1,11 @@
+[package]
+name = "luno-networking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+luno-security = { path = "../security" }

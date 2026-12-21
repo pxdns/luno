@@ -14,7 +14,7 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | WebAssembly | ⛔ | |
 | Layout, display list, software raster | 🟡 | `engine/layout` + `engine/rendering`: computed style (UA sheet, inheritance, em/rem/%, shorthands), block flow with margin collapsing, inline flow with wrapping and `text-align`, lists, simple tables, single-line flexbox, inline-blocks, form-control and image placeholders. Fixed-advance bitmap font, no image decoding. No floats, positioning, grid, flex-wrap, `calc()`, scrolling, hit-testing. `luno render` and MCP `browser_screenshot` use it. |
 | Compositor, GPU (Metal/D3D/Vulkan) | ⛔ | Rasterisation is CPU-only. |
-| Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | ⛔ | Remote URLs fail with an explicit error; only `file://` loads. |
+| Networking (HTTP/1.1-3, TLS, DNS/DoH, cache, cookies, CORS, CSP) | 🟡 | `engine/networking`: plain `http://` GET works (redirects, chunked, size/time limits, private-address policy; 15 tests against a local server). `https://` returns an explicit "needs TLS" error until TLS lands. No HTTP/2/3, cookies, cache, compression, CORS. |
 | Storage, media, WebRTC/WebGL/WebGPU/WebAudio, Service Workers, IndexedDB | ⛔ | |
 | Process isolation / sandboxing | ⛔ | Designed in docs/ARCHITECTURE.md, nothing to isolate yet. |
 | Web Platform Tests in CI | ⛔ | No test-runnable engine yet; there is deliberately no fake CI job. |

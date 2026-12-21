@@ -621,10 +621,29 @@ impl Shell {
             return Json::obj([kind("blank")]);
         }
         let Some(path) = t.url.strip_prefix("file://") else {
-            return err(format!(
-                "Can't load {}: luno's networking stack is not implemented yet. Only local file:// pages open today.",
-                t.url
-            ));
+            if t.url.starts_with("http://") || t.url.starts_with("https://") {
+                // The user's own browsing may reach private/LAN addresses.
+                let opts = luno_networking::Options {
+                    allow_private: true,
+                    max_body: MAX_PAGE_BYTES as usize,
+                    ..Default::default()
+                };
+                return match luno_networking::get(&t.url, &opts) {
+                    Ok(r) => {
+                        let doc = luno_html::parse(&r.text());
+                        let tree = luno_a11y::build(&doc);
+                        Json::obj([
+                            kind("reader"),
+                            ("title", Json::Str(doc.title())),
+                            ("text", Json::Str(doc.visible_text(doc.root()))),
+                            ("outline", Json::Str(tree.outline())),
+                            ("status", Json::Num(r.status as f64)),
+                        ])
+                    }
+                    Err(e) => err(format!("Can't load {}: {e}", t.url)),
+                };
+            }
+            return err(format!("Can't load {}: unsupported address.", t.url));
         };
         let path = url_decode(path);
         match std::fs::metadata(&path) {

@@ -16,3 +16,4 @@ luno-css = { path = "../engine/css" }
 luno-a11y = { path = "../engine/accessibility" }
 luno-security = { path = "../engine/security" }
 luno-rendering = { path = "../engine/rendering" }
+luno-networking = { path = "../engine/networking" }
