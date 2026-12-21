@@ -113,7 +113,7 @@ kbd { font: 10.5px var(--mono); padding: 1px 5px; border: 1px solid var(--border
 .toolbar .gap { width: 4px; }
 .vsep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .omni-form { flex: 1; margin: 0 8px; position: relative; display: flex; align-items: center; }
-#omni { width: 100%; height: 28px; padding: 0 56px 0 32px; background: color-mix(in srgb, var(--frame) 55%, var(--card)); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font-size: 13px; transition: border-color .1s, background .1s; }
+#omni { width: 100%; height: 28px; padding: 0 56px 0 32px; background: color-mix(in srgb, var(--frame) 55%, var(--card)); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); font-size: 13px; transition: border-color .1s; }
 #omni::placeholder { color: var(--dim); }
 #omni:hover { border-color: color-mix(in srgb, var(--border) 60%, var(--text)); }
 #omni:focus { border-color: var(--accent); background: var(--card); outline: 0; box-shadow: 0 0 0 3px var(--accent-soft); }
