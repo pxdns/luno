@@ -70,3 +70,49 @@ jobs:
           name: ui-screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+
+  desktop:
+    # The native windows (luno-desktop). Real windows are driven on Linux only; on macOS and
+    # Windows this proves it compiles and passes its unit tests, not that it looks right.
+    name: desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned toolchain
+        id: tc
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            desktop
+      - name: Libraries and a virtual screen (Linux only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            xvfb openbox picom xdotool x11-utils imagemagick dbus python3-gi fonts-dejavu-core
+      - name: Format, lint, unit tests
+        shell: bash
+        working-directory: desktop
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+      - name: Drive the real windows (Linux only)
+        if: runner.os == 'Linux'
+        run: mkdir -p "$SHOTS" && ./scripts/test-desktop
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: desktop-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

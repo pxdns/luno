@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Builds luno and the native app (luno-desktop). Usage: ./scripts/build-desktop [--debug]
+# Linux needs libwebkit2gtk-4.1-dev. To build and open it: ./scripts/run-desktop
+set -euo pipefail
+cd "$(dirname "$0")/.."
+profile=(--release)
+if [ "${1:-}" = "--debug" ]; then profile=(); fi
+cargo build --locked "${profile[@]}" -p luno-app
+cargo build --locked "${profile[@]}" --manifest-path desktop/Cargo.toml

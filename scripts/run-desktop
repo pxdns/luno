@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Builds and opens luno in native windows: browser, Island and clipboard popup.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/build-desktop
+LUNO_BIN="$PWD/target/release/luno" exec ./desktop/target/release/luno-desktop --assets "$PWD/ui/assets" "$@"

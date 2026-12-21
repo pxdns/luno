@@ -11,10 +11,18 @@
         <Component Id="LunoExe" Guid="*">
           <File Id="LunoExeFile" Source="$(var.ExePath)" KeyPath="yes" />
         </Component>
+        <Component Id="LunoDesktopExe" Guid="*">
+          <File Id="LunoDesktopExeFile" Source="$(var.DesktopPath)" KeyPath="yes">
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="luno" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+          </File>
+        </Component>
       </Directory>
     </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
     <Feature Id="Main" Title="luno" Level="1">
       <ComponentRef Id="LunoExe" />
+      <ComponentRef Id="LunoDesktopExe" />
+      <Files Directory="INSTALLFOLDER" Subdirectory="assets" Include="$(var.AssetsDir)\**" />
     </Feature>
   </Package>
 </Wix>

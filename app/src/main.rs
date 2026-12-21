@@ -145,6 +145,14 @@ fn real_main(args: Vec<String>) -> Result<(), String> {
                 }
             }
             let config = flag(&args, "--config").map_or_else(shell::default_config, Into::into);
+            // luno-desktop holds the other end of our stdin: when it goes away, even by crashing,
+            // the pipe closes and this process must not linger in the background.
+            if flag(&args, "--exit-with") == Some("stdin") {
+                std::thread::spawn(|| {
+                    let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+                    std::process::exit(0);
+                });
+            }
             shell::run(port, assets, config, &files)?;
         }
         Some("version" | "--version" | "-V") => println!("luno {}", env!("CARGO_PKG_VERSION")),

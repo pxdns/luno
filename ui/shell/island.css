@@ -77,3 +77,17 @@
 
 #clip-list .clip-n { order: 9; color: var(--dim); font-size: 11px; min-width: 2.6em; text-align: right; }
 #clipbtn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* luno-desktop windows: the page is the window */
+html.native, html.native body { background: transparent; overflow: hidden; height: 100%; margin: 0; user-select: none; }
+.view-island #island { transition: width .3s cubic-bezier(.3, 1.2, .4, 1), border-radius .3s; opacity: 1; }
+.view-island #island.idle { border-radius: 0 0 10px 10px; }
+.view-island #island.open { overflow: visible; }
+.view-island #isl-panel { box-sizing: border-box; }
+.view-island #island.idle #isl-pill { height: 12px; }
+/* on a MacBook the idle Island hides behind the camera housing; art and bars sit either side of it */
+.view-island #island.notch.idle { border-radius: 0 0 12px 12px; }
+.view-clip #clip { inset: 8px; width: auto; max-width: none; }
+.view-clip .clip-box { max-height: calc(100vh - 18px); box-shadow: 0 6px 18px #0007; }
+.native #toast { font-size: 12px; }
+.native input { -webkit-user-select: text; user-select: text; }

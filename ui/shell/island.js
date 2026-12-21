@@ -1,5 +1,8 @@
 // Island (music player + visualiser + download progress) and Clipboard history overlay.
-// Uses shell.js globals (S, el, api, toast, $).
+// The Island belongs to the screen, not the page: luno-desktop shows this file in its own window at
+// the notch (/native?view=island) and the clipboard in a menu-bar popup (/native?view=clip). In a
+// plain browser tab there is no Island unless you ask for one with Ctrl/⌘+Shift+I.
+// Uses shell.js (or native.js) globals (S, el, api, toast, $).
 const Island = (() => {
   // shell.js's el() sets attributes, so disabled:false would still disable; handle it as a property here.
   const el = (tag, props = {}, ...kids) => { const { disabled, ...rest } = props; const n = window.Luno.el(tag, rest, ...kids); if (disabled !== undefined) n.disabled = !!disabled; return n; };
@@ -7,6 +10,10 @@ const Island = (() => {
   const downloads = () => (typeof S !== "undefined" && S && S.downloads) || [];
   const isMac = /Mac/i.test(navigator.platform || "");
   const mod = isMac ? "⌘" : "Ctrl";
+  const VIEW = new URLSearchParams(location.search).get("view"), NATIVE = !!window.LUNO_NATIVE;
+  const post = (m) => window.ipc && window.ipc.postMessage(m);
+  const px = (k) => Number(new URLSearchParams(location.search).get(k)) || 0;
+  const NW = px("nw"), NH = px("nh"); // the real notch, measured by luno-desktop (0 = no notch)
   let root, pill, panel, expanded = false, hideTimer = 0;
 
   // ---------------- local music player ----------------
@@ -56,7 +63,7 @@ const Island = (() => {
   // ---------------- other apps (macOS Music/Spotify via osascript, Linux MPRIS via playerctl) ----------------
   let source = "local", media = { supported: "", track: null }, mediaTimer = 0;
   async function pollMedia() {
-    try { const m = await (await fetch("/api/media", { headers: { "x-luno": "1" } })).json(); media = m; if (expanded) paint(); } catch { /* shell restarting */ }
+    try { const m = await (await fetch("/api/media", { headers: { "x-luno": "1" } })).json(); media = m; if (expanded || VIEW) paint(); } catch { /* shell restarting */ }
   }
   const mediaCmd = (cmd) => window.Luno.op({ op: "media_cmd", cmd }).then(() => setTimeout(pollMedia, 400));
 
@@ -69,10 +76,11 @@ const Island = (() => {
   const hue = (str) => { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const art = (title, size) => { const h = hue(title || "luno"); const a = el("div", { class: "isl-art", "aria-hidden": "true", style: `width:${size}px;height:${size}px;background:linear-gradient(135deg,hsl(${h} 60% 42%),hsl(${(h + 50) % 360} 65% 28%))` }); a.textContent = "♪"; return a; };
   function build() {
-    root = el("div", { id: "island", class: "idle" + (isMac ? " mac" : ""), "aria-label": "Island" });
+    root = el("div", { id: "island", class: "idle" + (isMac && !VIEW ? " mac" : "") + (NW ? " notch" : ""), "aria-label": "Island" });
     pill = el("button", { id: "isl-pill", type: "button", "aria-label": "Open Island", "aria-expanded": "false", onclick: () => (expanded ? collapse() : expand()) },
       el("span", { class: "isl-mini" }), el("canvas", { width: 36, height: 14, "aria-hidden": "true" }), el("span", { class: "isl-dl", "aria-hidden": "true" }));
     panel = el("div", { id: "isl-panel", role: "region", "aria-label": "Island", hidden: "" });
+    if (NH) pill.style.height = `${NH}px`;
     root.append(pill, panel);
     document.body.append(root);
     root.addEventListener("mouseenter", () => { clearTimeout(hideTimer); if (!expanded) hideTimer = setTimeout(expand, 250); });
@@ -80,20 +88,38 @@ const Island = (() => {
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && expanded) collapse(); });
     paint();
   }
-  const expand = () => { expanded = true; pollMedia(); clearInterval(mediaTimer); mediaTimer = setInterval(pollMedia, 3000); panel.hidden = false; pill.setAttribute("aria-expanded", "true"); root.classList.add("open"); paint(); draw(); };
+  const expand = () => { expanded = true; pollMedia(); clearInterval(mediaTimer); mediaTimer = setInterval(pollMedia, 3000); panel.hidden = false; pill.setAttribute("aria-expanded", "true"); root.classList.add("open"); paint(); draw(); setTimeout(fit, 340); };
   const collapse = () => { expanded = false; clearInterval(mediaTimer); panel.hidden = true; pill.setAttribute("aria-expanded", "false"); root.classList.remove("open"); paint(); };
 
+  let painted = "", sent = "", shrink = 0;
+  // In its own window the page tells luno-desktop how big to be: grow first, shrink after the animation.
+  function fit() {
+    if (VIEW !== "island") return;
+    const idle = root.classList.contains("idle"), ear = idle && !expanded ? 6 : 14;
+    const w = expanded ? Math.max(400, NW + 130) : idle ? NW || 64 : NW ? NW + 92 : 190;
+    root.style.width = `${w}px`; root.style.setProperty("--ear", `${ear}px`);
+    const size = [w + 2 * ear, root.querySelector("#isl-pill").offsetHeight + (expanded ? panel.scrollHeight : 0)];
+    const m = `size ${size[0]} ${Math.min(700, Math.max(12, Math.ceil(size[1])))}`;
+    if (m === sent) return;
+    const grows = size[0] * size[1] >= (fit.area || 0); fit.area = size[0] * size[1]; sent = m;
+    clearTimeout(shrink); shrink = setTimeout(() => post(m), grows ? 0 : 340);
+  }
   function paint() {
     if (!root) return;
     const playing = !audio.paused && cur >= 0, sysPlaying = !!(media.track && media.track.playing), dls = running();
     const tr = cur >= 0 ? queue[cur] : null, label = tr ? tr.title : media.track ? media.track.title : "";
-    root.classList.toggle("idle", !playing && !dls.length && !expanded);
+    const showSys = VIEW === "island" && sysPlaying;
+    root.classList.toggle("idle", !playing && !showSys && !dls.length && !expanded);
     root.classList.toggle("playing", playing);
     const dl = pill.querySelector(".isl-dl");
     if (dls.length) { const t = dls.reduce((a, d) => a + (d.total || 0), 0), b = dls.reduce((a, d) => a + d.bytes, 0); dl.textContent = t ? `${Math.round((b / t) * 100)}%` : `${dls.length}↓`; dl.hidden = false; } else dl.hidden = true;
     pill.querySelector("canvas").hidden = !playing;
-    pill.querySelector(".isl-mini").replaceChildren(playing || expanded ? art(label, 18) : "");
-    if (!expanded) return;
+    pill.querySelector(".isl-mini").replaceChildren(playing || showSys || expanded ? art(label, 18) : "");
+    if (!expanded) { painted = ""; fit(); return; }
+    // Rebuild only when something visible changed, so polling can't steal focus or a slider drag.
+    const sig = JSON.stringify([cur, queue.length, audio.paused, audio.duration, source, media, dls]);
+    if (sig === painted) return;
+    painted = sig;
     const both = !!media.track && !!tr, sys = !!media.track && (!tr || source === "system");
     const meta = !sys && tr ? { title: tr.title, sub: "On this device" } : media.track ? { title: media.track.title, sub: `${media.track.artist ? media.track.artist + " · " : ""}${media.track.source}` } : { title: "Nothing playing", sub: "Add music, or play something in another app" };
     const isPlay = sys ? sysPlaying : !audio.paused;
@@ -116,8 +142,14 @@ const Island = (() => {
       el("div", { class: "isl-foot" },
         both ? el("button", { type: "button", id: "isl-src", onclick: () => { source = sys ? "local" : "system"; paint(); } }, sys ? "Play from this device" : `Control ${media.track.source}`) : "",
         el("label", { class: "isl-add" }, "Add music…", el("input", { id: "isl-file", type: "file", accept: "audio/*", multiple: "", class: "sr-only", onchange: addFiles })),
-        el("button", { type: "button", id: "isl-hide", title: `Hide Island (show again with ${mod}⇧I)`, onclick: () => { collapse(); root.hidden = true; localStorage.setItem("luno.island", "off"); toast(`Island hidden. ${mod}+Shift+I brings it back.`); } }, "Hide")));
-    draw();
+        VIEW ? el("button", { type: "button", id: "isl-clip", onclick: () => { collapse(); post("clip-toggle"); } }, "Clipboard") : "",
+        el("button", { type: "button", id: "isl-hide", title: VIEW ? "Hide the Island. Bring it back from the tray menu, or with " + mod + "+Shift+I in luno." : `Hide Island (show again with ${mod}⇧I)`, onclick: hide }, "Hide")));
+    draw(); fit();
+  }
+  function hide() {
+    collapse();
+    if (VIEW) return post("island-toggle");
+    root.hidden = true; localStorage.removeItem("luno.island"); toast(`Island hidden. ${mod}+Shift+I brings it back.`);
   }
   function addFiles(e) {
     const files = [...e.target.files].filter((f) => /^audio\//.test(f.type) || /\.(mp3|wav|ogg|oga|flac|m4a|aac|opus)$/i.test(f.name));
@@ -131,18 +163,19 @@ const Island = (() => {
   const matches = () => { const c = clip().items.filter((i) => !q || i.text.toLowerCase().includes(q.toLowerCase())); return [...c.filter((i) => i.pinned), ...c.filter((i) => !i.pinned)]; };
   const outside = (e) => { if (ov && !ov.contains(e.target) && !e.target.closest("#clipbtn")) closeClipboard(); };
   function placeClip() {
+    if (VIEW) return; // fills its own window
     const b = $("clipbtn"), r = b && b.offsetParent ? b.getBoundingClientRect() : null;
     ov.style.top = r ? `${r.bottom + 6}px` : "12vh";
     if (r) { ov.style.left = `${Math.max(8, Math.min(innerWidth - 8 - 380, r.right - 380))}px`; ov.style.transform = "none"; } else { ov.style.left = "50%"; ov.style.transform = "translateX(-50%)"; }
   }
-  function closeClipboard() { if (!ov) return; ov.remove(); ov = null; q = ""; document.removeEventListener("mousedown", outside, true); const b = $("clipbtn"); b && b.setAttribute("aria-expanded", "false"); }
+  function closeClipboard() { if (!ov) return; if (VIEW) post("clip-hide"); ov.remove(); ov = null; q = ""; document.removeEventListener("mousedown", outside, true); const b = $("clipbtn"); b && b.setAttribute("aria-expanded", "false"); }
   function openClipboard() {
     if (ov) return closeClipboard();
     sel = 0; q = "";
     // A menu-style dropdown under the toolbar button (like a menu-bar extra); centred when the button is hidden.
     ov = el("div", { id: "clip", role: "dialog", "aria-label": "Clipboard history" });
     document.body.append(ov); placeClip(); paintClip(); const i = ov.querySelector("#clip-q"); i && i.focus();
-    setTimeout(() => document.addEventListener("mousedown", outside, true), 0);
+    if (!VIEW) setTimeout(() => document.addEventListener("mousedown", outside, true), 0);
   }
   function paintClip() {
     if (!ov) return;
@@ -174,8 +207,14 @@ const Island = (() => {
   async function pick(it) { if (await api({ op: "clip_copy", id: it.id })) { closeClipboard(); toast("Copied to the clipboard"); } }
   document.addEventListener("keydown", (e) => {
     const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (m && e.shiftKey && k === "v") { e.preventDefault(); openClipboard(); return; }
-    if (m && e.shiftKey && k === "i") { e.preventDefault(); root.hidden = false; localStorage.removeItem("luno.island"); expanded ? collapse() : expand(); return; }
+    if (m && e.shiftKey && k === "v" && VIEW !== "island") { e.preventDefault(); openClipboard(); return; }
+    if (m && e.shiftKey && k === "i" && !VIEW) {
+      e.preventDefault();
+      if (NATIVE) return post("island-toggle");
+      if (!root) build();
+      if (root.hidden) root.hidden = false;
+      localStorage.setItem("luno.island", "window"); expanded ? collapse() : expand(); return;
+    }
     if (!ov) return;
     const list = matches();
     if (m && /^[1-9]$/.test(e.key) && list[Number(e.key) - 1]) { e.preventDefault(); e.stopPropagation(); pick(list[Number(e.key) - 1]); return; }
@@ -192,9 +231,17 @@ const Island = (() => {
     b.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5h6v2.5H9z"/><path d="M8.5 12h7M8.5 15.5h5"/></svg>';
     b.onclick = () => openClipboard();
   }
-  function sync() { if (!root) return; paint(); if (ov) paintClip(); }
-  document.addEventListener("DOMContentLoaded", () => { build(); mountButton(); if (localStorage.getItem("luno.island") === "off") root.hidden = true; });
+  function sync() { if (root) paint(); if (ov) paintClip(); }
+  document.addEventListener("DOMContentLoaded", () => {
+    if (VIEW) document.body.className = `view-${VIEW}`;
+    if (VIEW === "clip") return;
+    if (VIEW === "island") { build(); setInterval(pollMedia, 4000); pollMedia(); return; }
+    mountButton();
+    if (!NATIVE && localStorage.getItem("luno.island") === "window") build();
+  });
+  // luno-desktop calls this each time it shows the clipboard window.
+  const nativeShow = async () => { await refresh(); if (!ov) openClipboard(); };
   // The clipboard watcher runs in the shell process; refresh state while the overlay is open.
   setInterval(() => { if (ov && clip().enabled && typeof refresh === "function") refresh(); }, 1500);
-  return { sync, openClipboard, expand, collapse, queue, audio };
+  return { sync, nativeShow, openClipboard, expand, collapse, queue, audio };
 })();

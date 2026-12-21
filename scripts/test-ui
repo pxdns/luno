@@ -42,3 +42,5 @@ WORK="$work" node tests/shell/features.spec.cjs "$url3"
 kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
 SHOTS="${SHOTS:-}" node tests/shell/downloads.spec.cjs
 SHOTS="${SHOTS:-}" node tests/shell/island.spec.cjs
+node tests/shell/orbit.unit.cjs
+SHOTS="${SHOTS:-}" node tests/shell/orbit.spec.cjs

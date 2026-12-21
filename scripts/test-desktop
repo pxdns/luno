@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Builds luno-desktop and drives the real native windows on a virtual X display (Linux only).
+# Needs: xvfb openbox picom xdotool x11-utils imagemagick dbus python3-gi + libwebkit2gtk-4.1-dev.
+# macOS notch placement and Windows are NOT covered here; CI only builds and unit-tests those.
+set -euo pipefail
+# A private session bus, so the tray icon talks to the stand-in tray below and never to yours.
+[ -n "${LUNO_TEST_BUS:-}" ] || LUNO_TEST_BUS=1 exec dbus-run-session -- "$0" "$@"
+cd "$(dirname "$0")/.."
+# the interpreter that has PyGObject (Ubuntu's own python)
+for py in /usr/bin/python3 /usr/bin/python3.*[0-9]; do "$py" -c 'from gi.repository import Gio' 2>/dev/null && break; done
+cargo build --locked -q -p luno-app
+(cd desktop && cargo build --locked -q)
+work=$(mktemp -d); shots=${SHOTS:-$work}
+export HOME="$work" XDG_CONFIG_HOME="$work/.config" LUNO_CLIPBOARD_FILE="$work/clip" NO_AT_BRIDGE=1
+export LUNO_BIN="$PWD/target/debug/luno" LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+unset WAYLAND_DISPLAY
+echo "copied in another app" > "$LUNO_CLIPBOARD_FILE"
+Xvfb -displayfd 3 -screen 0 1440x900x24 3> "$work/disp" > /dev/null 2>&1 & pids=($!)
+trap 'kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work"' EXIT
+for _ in $(seq 50); do [ -s "$work/disp" ] && break; sleep 0.1; done
+DISPLAY=:$(cat "$work/disp"); export DISPLAY
+openbox > /dev/null 2>&1 & pids+=($!)
+picom --backend xrender > /dev/null 2>&1 & pids+=($!)
+"$py" tests/desktop/tray.py serve > "$work/tray" 2>&1 & pids+=($!)
+for _ in $(seq 50); do grep -q ready "$work/tray" && break; sleep 0.1; done
+./desktop/target/debug/luno-desktop --config "$work/cfg" --assets "$PWD/ui/assets" > "$work/log" 2>&1 & app=$!; pids+=("$app")
+n=0; ok() { n=$((n + 1)); echo "ok $n - $1"; }
+fail() { echo "FAIL: $1" >&2; cat "$work/log" >&2; import -window root "$shots/desktop-fail.png" || true; exit 1; }
+win() { xdotool search --onlyvisible --name "^$1\$" 2>/dev/null | tail -1; }
+geo() { eval "$(xdotool getwindowgeometry --shell "$(win "$1")")"; }
+until_() { local what=$1; shift; for _ in $(seq 100); do if "$@"; then return 0; fi; sleep 0.1; done; fail "$what"; }
+
+visible() { [ -n "$(win "$1")" ]; }
+gone() { [ -z "$(win "$1")" ]; }
+until_ "main window" visible luno
+until_ "Island window" visible "luno Island"
+at_top() { geo "luno Island"; [ "$Y" -eq 0 ] && [ "$HEIGHT" -le 20 ] && [ $((X * 2 + WIDTH)) -ge 1438 ] && [ $((X * 2 + WIDTH)) -le 1442 ]; }
+until_ "Island centred on the top edge of the screen (got $(geo "luno Island"; echo "$X,$Y ${WIDTH}x$HEIGHT"))" at_top
+xprop -id "$(win "luno Island")" _NET_WM_STATE | grep -q ABOVE || fail "Island stays on top"
+ok "the Island is its own window, centred on the top edge of the screen (${WIDTH}x$HEIGHT at $X,$Y) and always on top"
+sleep 1; import -window root "$shots/desktop-idle.png"
+
+xdotool mousemove 720 3 click 1
+opened() { geo "luno Island"; [ "$WIDTH" -ge 420 ] && [ "$HEIGHT" -gt 120 ] && [ "$Y" -eq 0 ] && [ $((X * 2 + WIDTH)) -ge 1438 ]; }
+until_ "Island opens" opened
+sleep 1; geo "luno Island"; import -window root "$shots/desktop-open.png"
+ok "it grows into the player from the same spot (${WIDTH}x$HEIGHT)"
+
+# Clipboard button: middle of the bottom row
+xdotool mousemove 743 $((HEIGHT - 30)) click 1
+until_ "clipboard popup" visible "luno Clipboard"
+ok "the Island's Clipboard button opens the history in its own popup window"
+xdotool mousemove 1000 700; until_ "Island closes" at_top; ok "the Island shrinks back when the pointer leaves"
+xdotool key Escape; until_ "popup closes on Escape" gone "luno Clipboard"; ok "Escape closes the popup"
+
+tray() { "$py" tests/desktop/tray.py "$@"; }
+until_ "tray icon registers" grep -q registered "$work/tray"
+tray click 1200 880; until_ "popup from the tray" visible "luno Clipboard"
+sleep 0.8; import -window root "$shots/desktop-clip.png"; ok "clicking the tray icon opens the clipboard history"
+sleep 0.4; tray click 1200 880; until_ "tray click closes it" gone "luno Clipboard"; ok "clicking it again closes it"
+tray menu "Show or hide Island"; until_ "Island hides" gone "luno Island"
+tray menu "Show or hide Island"; until_ "Island returns" at_top; ok "the tray menu hides the Island and brings it back in place"
+
+shell=$(pgrep -P "$app" -x luno) || fail "no luno shell child"
+xdotool windowactivate --sync "$(win luno)" key --clearmodifiers alt+F4
+until_ "browser window closes" gone luno; kill -0 "$app" || fail "closing the window must not quit"
+visible "luno Island" || fail "Island survives closing the browser window"
+tray menu "Open luno"; until_ "reopens" visible luno; ok "closing the browser window keeps the Island running; the tray reopens it"
+tray menu "Quit luno"; stopped() { ! kill -0 "$app" 2>/dev/null && ! kill -0 "$shell" 2>/dev/null; }
+until_ "Quit stops everything" stopped; ok "Quit also stops the background process"
+
+LUNO_CLIPBOARD_FILE="$work/clip" ./desktop/target/debug/luno-desktop --config "$work/cfg2" --assets "$PWD/ui/assets" >> "$work/log" 2>&1 & app=$!; pids+=("$app")
+child() { shell=$(pgrep -P "$app" -x luno); }; until_ "second start" child; sleep 0.5
+kill -9 "$app"; until_ "background process ends after a crash" stopped; ok "even if the app is killed, nothing is left running"

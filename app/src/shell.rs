@@ -34,6 +34,10 @@ const GALAXY_UI_JS: &str = include_str!("../../ui/shell/galaxy-ui.js");
 const GALAXY_CSS: &str = include_str!("../../ui/shell/galaxy.css");
 const EXTRAS_JS: &str = include_str!("../../ui/shell/extras.js");
 const DOWNLOADS_JS: &str = include_str!("../../ui/shell/downloads.js");
+const NATIVE_HTML: &str = include_str!("../../ui/shell/native.html");
+const NATIVE_JS: &str = include_str!("../../ui/shell/native.js");
+const ORBIT_JS: &str = include_str!("../../ui/shell/orbit.js");
+const ORBIT_UI_JS: &str = include_str!("../../ui/shell/orbit-ui.js");
 const ISLAND_JS: &str = include_str!("../../ui/shell/island.js");
 const ISLAND_CSS: &str = include_str!("../../ui/shell/island.css");
 const DOWNLOADS_CSS: &str = include_str!("../../ui/shell/downloads.css");
@@ -374,7 +378,7 @@ impl Shell {
             return None;
         }
         let authed = r.cookie_ok;
-        if r.path == "/" && r.method == "GET" {
+        if matches!(r.path.as_str(), "/" | "/native") && r.method == "GET" {
             if !(authed || r.token_in_query) {
                 respond(
                     &mut s,
@@ -394,7 +398,7 @@ impl Shell {
                 200,
                 "text/html; charset=utf-8",
                 &cookie,
-                INDEX.as_bytes(),
+                if r.path == "/" { INDEX } else { NATIVE_HTML }.as_bytes(),
             );
             return Some(());
         }
@@ -446,6 +450,15 @@ impl Shell {
                 ])
                 .to_string();
                 respond(&mut s, 200, "application/json", "", body.as_bytes())
+            }
+            ("GET", "/native.js") => {
+                respond(&mut s, 200, "text/javascript", "", NATIVE_JS.as_bytes())
+            }
+            ("GET", "/orbit.js") => {
+                respond(&mut s, 200, "text/javascript", "", ORBIT_JS.as_bytes())
+            }
+            ("GET", "/orbit-ui.js") => {
+                respond(&mut s, 200, "text/javascript", "", ORBIT_UI_JS.as_bytes())
             }
             ("GET", "/island.js") => {
                 respond(&mut s, 200, "text/javascript", "", ISLAND_JS.as_bytes())

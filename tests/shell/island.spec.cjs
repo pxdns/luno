@@ -56,7 +56,8 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   const page = await ctx.newPage(); const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  await page.goto(url); await page.waitForSelector("#tour"); await page.keyboard.press("Escape"); await page.waitForSelector("#tour", { state: "detached" });
+  await page.goto(url); await page.waitForSelector("#tour"); await page.keyboard.press("Escape"); await page.waitForSelector("#tour", { state: "detached" }); assert.equal(await page.locator("#island").count(), 0, "no Island inside the browser window by default");
+  await page.keyboard.press("Control+Shift+I"); await page.waitForSelector("#island.open"); await page.keyboard.press("Escape"); await page.mouse.move(5, 400);
   const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   const state = () => page.evaluate(() => fetch("/api/state").then((r) => r.json()));
 
@@ -64,7 +65,7 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   assert.ok(await page.locator("#island.idle").count(), "idle sliver when nothing plays");
   await page.locator("#isl-pill").click(); await page.waitForSelector("#isl-panel:not([hidden])");
   await page.waitForSelector("#isl-title");
-  ok("the Island is a quiet sliver until you open it");
+  ok("the Island is not part of the browser window unless asked for (Ctrl+Shift+I); idle it is a sliver");
 
   // ---- music: add files, play, real analyser data, next/prev/seek ----
   await page.setInputFiles("#isl-file", [path.join(work, "Tone One.wav"), path.join(work, "Tone Two.wav")]);
@@ -127,7 +128,7 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   assert.ok(fs.readFileSync(f, "utf8").includes("first thing I copied"));
   if (process.platform !== "win32") assert.equal(fs.statSync(f).mode & 0o077, 0, "owner-only");
   await page.close(); await stop(); url = await start();
-  const p2 = await ctx.newPage(); await p2.goto(url); await p2.waitForSelector("#island");
+  const p2 = await ctx.newPage(); await p2.goto(url); await p2.waitForSelector(".newtab, .tab");
   const st2 = await p2.evaluate(() => fetch("/api/state").then((r) => r.json()));
   assert.ok(st2.clipboard.enabled && st2.clipboard.items.find((i) => i.text === "first thing I copied")?.pinned);
   await p2.keyboard.press("Control+Shift+V"); await p2.waitForSelector("#clip-off"); await p2.locator("#clip-off").click();
@@ -144,6 +145,20 @@ const until = async (f, what) => { for (let i = 0; i < 100; i++) { const v = awa
   assert.deepEqual(bms.sort(), ["https://developer.mozilla.org/", "https://www.rust-lang.org/"]);
   await p2.click("#import-chrome"); await p2.waitForFunction(() => /Imported 0 bookmarks/.test(document.getElementById("toast").textContent));
   ok("bookmarks import from a Chrome profile (folders flattened, javascript: dropped, no duplicates on re-import)");
+
+  // ---- the pages luno-desktop shows in native windows (window.ipc is recorded; the real windows are tested by scripts/test-desktop) ----
+  const origin = new URL(url).origin, token = new URL(url).searchParams.get("t");
+  const nat = async (q) => { const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(String(e))); await p.addInitScript(() => { window.LUNO_NATIVE = true; window.sent = []; window.ipc = { postMessage: (m) => window.sent.push(m) }; }); await p.goto(`${origin}/native?${q}&t=${token}`); return p; };
+  assert.equal((await ctx.request.get(`${origin}/native?view=island`, { headers: { cookie: "luno_t=wrong" } })).status(), 403, "native pages need the token too");
+  const isl = await nat("view=island&nw=185&nh=32"); await isl.waitForFunction(() => sent.length);
+  const last = () => isl.evaluate(() => sent.at(-1).split(" ").slice(1).map(Number));
+  await until(async () => (await last())[1] === 32, "bar as tall as the notch");
+  await isl.click("#isl-pill"); await until(async () => { const [w, h] = await last(); return w === 428 && h > 150; }, "asks for a bigger window when opened");
+  await isl.waitForTimeout(400); const box = await isl.locator("#isl-panel").boundingBox(); assert.ok(box.y >= 31, "content starts below the camera housing: " + box.y);
+  await isl.click("#isl-clip"); assert.ok(await isl.evaluate(() => sent.includes("clip-toggle"))); await isl.close();
+  const plain = await nat("view=island"); await plain.waitForFunction(() => sent.length); await plain.close();
+  const cw = await nat("view=clip"); await cw.evaluate(() => Island.nativeShow()); await cw.waitForSelector("#clip .clip-box"); await cw.keyboard.press("Escape"); assert.ok(await cw.evaluate(() => sent.includes("clip-hide"))); await cw.close();
+  ok("the native Island page follows the measured notch and asks for its window size; the clipboard page opens and closes its window");
 
   assert.deepEqual(errors, [], "no console errors");
   ok("no console or page errors");

@@ -35,7 +35,7 @@ explicit, revocable permissions.
 > layout/renderer or network stack, so pages open as a *reader view* (text +
 > accessibility outline). What exists is a tested foundation — parsing, the
 > workspace model, the blocker, the AI control plane — and a first UI shell
-> (`luno shell`) served on loopback, **not yet a native window**. Details in
+> (`luno shell`) served on loopback, shown in native windows by `luno-desktop` (tested on Linux only so far). Details in
 > [Status](#status) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Features
@@ -61,7 +61,7 @@ by a lower level. See [docs/AI-SECURITY.md](docs/AI-SECURITY.md).
 ## Architecture
 
 ```
-            luno (app)  ── CLI today, native window shell planned
+            luno (app)  ── CLI + shell; luno-desktop shows it in native windows
                │
    ┌───────────┼──────────────────┐
    │           │                  │
@@ -101,7 +101,7 @@ author so far; the rest are untested until the workflows have run.
 | `luno-linux-x64.tar.gz` | Ubuntu x64 |
 | `luno-linux-arm64.tar.gz` | Ubuntu arm64 |
 
-Each package ships with a `.sha256` file. Binaries are unsigned and not notarized, so macOS Gatekeeper will ask you to approve `Luno.app` (System Settings → Privacy & Security → Open Anyway). `Luno.app` has no icon yet and is a launcher: it starts `luno shell` and opens it in your default browser; it is not a native window.
+Each package ships with a `.sha256` file. Binaries are unsigned and not notarized, so macOS Gatekeeper will ask you to approve `Luno.app` (System Settings → Privacy & Security → Open Anyway). `Luno.app` has no icon yet. It opens luno in its own windows (`luno-desktop`); nobody has run it on a real Mac yet.
 
 ## Build and install
 
@@ -194,7 +194,7 @@ Legend: ✅ working and tested · 🟡 partial · ⛔ not started
 | ✅ | HTML/DOM/CSS core, accessibility tree, URL/origin |
 | ✅ | Blocker engine, workspace model, AI control plane, MCP server |
 | 🟡 | CSS (no inheritance/computed values) |
-| 🟡 | UI shell (web-tech chrome on loopback; no native window, window controls or OS integration), terminal tab (model only), computer-use (authorization only) |
+| 🟡 | UI shell (web-tech chrome on loopback; native windows via `luno-desktop`: browser, Island at the notch, clipboard popup in the tray), terminal tab (model only), computer-use (authorization only) |
 | ⛔ | Networking/TLS, layout and rendering, JavaScript, WebAssembly, media, storage |
 | ⛔ | Extensions, sync, Chrome import, sandboxed processes, signing/notarization |
 

@@ -2,7 +2,7 @@
 
 ```
             ┌──────────────── luno (app) ────────────────┐
-            │  CLI today · native window shell (planned) │
+            │  CLI + shell · luno-desktop (windows)      │
             └───────┬───────────────┬────────────────┬───┘
                     │               │                │
               browser (model)   ai (control plane)   privacy/blocker

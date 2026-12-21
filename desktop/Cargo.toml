@@ -1,0 +1,38 @@
+# The native window layer. Deliberately its own workspace with its own lockfile: it pulls in GUI
+# libraries (GTK/WebKit on Linux, AppKit on macOS, WebView2 on Windows) that the `luno` engine
+# binary must never depend on. Reviewed crates: scripts/third-party-desktop.txt.
+[workspace]
+
+[package]
+name = "luno-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+repository = "https://github.com/pxdns/luno"
+
+[lints.rust]
+unsafe_code = "forbid"
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+tao = "0.38"
+wry = "0.58"
+# ksni = StatusNotifierItem over D-Bus: left-click works and no libappindicator is needed at run time.
+tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
+
+# Already used by tao/wry; needed directly to focus the clipboard popup with a real X11 timestamp.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+gdkx11 = "0.19"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

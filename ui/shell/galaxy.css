@@ -22,3 +22,18 @@
 .gt-hud{position:absolute;left:12px;bottom:12px;padding:6px 10px;background:#000b;border:1px solid #ffffff29;color:#ffffffa0;font-size:11px}
 @media (max-width:640px){.gt-panel{width:auto;left:12px;top:auto;bottom:48px;max-height:42%}.gt-views{display:none}}
 @media (prefers-reduced-motion:reduce){.gt-panel{transition:none}}
+/* Gravity lab (shares the toy overlay) */
+.ol{letter-spacing:.01em;text-transform:none;font-size:13px}
+.ol .gt-btn[aria-pressed="true"]{background:#fff;color:#000}
+.ol .gt-btn[aria-pressed="true"] kbd{color:#000a;border-color:#0005}
+.ol.aiming canvas{cursor:crosshair}
+.ol-scenes{display:grid;gap:1px}
+.ol-scenes .gt-btn{display:flex;justify-content:space-between;text-align:left}
+.ol .gt-panel label{font-size:12px}
+.ol .gt-panel .ol-check{display:flex;gap:8px;align-items:center}
+.ol-check input{accent-color:var(--accent,#fff);margin:0}
+.ol-card{position:absolute;left:12px;bottom:52px;padding:12px;background:#000c;border:1px solid #ffffff29;display:grid;gap:6px;max-width:340px}
+.ol-card[hidden]{display:none}
+.ol-card span{color:#ffffffb0}
+.ol .gt-hud{font-variant-numeric:tabular-nums}
+@media (max-width:640px){.ol .gt-bar{flex-wrap:wrap}.ol .gt-bar kbd{display:none}.ol .gt-panel{max-height:34%}.ol-card{bottom:auto;top:110px}}

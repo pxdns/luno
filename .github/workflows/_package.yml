@@ -37,9 +37,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
+          workspaces: |
+            .
+            desktop
+      - name: Desktop build libraries (Linux only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
       - name: Build (release, locked)
         shell: bash
         run: cargo build --locked --release --target ${{ matrix.target }} -p luno-app
+      - name: Build the native app (release, locked)
+        shell: bash
+        run: cargo build --locked --release --target ${{ matrix.target }} --manifest-path desktop/Cargo.toml
       - name: Smoke test
         if: matrix.smoke
         shell: bash
@@ -59,6 +68,7 @@ jobs:
           test -f "$dmg"
           hdiutil attach "$dmg" -mountpoint /Volumes/LunoCheck -nobrowse -quiet
           test -x /Volumes/LunoCheck/Luno.app/Contents/MacOS/luno-launcher
+          test -x /Volumes/LunoCheck/Luno.app/Contents/MacOS/luno-desktop
           test -L /Volumes/LunoCheck/Applications
           [ "$(readlink /Volumes/LunoCheck/Applications)" = "/Applications" ]
           hdiutil detach /Volumes/LunoCheck -quiet
@@ -68,7 +78,7 @@ jobs:
         run: |
           dotnet tool install --global wix --version 5.0.2
           $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)' | Select-Object -First 1).Matches.Groups[1].Value
-          wix build packaging/windows/luno.wxs -d Version=$v -d ExePath=target/${{ matrix.target }}/release/luno.exe -arch x64 -o dist/luno-windows-x64.msi
+          wix build packaging/windows/luno.wxs -d Version=$v -d ExePath=target/${{ matrix.target }}/release/luno.exe -d DesktopPath=desktop/target/${{ matrix.target }}/release/luno-desktop.exe -d AssetsDir=$PWD/ui/assets -arch x64 -o dist/luno-windows-x64.msi
           $h = (Get-FileHash dist/luno-windows-x64.msi -Algorithm SHA256).Hash.ToLower()
           "$h  luno-windows-x64.msi" | Out-File -Encoding ascii dist/luno-windows-x64.msi.sha256
       - uses: actions/upload-artifact@v4

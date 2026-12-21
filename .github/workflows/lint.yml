@@ -32,6 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/check-policy
-      - run: shellcheck scripts/setup scripts/build scripts/test scripts/run scripts/package scripts/check-policy
+      - run: shellcheck scripts/setup scripts/build scripts/test scripts/run scripts/package scripts/check-policy scripts/build-desktop scripts/run-desktop scripts/test-desktop
       - run: python3 -m py_compile scripts/package.py scripts/bench-compare.py
       - uses: raven-actions/actionlint@v2

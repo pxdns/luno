@@ -1,4 +1,6 @@
 /target
+/desktop/target
+__pycache__
 /dist
 *.swp
 .DS_Store

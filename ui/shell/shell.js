@@ -372,6 +372,7 @@ function closePalette() { $("palette").hidden = true; }
 async function runSearch(q) {
   const seq = ++paletteSeq; const hits = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
   if (seq !== paletteSeq) return;
+  if (/\b(grav|orbit|physic|simul|3d|planet|moon|lab)/i.test(q) && window.GravityLab) hits.unshift({ kind: "lab", id: "gravity", title: "Gravity lab", subtitle: "3D simulation · throw moons, watch orbits" });
   if (/gala|star|toy|particle|black ?hole|space ?toy/i.test(q) && window.GalaxyToy) hits.unshift({ kind: "toy", id: "galaxy", title: "Galaxy toy", subtitle: "Particle galaxy · drag to orbit" });
   hits.unshift(...window.LunoExtras.paletteHits(q));
   paletteHits = hits; paletteSel = 0; renderPalette();
@@ -389,7 +390,7 @@ async function choose(i) {
     if (h.id === "Settings") return openSettings();
     if (h.id === "NewSpace") return ui.spaceDialog();
     await api({ op: "command", name: h.id });
-  } else if (h.kind === "toy") GalaxyToy.open();
+  } else if (h.kind === "toy") GalaxyToy.open(); else if (h.kind === "lab") GravityLab.open();
   else if (h.kind === "tab") await api({ op: "focus", tab: Number(h.id) });
   else if (h.kind === "space") await api({ op: "switch_space", space: Number(h.id) });
   else if (h.kind === "url") { const t = activeTab(); if (t && !t.terminal) await api({ op: "navigate", tab: t.id, url: h.id }); else await api({ op: "new_tab" }); }
@@ -439,6 +440,7 @@ function wire() {
     const mod = e.ctrlKey || e.metaKey; if (!mod || !$("dialog-root").childElementCount === false) return;
     const k = e.key.toLowerCase(), t = activeTab();
     if (k === "g" && e.shiftKey) { e.preventDefault(); GalaxyToy.open(); }
+    else if (k === "o" && e.shiftKey) { e.preventDefault(); GravityLab.open(); }
     else if (k === "j" && e.shiftKey) { e.preventDefault(); Downloads.openTray($("downloads").offsetParent ? $("downloads") : $("omni-icon")); }
     else if (k === "d") { e.preventDefault(); window.LunoExtras.toggleBookmark(); }
     else if (k === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); }
