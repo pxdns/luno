@@ -7,6 +7,7 @@ use luno_ai::permissions::{Capability, Grant, Level, render_prompt};
 use luno_ai::sessions::AgentKind;
 use luno_blocker::{FilterEngine, Request, ResourceType, Verdict};
 use luno_browser::Browser;
+mod shell;
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
@@ -18,6 +19,8 @@ Commands:
   text <file.html>                 Print the visible text of an HTML file
   blocker <list> <url> [--source HOST] [--type script|image|...]
                                    Check a request against a filter list
+  shell [--port N] [--assets DIR] [--config DIR] [file.html...]
+                                   Browser window shell on loopback (open the printed URL)
   mcp [--grant SPEC] [--ttl SECS] [--apps A,B] [--fs-roots P1,P2]
       [--confirm-computer-control] Serve MCP over stdio for ONE agent session.
                                    SPEC: comma list of read | interact | <capability>
@@ -117,6 +120,24 @@ fn read(path: &str) -> Result<String, String> {
 
 fn real_main(args: Vec<String>) -> Result<(), String> {
     match args.first().map(String::as_str) {
+        Some("shell") => {
+            let port = flag(&args, "--port")
+                .map(|p| p.parse::<u16>().map_err(|_| "bad --port".to_string()))
+                .transpose()?
+                .unwrap_or(0);
+            let assets = flag(&args, "--assets").map_or_else(shell::default_assets, Into::into);
+            let mut files = Vec::new();
+            let mut it = args[1..].iter();
+            while let Some(a) = it.next() {
+                if a.starts_with("--") {
+                    it.next(); // flag value
+                } else {
+                    files.push(a.clone());
+                }
+            }
+            let config = flag(&args, "--config").map_or_else(shell::default_config, Into::into);
+            shell::run(port, assets, config, &files)?;
+        }
         Some("version" | "--version" | "-V") => println!("luno {}", env!("CARGO_PKG_VERSION")),
         Some("a11y") => {
             let doc = luno_html::parse(&read(args.get(1).ok_or("usage: luno a11y <file.html>")?)?);

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Drive the real `luno shell` with Playwright against a fresh server.
+# Needs node + playwright (NODE_PATH or local install). Screenshots: SHOTS=dir ./scripts/test-ui
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --locked -p luno-app
+work=$(mktemp -d)
+trap 'kill "${pid:-}" 2>/dev/null || true; rm -rf "$work"' EXIT
+for n in a b c; do
+cat > "$work/$n.html" <<HTML
+<!doctype html><html><head><title>Page $n</title></head><body><h1>Page $n</h1></body></html>
+HTML
+done
+cat > "$work/page.html" <<'HTML'
+<!doctype html><html><head><title>Hello luno</title></head><body><h1>Hello luno</h1><p>This is a <a href="#x">local page</a> rendered as reader view.</p><ul><li>one</li><li>two</li></ul></body></html>
+HTML
+./target/debug/luno shell --config "$work/cfg" "$work/page.html" "$work/a.html" "$work/b.html" "$work/c.html" > "$work/log" 2>&1 &
+pid=$!
+for _ in $(seq 50); do grep -q 'listening' "$work/log" 2>/dev/null && break; sleep 0.1; done
+url=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log")
+[ -n "$url" ] || { cat "$work/log"; exit 1; }
+export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
+WORK="$work" node tests/shell/shell.spec.cjs "$url" "$@"

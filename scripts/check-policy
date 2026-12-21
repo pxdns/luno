@@ -13,7 +13,7 @@ if [ "$members" != "$total" ]; then
   grep '^name = ' Cargo.lock | grep -v '"luno-' >&2 || true
   fail=1
 fi
-if grep -rn --include='*.rs' -E '\bunsafe\b' --exclude-dir=target . | grep -v '^\./target' | grep -vE '^\S+:[0-9]+:\s*(//|\*)' | grep -v 'unsafe_code'; then
+if grep -rn --include='*.rs' -E '\bunsafe([[:space:]]+(fn|impl|trait|extern)\b|[[:space:]]*\{)' --exclude-dir=target . | grep -v '^\./target' | grep -vE '^\S+:[0-9]+:\s*(//|\*)' | grep -v 'unsafe_code'; then
   echo "policy: 'unsafe' found; workspace lint forbids it" >&2
   fail=1
 fi

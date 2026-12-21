@@ -30,7 +30,9 @@ Legend: ✅ implemented + tested · 🟡 partial · ⛔ not started. Test counts
 | Snapshots, workspace save/restore | ✅ | Restore validates referential integrity; corrupt/hostile files rejected. |
 | Command bar (⌘K) | ✅ | Ranked fuzzy search over commands/tabs/Spaces/bookmarks/history/settings. |
 | Built-in terminal tab | 🟡 | Tab kind, guard rails and capability exist. **No PTY or UI yet.** |
-| Native windows, vertical-tab sidebar, compact mode, menus, gestures | ⛔ | UI not started. `ui/assets` holds wallpapers for it. |
+| Browser chrome UI (Space rail, vertical tabs, command bar, split view, settings, themes, glass material) | 🟡 | `luno shell`: web-tech UI served on loopback and driven by the real model; tested with Playwright. Pages show as reader view (no renderer). |
+| Native window, window controls, menus, gestures, OS integration | ⛔ | The shell is not a native window yet; a native host (and a renderer to draw pages) is the next step. |
+| Downloads and Extensions UI | ⛔ | Toolbar buttons open honest empty states; there is no download or extension backend. |
 | Chrome import, sync, WebExtensions | ⛔ | |
 
 ## Privacy

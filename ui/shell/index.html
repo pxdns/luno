@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>luno</title>
+<link rel="icon" type="image/svg+xml" href="/brand/app-icon.svg">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="app">
+  <nav id="rail" aria-label="Spaces">
+    <button id="brand" class="rail-brand" title="luno" aria-label="luno"><img src="/brand/mark-dark.svg" alt="" width="26" height="26"></button>
+    <div id="space-list" class="space-list" role="tablist" aria-orientation="vertical" aria-label="Spaces"></div>
+    <button id="add-space" class="rail-btn" title="New Space" aria-label="New Space"></button>
+    <span class="grow"></span>
+    <button id="open-settings" class="rail-btn" title="Settings (Ctrl+,)" aria-label="Settings"></button>
+  </nav>
+  <aside id="panel" aria-label="Tabs">
+    <header class="space-head">
+      <span id="space-tile" class="space-tile" aria-hidden="true"></span>
+      <div class="space-id"><strong id="space-name"></strong><span id="space-meta" class="meta"></span></div>
+      <button id="space-menu" class="ghost" title="Space options" aria-label="Space options" aria-haspopup="menu"></button>
+    </header>
+    <div id="pinned" class="pinned" role="list" aria-label="Pinned tabs"></div>
+    <div class="sep" role="separator"></div>
+    <button id="new-tab" class="new-tab" title="New tab (Ctrl+T)"></button>
+    <nav id="tabs" class="tabs" aria-label="Tabs"></nav>
+    <footer id="panel-foot" class="panel-foot"></footer>
+  </aside>
+  <main id="main">
+    <header class="toolbar">
+      <button id="collapse" class="tool" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar"></button>
+      <span class="gap"></span>
+      <button id="back" class="tool" title="Back" aria-label="Back"></button>
+      <button id="forward" class="tool" title="Forward" aria-label="Forward"></button>
+      <button id="reload" class="tool" title="Reload" aria-label="Reload"></button>
+      <form id="omni-form" class="omni-form" autocomplete="off">
+        <button type="button" id="omni-icon" class="omni-icon" title="Site information" aria-label="Site information" aria-haspopup="dialog"></button>
+        <input id="omni" type="text" spellcheck="false" aria-label="Address" placeholder="Enter a file path or URL">
+        <kbd class="omni-kbd" aria-hidden="true">Ctrl L</kbd>
+      </form>
+      <button id="cmdk" class="tool" title="Command bar (Ctrl+K)" aria-label="Command bar"></button>
+      <button id="split" class="tool" title="Split view" aria-label="Split view"></button>
+      <button id="downloads" class="tool" title="Downloads" aria-label="Downloads" aria-haspopup="dialog"></button>
+      <button id="extensions" class="tool" title="Extensions" aria-label="Extensions" aria-haspopup="dialog"></button>
+      <button id="blocker" class="tool" title="Content blocker" aria-label="Content blocker" aria-pressed="true"></button>
+      <span class="vsep" aria-hidden="true"></span>
+      <button id="terminal" class="tool" title="New terminal tab" aria-label="New terminal tab"></button>
+    </header>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <section id="content" class="content"></section>
+    <section id="settings" class="settings" hidden aria-label="Settings">
+      <nav class="set-nav" aria-label="Settings sections"><button class="set-nav-item" aria-current="page"></button><button id="close-settings" class="btn" aria-label="Close settings">Done</button></nav>
+      <div id="settings-body" class="set-body"></div>
+    </section>
+  </main>
+</div>
+<div id="palette" class="overlay" hidden role="dialog" aria-modal="true" aria-label="Command bar">
+  <div class="palette-box">
+    <div class="palette-field"><span id="palette-icon" aria-hidden="true"></span><input id="palette-input" type="text" spellcheck="false" placeholder="Search commands, tabs, Spaces, history…" aria-label="Search"></div>
+    <ul id="palette-list" role="listbox"></ul>
+    <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+  </div>
+</div>
+<div id="dialog-root"></div>
+<div id="menu-root"></div>
+<script src="/icons.js"></script>
+<script src="/appearance.js"></script>
+<script src="/shell.js"></script>
+</body>
+</html>

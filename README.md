@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/assets/luno-wordmark.svg" alt="luno" width="260">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/luno-logo-dark.svg">
+  <img src="docs/assets/brand/luno-logo-light.svg" alt="luno" width="320">
+</picture>
 
 **A small, fast, workspace-first browser built on its own engine — with AI control that is permissioned by design.**
 
@@ -28,10 +31,12 @@ workspace UI (vertical tabs, split view, Peek, a command bar), built-in content
 blocking, and an automation API that AI agents and web apps can use only through
 explicit, revocable permissions.
 
-> **Pre-alpha.** luno cannot browse the web yet: there is no window, JavaScript
-> engine, layout/renderer or network stack. What exists is a tested foundation —
-> parsing, the workspace model, the blocker, and the AI control plane — driven
-> from a CLI. Details in [Status](#status) and [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Pre-alpha.** luno cannot browse the web yet: there is no JavaScript engine,
+> layout/renderer or network stack, so pages open as a *reader view* (text +
+> accessibility outline). What exists is a tested foundation — parsing, the
+> workspace model, the blocker, the AI control plane — and a first UI shell
+> (`luno shell`) served on loopback, **not yet a native window**. Details in
+> [Status](#status) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Features
 
@@ -45,6 +50,7 @@ logic without a UI.
 | **Command bar** | Ranked fuzzy search over commands, tabs, Spaces, bookmarks, history *(model)* |
 | **Content blocking** | Adblock/uBlock-syntax network and cosmetic filters, indexed matching |
 | **AI control** | Capability levels 0–4, sessions with expiry and revocation, audit log, a gated automation API, and an MCP server that enforces the same grants |
+| **UI shell** | Space rail with SVG icons, per-Space color/icon/tabs, drag-and-drop tabs/folders/pins/Spaces, ⌘K, split view, glass/solid material, light/dark/system themes with live editing, import/export, per-Space overrides, custom SVG icons *(`luno shell`, web-tech UI on loopback)* |
 | **Terminal** | A terminal tab type with its own capability and guard rails *(no shell backend yet)* |
 
 Permission levels: `0` none · `1` read · `2` interact · `3` sensitive (downloads,
@@ -129,6 +135,7 @@ What the CLI can do now:
 luno a11y page.html                       # accessibility tree of a local file
 luno text page.html                       # visible text
 luno blocker list.txt https://ads.example/x.js --source https://site.example --type script
+luno shell [files...]                     # the browser UI on http://127.0.0.1:<port>/?t=<token>
 luno mcp --grant read                     # MCP server on stdio, read-only agent
 luno mcp --grant interact                 # navigate, click, type; Level 3/4 stay off
 ```
@@ -150,10 +157,12 @@ cargo test -p luno-ai --test host_security   # AI permission/isolation suite
 cargo test -p luno --test cli_e2e            # drives the real binary over MCP
 ```
 
-**Playwright:** there are no Playwright tests yet because luno has no UI to drive.
-UI work will follow the loop *build → drive with Playwright → inspect screenshots →
-iterate*, and Playwright suites will live under `tests/` once a window shell exists.
-Web Platform Tests are likewise not wired up: there is no engine able to run them.
+**UI tests (Playwright):** `./scripts/test-ui` builds luno, starts a fresh `luno shell`
+(temporary config dir) and runs `tests/shell/shell.spec.cjs` in Chromium: Spaces, tabs,
+drag-and-drop, command bar, themes, import/export, glass/solid, accessibility-driven
+selectors. It needs Node and Playwright 1.63 (`npm i -g playwright@1.63.0 && playwright install chromium`).
+`SHOTS=dir ./scripts/test-ui` also writes screenshots. CI runs it as the `ui` job.
+Web Platform Tests are not wired up: there is no engine able to run them.
 
 Benchmarks: `cargo run --release -p luno-bench` prints JSON;
 `scripts/bench-compare.py` compares two runs and fails on regressions.
@@ -165,7 +174,7 @@ Workflows in [`.github/workflows`](.github/workflows):
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | `build` | push to `main` / PR | Build and package all five targets, upload artifacts |
-| `test` | push to `main` / PR | `./scripts/test` on Linux x64/arm64, macOS, Windows |
+| `test` | push to `main` / PR | `./scripts/test` on Linux x64/arm64, macOS, Windows; Playwright UI suite on Linux |
 | `lint` | push to `main` / PR | rustfmt, clippy, policy, shellcheck, actionlint |
 | `security` | push / PR / weekly | AI, isolation and e2e suites, `cargo-audit` |
 | `benchmark` | PR | Base vs. head on the same runner; fails past a threshold |
@@ -183,8 +192,9 @@ Legend: ✅ working and tested · 🟡 partial · ⛔ not started
 |---|---|
 | ✅ | HTML/DOM/CSS core, accessibility tree, URL/origin |
 | ✅ | Blocker engine, workspace model, AI control plane, MCP server |
-| 🟡 | Terminal tab (model only), computer-use (authorization only, no OS backend), CSS (no inheritance/computed values) |
-| ⛔ | Window and UI shell, networking/TLS, layout and rendering, JavaScript, WebAssembly, media, storage |
+| 🟡 | CSS (no inheritance/computed values) |
+| 🟡 | UI shell (web-tech chrome on loopback; no native window, window controls or OS integration), terminal tab (model only), computer-use (authorization only) |
+| ⛔ | Networking/TLS, layout and rendering, JavaScript, WebAssembly, media, storage |
 | ⛔ | Extensions, sync, Chrome import, sandboxed processes, signing/notarization |
 
 Planned order: window shell → networking → layout/paint → JS interpreter → JIT.

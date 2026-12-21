@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="4 4 86 86" role="img" aria-label="luno">
+  <title>luno</title>
+  <g class="mark">
+    <g transform="translate(46 47) rotate(-28)"><path d="M-46 0A46 15 0 0 1 46 0" fill="none" stroke="#E4E7EC" stroke-width="3.2" stroke-linecap="round"/></g>
+    <rect x="16" y="16" width="62" height="58" rx="9" fill="#2B2E35" stroke="#4A4F5A" stroke-width="1.5"/>
+    <circle cx="28" cy="27" r="2.7" fill="#9AA0AB"/><circle cx="37" cy="27" r="2.7" fill="#9AA0AB"/><circle cx="46" cy="27" r="2.7" fill="#9AA0AB"/>
+    <path d="M47 37C48.4 48.4 52.6 52.6 64 54C52.6 55.4 48.4 59.6 47 71C45.6 59.6 41.4 55.4 30 54C41.4 52.6 45.6 48.4 47 37Z" fill="#F1F3F6"/>
+    <g transform="translate(46 47) rotate(-28)"><path d="M46 0A46 15 0 0 1 -46 0" fill="none" stroke="#E4E7EC" stroke-width="3.2" stroke-linecap="round"/></g>
+  </g>
+</svg>

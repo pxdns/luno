@@ -41,3 +41,32 @@ jobs:
   # Not wired up yet (see docs/ROADMAP.md): Web Platform Tests, rendering/layout
   # tests, networking/storage/WASM/JS tests. Those subsystems do not exist yet, so
   # there is deliberately no placeholder job pretending to run them.
+
+  ui:
+    name: ui (playwright, linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned toolchain
+        id: tc
+        run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.tc.outputs.channel }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright (pinned) and Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          playwright install --with-deps chromium
+      - name: Drive the real `luno shell`
+        run: mkdir -p "$SHOTS" && ./scripts/test-ui
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
