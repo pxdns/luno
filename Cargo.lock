@@ -124,3 +124,10 @@ dependencies = [
 [[package]]
 name = "luno-security"
 version = "0.1.0"
+
+[[package]]
+name = "luno-tls"
+version = "0.1.0"
+dependencies = [
+ "luno-crypto",
+]

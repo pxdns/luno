@@ -8,6 +8,7 @@ members = [
   "engine/crypto",
   "engine/layout",
   "engine/networking",
+  "engine/tls",
   "engine/rendering",
   "engine/security",
   "engine/accessibility",
