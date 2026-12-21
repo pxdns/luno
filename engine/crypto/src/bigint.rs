@@ -40,6 +40,15 @@ impl Big {
             self.0.pop();
         }
     }
+    /// self - o; requires self >= o.
+    pub fn sub(&self, o: &Big) -> Big {
+        let mut r = self.0.clone();
+        let borrow = sub_in_place(&mut r, &o.0);
+        assert!(!borrow, "Big::sub underflow");
+        let mut r = Big(r);
+        r.trim();
+        r
+    }
     pub fn is_zero(&self) -> bool {
         self.0.iter().all(|&x| x == 0)
     }
@@ -134,6 +143,65 @@ impl Mont {
             n0inv: inv.wrapping_neg(),
             r2: x,
         })
+    }
+
+    pub fn len(&self) -> usize {
+        self.n.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        false
+    }
+    pub fn modulus(&self) -> Big {
+        Big(self.n.clone())
+    }
+    /// Into Montgomery form; requires x < n.
+    pub fn enc(&self, x: &Big) -> Vec<u32> {
+        let mut v = x.0.clone();
+        v.resize(self.n.len(), 0);
+        self.mul(&v, &self.r2)
+    }
+    pub fn dec(&self, x: &[u32]) -> Big {
+        let mut one = vec![0u32; self.n.len()];
+        one[0] = 1;
+        let mut r = Big(self.mul(x, &one));
+        r.trim();
+        r
+    }
+    pub fn one(&self) -> Vec<u32> {
+        self.enc(&Big(vec![1]))
+    }
+    pub fn mmul(&self, a: &[u32], b: &[u32]) -> Vec<u32> {
+        self.mul(a, b)
+    }
+    pub fn madd(&self, a: &[u32], b: &[u32]) -> Vec<u32> {
+        let len = self.n.len();
+        let mut r = vec![0u32; len + 1];
+        let mut c = 0u64;
+        for i in 0..len {
+            let s = a[i] as u64 + b[i] as u64 + c;
+            r[i] = s as u32;
+            c = s >> 32;
+        }
+        r[len] = c as u32;
+        let mut nn = self.n.clone();
+        nn.push(0);
+        if ge(&r, &nn) {
+            sub_in_place(&mut r, &nn);
+        }
+        r.truncate(len);
+        r
+    }
+    pub fn msub(&self, a: &[u32], b: &[u32]) -> Vec<u32> {
+        let mut r = a.to_vec();
+        if sub_in_place(&mut r, b) {
+            let mut c = 0u64;
+            for i in 0..r.len() {
+                let s = r[i] as u64 + self.n[i] as u64 + c;
+                r[i] = s as u32;
+                c = s >> 32;
+            }
+        }
+        r
     }
 
     fn mul(&self, a: &[u32], b: &[u32]) -> Vec<u32> {

@@ -10,6 +10,7 @@
 pub mod aes;
 pub mod bigint;
 pub mod der;
+pub mod ecdsa;
 pub mod hash;
 pub mod rsa;
 pub mod x25519;
