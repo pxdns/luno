@@ -338,12 +338,14 @@ function renderView(tab, v, s) {
     const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
     tick(); const iv = setInterval(() => { if (!clock.isConnected) clearInterval(iv); else tick(); }, 10000);
     const input = el("input", { type: "text", placeholder: "Search or enter a file path", "aria-label": "Open", spellcheck: "false", autocomplete: "off" });
+    const X = window.LunoExtras, NT = Appearance.A.newtab;
     const form = el("form", { onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) api({ op: "navigate", tab: tab.id, url: input.value }); } }, input);
-    const nt = el("div", { class: `newtab ${src ? "" : "plain"}` }, el("div", {}, clock, el("div", { class: "hint" }, ic(s.icon, 15), s.name), form));
+    const nt = el("div", { class: `newtab ${src ? "" : "plain"}` }, el("div", { class: "nt-main" }, NT.clock ? clock : "", el("div", { class: "hint" }, ic(s.icon, 15), s.name), form, X.tiles(tab)), X.customizeButton());
     if (src) {
-      nt.style.backgroundImage = `url(/assets/${src}.jpg)`;
+      const url = Appearance.wpUrl(src);
+      nt.style.backgroundImage = `url(${url})`;
       const min = Appearance.A.wallpaper.dim; nt.style.setProperty("--dim-a", Math.max(min, 0.3));
-      Appearance.avgLum(`/assets/${src}.jpg`).then((L) => nt.style.setProperty("--dim-a", Math.max(min, Appearance.requiredDim(L)))).catch(() => {});
+      Appearance.avgLum(url).then((L) => nt.style.setProperty("--dim-a", Math.max(min, Appearance.requiredDim(L)))).catch(() => {});
     }
     return nt;
   }
@@ -362,13 +364,14 @@ function closeSettings() { settingsOpen = false; if (Appearance.draft) { Appeara
 
 // ---------- command bar ----------
 let paletteHits = [], paletteSel = 0, paletteSeq = 0;
-const kindIcon = { toy: "sparkle", command: "command", tab: "file", space: "grid", url: "globe", setting: "gear" };
+const kindIcon = { action: "sparkle", toy: "sparkle", command: "command", tab: "file", space: "grid", url: "globe", setting: "gear" };
 async function openPalette() { $("palette").hidden = false; $("palette-input").value = ""; await runSearch(""); $("palette-input").focus(); }
 function closePalette() { $("palette").hidden = true; }
 async function runSearch(q) {
   const seq = ++paletteSeq; const hits = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
   if (seq !== paletteSeq) return;
   if (/gala|star|toy|particle|black ?hole|space ?toy/i.test(q) && window.GalaxyToy) hits.unshift({ kind: "toy", id: "galaxy", title: "Galaxy toy", subtitle: "Particle galaxy · drag to orbit" });
+  hits.unshift(...window.LunoExtras.paletteHits(q));
   paletteHits = hits; paletteSel = 0; renderPalette();
 }
 function renderPalette() {
@@ -379,6 +382,7 @@ function renderPalette() {
 }
 async function choose(i) {
   const h = paletteHits[i]; if (!h) return; closePalette();
+  if (h.run) return h.run();
   if (h.kind === "command") {
     if (h.id === "Settings") return openSettings();
     if (h.id === "NewSpace") return ui.spaceDialog();
@@ -433,6 +437,7 @@ function wire() {
     const mod = e.ctrlKey || e.metaKey; if (!mod || !$("dialog-root").childElementCount === false) return;
     const k = e.key.toLowerCase(), t = activeTab();
     if (k === "g" && e.shiftKey) { e.preventDefault(); GalaxyToy.open(); }
+    else if (k === "d") { e.preventDefault(); window.LunoExtras.toggleBookmark(); }
     else if (k === "k") { e.preventDefault(); $("palette").hidden ? openPalette() : closePalette(); }
     else if (k === "t") { e.preventDefault(); api({ op: "new_tab" }); }
     else if (k === "w" && t) { e.preventDefault(); api({ op: "close", tab: t.id }); }
@@ -444,5 +449,5 @@ function wire() {
   document.addEventListener("keyup", (e) => { if (e.key === "Alt") $("app").classList.remove("show-nums"); });
 }
 
-window.Luno = { el, state: () => S, space, op: api, render, toast, ui };
-(async () => { wire(); await Appearance.load(); await refresh(); })();
+window.Luno = { el, state: () => S, space, op: api, render, toast, ui, openSettings };
+(async () => { wire(); await Appearance.load(); await refresh(); window.LunoExtras.maybeTour(); })();

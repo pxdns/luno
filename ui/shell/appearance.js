@@ -43,7 +43,7 @@ const PRESETS = [
 ];
 
 // ---------- store ----------
-const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.3, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [], galaxy: null });
+const DEFAULTS = () => ({ version: 1, mode: "system", material: "glass", glass: 0.5, tint: 0.3, theme: "luno", themes: [], wallpaper: { kind: "auto", name: "", dim: 0.3, blur: 0 }, spaceOverrides: {}, icons: { folder: "folder", cmdk: "command", split: "split", blocker: "shield", terminal: "terminal", settings: "gear", newtab: "plus" }, customIcons: [], galaxy: null, ...window.LunoExtras.defaults() });
 const Appearance = {
   A: DEFAULTS(), draft: null, mq: window.matchMedia("(prefers-color-scheme: dark)"),
   rt: window.matchMedia("(prefers-reduced-transparency: reduce)"), hc: window.matchMedia("(prefers-contrast: more)"),
@@ -62,6 +62,7 @@ const Appearance = {
     a.themes = (Array.isArray(j.themes) ? j.themes : []).filter((t) => t && typeof t.id === "string" && PALETTE_KEYS.every((k) => hexRe.test(t.dark?.[k] || "") && hexRe.test(t.light?.[k] || ""))).map((t) => ({ id: String(t.id).slice(0, 40), name: String(t.name || "Theme").slice(0, 40), dark: pick(t.dark), light: pick(t.light) }));
     a.customIcons = (Array.isArray(j.customIcons) ? j.customIcons : []).map((c) => { const r = sanitizeSvg(c && c.svg); return r.ok ? { id: String(c.id).slice(0, 24).replace(/[^\w-]/g, ""), name: String(c.name || "Icon").slice(0, 30), svg: c.svg, spec: r.spec } : null; }).filter(Boolean);
     a.galaxy = j.galaxy && typeof j.galaxy === "object" && window.LunoGalaxy ? window.LunoGalaxy.sanitize(j.galaxy) : null;
+    Object.assign(a, window.LunoExtras.sanitize(j));
     a.icons = { ...d.icons, ...(j.icons || {}) };
     a.wallpaper = { ...d.wallpaper, ...(j.wallpaper || {}) };
     a.spaceOverrides = j.spaceOverrides && typeof j.spaceOverrides === "object" ? j.spaceOverrides : {};
@@ -129,12 +130,13 @@ const Appearance = {
     root.style.colorScheme = this.scheme();
     root.dataset.scheme = this.scheme();
     this.favicon();
+    window.LunoExtras.applyFonts();
   },
   backdropSrc(space) {
     const S = window.Luno && window.Luno.state && window.Luno.state();
     if (!S || !space || !this.glass()) return null;
     const w = this.wallpaperFor(space, S);
-    return w ? `/assets/${w}.jpg` : null;
+    return w ? this.wpUrl(w) : null;
   },
   // The wallpaper, pre-blurred once, sits behind the rail/sidebar/toolbar. Tints are translucent
   // so it shows through subtly; no per-element backdrop-filter is needed for the chrome.
@@ -171,6 +173,8 @@ const Appearance = {
   },
   // dim needed so white text keeps >= 4.5:1 over the average image luminance
   requiredDim(L) { return L > 0.183 ? Math.min(0.85, 1 - 0.183 / L) : 0; },
+  // Bundled photos are "newtab/x" or "backgrounds/x" (served as .jpg); uploads are "images/<hash>.<ext>".
+  wpUrl(name) { return name.startsWith("images/") ? `/uploads/${name}` : `/assets/${name}.jpg`; },
   wallpaperFor(space, S) {
     const w = this.A.wallpaper;
     if (w.kind === "none") return null;
@@ -281,15 +285,17 @@ function renderAppearance(root) {
 
   // wallpaper
   const w = A.wallpaper, wp = h("div", { class: "wall" });
-  const choice = (label, kind, name) => { const on = w.kind === kind && (kind !== "image" || w.name === name); const b = h("button", { type: "button", class: "wall-item", "aria-pressed": String(on), "data-kind": kind, title: label, onclick: () => { A.wallpaper = { ...w, kind, name: name || "" }; commit(); rerender(); } }, name ? h("img", { src: `/assets/${name}.jpg`, loading: "lazy", alt: "" }) : h("span", {}, kind === "none" ? "None" : "Auto")); return b; };
+  const choice = (label, kind, name) => { const on = w.kind === kind && (kind !== "image" || w.name === name); const b = h("button", { type: "button", class: "wall-item", "aria-pressed": String(on), "data-kind": kind, title: label, onclick: () => { A.wallpaper = { ...w, kind, name: name || "" }; commit(); rerender(); } }, name ? h("img", { src: Appearance.wpUrl(name), loading: "lazy", alt: "" }) : h("span", {}, kind === "none" ? "None" : "Auto")); return b; };
   wp.append(choice("None", "none"), choice("Auto — a different photo per Space", "auto"));
   for (const n of S.wallpapers) wp.append(choice(n, "image", "newtab/" + n));
   for (const n of S.photos) wp.append(choice(n, "image", "backgrounds/" + n));
+  for (const im of A.newtab.images) wp.append(choice(im.name, "image", im.file));
+  wp.append(h("button", { type: "button", class: "wall-item wall-upload", id: "wall-upload", title: "Upload an image", onclick: () => $("wall-file").click() }, "Upload…"), h("input", { type: "file", id: "wall-file", hidden: "", accept: "image/png,image/jpeg,image/webp,image/gif", "aria-label": "Upload wallpaper", onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; window.LunoExtras.addImage(f, rerender); } }));
   const dim = h("input", { type: "range", min: "0", max: "80", value: String(Math.round(w.dim * 100)), id: "dim", "aria-label": "Minimum dimming", oninput: (e) => { A.wallpaper.dim = e.target.value / 100; dimOut.textContent = e.target.value + "%"; L.render(true); }, onchange: () => persist() });
   const dimOut = h("output", { for: "dim" }, Math.round(w.dim * 100) + "%");
   const note = h("p", { class: "dim small", id: "wall-note" }, "");
   const spc = L.space();
-  Appearance.wallpaperFor(spc, S) && Appearance.avgLum("/assets/" + Appearance.wallpaperFor(spc, S) + ".jpg").then((lum) => { const req = Appearance.requiredDim(lum); note.textContent = req > w.dim + 0.005 ? `This photo is bright: auto-dimmed to ${Math.round(req * 100)}% so New Tab text stays readable (4.5:1).` : "Text contrast on this photo already meets 4.5:1."; }).catch(() => {});
+  Appearance.wallpaperFor(spc, S) && Appearance.avgLum(Appearance.wpUrl(Appearance.wallpaperFor(spc, S))).then((lum) => { const req = Appearance.requiredDim(lum); note.textContent = req > w.dim + 0.005 ? `This photo is bright: auto-dimmed to ${Math.round(req * 100)}% so New Tab text stays readable (4.5:1).` : "Text contrast on this photo already meets 4.5:1."; }).catch(() => {});
   root.append(section("Wallpaper", "Shown on the New Tab page. Dimming is raised automatically when a photo would make text hard to read.", wp, h("div", { class: "slider" }, h("label", { for: "dim" }, "Minimum dim"), dim, dimOut), note));
 
   // spaces
@@ -315,6 +321,8 @@ function renderAppearance(root) {
   for (const [k, label] of slots) ic.append(h("div", { class: "icon-row", "data-slot": k }, h("span", {}, label), h("button", { type: "button", class: "icon-tile", "aria-label": `Icon for ${label}`, onclick: (e) => L.ui.iconPicker(e.currentTarget, A.icons[k], (ref) => { A.icons[k] = ref; commit(); rerender(); }) }, mkIcon(A.icons[k], 18))));
   const cust = h("div", { class: "customs" });
   for (const c of A.customIcons) cust.append(h("div", { class: "custom-icon" }, h("span", { class: "icon-tile" }, customIcon(c.spec, 18)), h("span", { class: "nm" }, c.name), h("button", { type: "button", class: "btn", "aria-label": `Remove ${c.name}`, onclick: () => { A.customIcons = A.customIcons.filter((x) => x !== c); for (const key of Object.keys(A.icons)) if (A.icons[key] === "custom:" + c.id) A.icons[key] = DEFAULTS().icons[key]; commit(); rerender(); } }, "Remove")));
+  const ctx = { section, rerender };
+  root.append(window.LunoExtras.fontsSection(ctx), window.LunoExtras.newTabSection(ctx));
   root.append(section("Galaxy toy", "A particle galaxy with a black hole. Drag to orbit, scroll to zoom, hover to pull stars. Your settings are remembered.", h("div", { class: "row-actions" }, btn("Open galaxy toy", () => window.GalaxyToy.open()), h("span", { class: "dim small" }, `Shortcut: ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}+Shift+G`))));
   root.append(section("Icons", "One built-in set across the browser. Add your own SVG shapes (monochrome, max 8 KB).", ic, h("div", { class: "row-actions" }, btn("Add custom SVG…", () => L.ui.svgDialog(() => { commit(); rerender(); })), h("span", { class: "dim small" }, `${A.customIcons.length} custom`)), cust,
     h("div", { class: "brand-row" }, h("img", { src: "/brand/app-icon.svg", width: "36", height: "36", alt: "" }), h("div", {}, h("strong", {}, "Browser icon"), h("p", { class: "dim small" }, "The luno mark is used for the tab icon and sidebar. Replacing the app icon will come with packaging.")))));

@@ -14,6 +14,8 @@ done
 cat > "$work/page.html" <<'HTML'
 <!doctype html><html><head><title>Hello luno</title></head><body><h1>Hello luno</h1><p>This is a <a href="#x">local page</a> rendered as reader view.</p><ul><li>one</li><li>two</li></ul></body></html>
 HTML
+# The first-launch tutorial would cover the UI; features.spec.cjs tests it on a fresh config.
+mkdir -p "$work/cfg" && echo '{"version":1,"onboarding":{"done":true}}' > "$work/cfg/appearance.json"
 ./target/debug/luno shell --config "$work/cfg" "$work/page.html" "$work/a.html" "$work/b.html" "$work/c.html" > "$work/log" 2>&1 &
 pid=$!
 for _ in $(seq 50); do grep -q 'listening' "$work/log" 2>/dev/null && break; sleep 0.1; done
@@ -28,3 +30,10 @@ pid=$!
 for _ in $(seq 50); do grep -q 'listening' "$work/log2" 2>/dev/null && break; sleep 0.1; done
 url2=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log2")
 node tests/shell/persistence.spec.cjs "$url2"
+# fresh config: first-launch tutorial, fonts, uploads, New Tab
+kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+./target/debug/luno shell --config "$work/cfg-fresh" > "$work/log3" 2>&1 &
+pid=$!
+for _ in $(seq 50); do grep -q 'listening' "$work/log3" 2>/dev/null && break; sleep 0.1; done
+url3=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log3")
+WORK="$work" node tests/shell/features.spec.cjs "$url3"

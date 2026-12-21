@@ -22,10 +22,16 @@ const INDEX: &str = include_str!("../../ui/shell/index.html");
 const CSS: &str = include_str!("../../ui/shell/shell.css");
 const JS: &str = include_str!("../../ui/shell/shell.js");
 const MAX_BODY: usize = 300 * 1024;
+/// Largest request body accepted at all; only `/api/upload` may exceed `MAX_BODY`.
+const MAX_UPLOAD: usize = 8 * 1024 * 1024;
+const MAX_FONT: usize = 4 * 1024 * 1024;
+const MAX_UPLOAD_FILES: usize = 300;
 const MAX_APPEARANCE: usize = 256 * 1024;
 const GALAXY_JS: &str = include_str!("../../site/assets/galaxy.js");
 const GALAXY_UI_JS: &str = include_str!("../../ui/shell/galaxy-ui.js");
 const GALAXY_CSS: &str = include_str!("../../ui/shell/galaxy.css");
+const EXTRAS_JS: &str = include_str!("../../ui/shell/extras.js");
+const EXTRAS_CSS: &str = include_str!("../../ui/shell/extras.css");
 const ICONS_JS: &str = include_str!("../../ui/shell/icons.js");
 const APPEARANCE_JS: &str = include_str!("../../ui/shell/appearance.js");
 const APPEARANCE_CSS: &str = include_str!("../../ui/shell/appearance.css");
@@ -156,7 +162,7 @@ fn read_req(s: &mut TcpStream, token: &str) -> Option<Req> {
             _ => {}
         }
     }
-    if len > MAX_BODY {
+    if len > MAX_UPLOAD {
         return None;
     }
     let mut body = buf[end..].to_vec();
@@ -193,12 +199,76 @@ fn respond(s: &mut TcpStream, code: u16, ctype: &str, extra: &str, body: &[u8]) 
     let head = format!(
         "HTTP/1.1 {code} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n\
-         Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'\r\n\
+         Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; \
+         style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; \
+         connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; frame-ancestors 'none'\r\n\
          Connection: close\r\n{extra}\r\n",
         body.len()
     );
     let _ = s.write_all(head.as_bytes());
     let _ = s.write_all(body);
+}
+
+/// Returns `(extension, mime)` when `bytes` start with a signature allowed for `kind`.
+fn sniff(kind: &str, b: &[u8]) -> Option<(&'static str, &'static str)> {
+    if kind == "font" {
+        return match b.get(..4)? {
+            b"wOF2" => Some(("woff2", "font/woff2")),
+            b"wOFF" => Some(("woff", "font/woff")),
+            b"OTTO" => Some(("otf", "font/otf")),
+            [0, 1, 0, 0] | b"true" => Some(("ttf", "font/ttf")),
+            _ => None,
+        };
+    }
+    if b.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        Some(("png", "image/png"))
+    } else if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(("jpg", "image/jpeg"))
+    } else if b.len() > 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
+        Some(("webp", "image/webp"))
+    } else if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") {
+        Some(("gif", "image/gif"))
+    } else {
+        None
+    }
+}
+
+fn mime_for(ext: &str) -> &'static str {
+    match ext {
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "png" => "image/png",
+        "jpg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        _ => "application/octet-stream",
+    }
+}
+
+fn fnv1a64(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// Maps `fonts/<16 hex>.<ext>` or `images/...` to a file under `<config>/uploads`.
+/// Anything else (traversal, other extensions, odd names) is rejected.
+fn upload_path(config: &std::path::Path, rel: &str) -> Option<PathBuf> {
+    let (dir, name) = rel.split_once('/')?;
+    let (stem, ext) = name.split_once('.')?;
+    let ok_ext = match dir {
+        "fonts" => matches!(ext, "woff2" | "woff" | "ttf" | "otf"),
+        "images" => matches!(ext, "png" | "jpg" | "webp" | "gif"),
+        _ => false,
+    };
+    (ok_ext
+        && stem.len() == 16
+        && stem
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
+    .then(|| config.join("uploads").join(dir).join(name))
 }
 
 fn url_decode(s: &str) -> String {
@@ -301,6 +371,10 @@ impl Shell {
             respond(&mut s, 403, "text/plain", "", b"forbidden");
             return None;
         }
+        if r.body.len() > MAX_BODY && r.path != "/api/upload" {
+            respond(&mut s, 400, "text/plain", "", b"body too large");
+            return None;
+        }
         match (r.method.as_str(), r.path.as_str()) {
             ("GET", "/shell.css") => respond(&mut s, 200, "text/css", "", CSS.as_bytes()),
             ("GET", "/shell.js") => respond(&mut s, 200, "text/javascript", "", JS.as_bytes()),
@@ -309,6 +383,46 @@ impl Shell {
             }
             ("GET", "/galaxy-ui.js") => {
                 respond(&mut s, 200, "text/javascript", "", GALAXY_UI_JS.as_bytes())
+            }
+            ("GET", "/extras.js") => {
+                respond(&mut s, 200, "text/javascript", "", EXTRAS_JS.as_bytes())
+            }
+            ("GET", "/extras.css") => respond(&mut s, 200, "text/css", "", EXTRAS_CSS.as_bytes()),
+            ("GET", p) if p.starts_with("/uploads/") => self.serve_upload(&mut s, &p[9..]),
+            ("POST", "/api/upload") | ("POST", "/api/upload/delete") if !r.custom => {
+                respond(&mut s, 403, "text/plain", "", b"missing X-Luno header");
+                return None;
+            }
+            ("POST", "/api/upload") => {
+                let kind = r
+                    .query
+                    .split('&')
+                    .find_map(|p| p.strip_prefix("kind="))
+                    .unwrap_or("");
+                let (code, j) = match self.save_upload(kind, &r.body) {
+                    Ok(f) => (200, Json::obj([("file", Json::Str(f))])),
+                    Err(e) => (400, Json::obj([("error", Json::Str(e))])),
+                };
+                respond(
+                    &mut s,
+                    code,
+                    "application/json",
+                    "",
+                    j.to_string().as_bytes(),
+                );
+            }
+            ("POST", "/api/upload/delete") => {
+                let (code, j) = match self.delete_upload(&r.body) {
+                    Ok(()) => (200, Json::obj([("ok", true.into())])),
+                    Err(e) => (400, Json::obj([("error", Json::Str(e))])),
+                };
+                respond(
+                    &mut s,
+                    code,
+                    "application/json",
+                    "",
+                    j.to_string().as_bytes(),
+                );
             }
             ("GET", "/galaxy.css") => respond(&mut s, 200, "text/css", "", GALAXY_CSS.as_bytes()),
             ("GET", "/icons.js") => {
@@ -411,6 +525,68 @@ impl Shell {
         let tmp = self.config.join("appearance.json.tmp");
         std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, self.config.join("appearance.json")).map_err(|e| e.to_string())
+    }
+
+    /// Stores an uploaded font or image under `<config>/uploads/<fonts|images>/`.
+    /// The type comes from the file's magic bytes, never from its name, and the
+    /// stored name is a content hash, so the client chooses no path.
+    fn save_upload(&self, kind: &str, body: &[u8]) -> Result<String, String> {
+        let (dir, limit) = match kind {
+            "font" => ("fonts", MAX_FONT),
+            "image" => ("images", MAX_UPLOAD),
+            _ => return Err("kind must be font or image".into()),
+        };
+        if body.is_empty() || body.len() > limit {
+            return Err(format!(
+                "file must be between 1 byte and {} MB",
+                limit >> 20
+            ));
+        }
+        let (ext, _) = sniff(kind, body).ok_or_else(|| {
+            if kind == "font" {
+                "not a font file (expected WOFF2, WOFF, TTF or OTF)".to_string()
+            } else {
+                "not an image file (expected PNG, JPEG, WebP or GIF)".to_string()
+            }
+        })?;
+        let folder = self.config.join("uploads").join(dir);
+        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        let name = format!("{:016x}.{ext}", fnv1a64(body));
+        let path = folder.join(&name);
+        if !path.exists() {
+            let count = std::fs::read_dir(&folder).map_or(0, |d| d.count());
+            if count >= MAX_UPLOAD_FILES {
+                return Err("too many uploaded files; remove some first".into());
+            }
+            let tmp = folder.join(format!("{name}.tmp"));
+            std::fs::write(&tmp, body).map_err(|e| e.to_string())?;
+            std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        }
+        Ok(format!("{dir}/{name}"))
+    }
+
+    fn delete_upload(&self, body: &[u8]) -> Result<(), String> {
+        let text = std::str::from_utf8(body).map_err(|_| "not UTF-8".to_string())?;
+        let j = Json::parse(text).map_err(|e| e.to_string())?;
+        let rel = j.str_field("file").ok_or("missing file")?;
+        let path = upload_path(&self.config, rel).ok_or("bad file name")?;
+        match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn serve_upload(&self, s: &mut TcpStream, rel: &str) {
+        let Some(path) = upload_path(&self.config, rel) else {
+            return respond(s, 404, "text/plain", "", b"not found");
+        };
+        let ext = rel.rsplit('.').next().unwrap_or("");
+        let mime = mime_for(ext);
+        match std::fs::read(path) {
+            Ok(b) => respond(s, 200, mime, "", &b),
+            Err(_) => respond(s, 404, "text/plain", "", b"not found"),
+        }
     }
 
     fn serve_asset(&self, s: &mut TcpStream, rel: &str) {
@@ -961,4 +1137,67 @@ pub fn default_assets() -> PathBuf {
         }
     }
     cwd.to_path_buf()
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::*;
+
+    #[test]
+    fn fonts_are_recognised_by_signature_not_name() {
+        assert_eq!(
+            sniff("font", b"wOF2\0\0\0\0"),
+            Some(("woff2", "font/woff2"))
+        );
+        assert_eq!(sniff("font", b"wOFF\0\0\0\0"), Some(("woff", "font/woff")));
+        assert_eq!(sniff("font", &[0, 1, 0, 0, 0]), Some(("ttf", "font/ttf")));
+        assert_eq!(sniff("font", b"OTTO\0"), Some(("otf", "font/otf")));
+        assert_eq!(sniff("font", b"<svg xmlns"), None);
+        assert_eq!(
+            sniff("font", b"\x89PNG\r\n\x1a\n"),
+            None,
+            "an image is not a font"
+        );
+        assert_eq!(sniff("font", b"ab"), None);
+    }
+
+    #[test]
+    fn images_exclude_svg_and_html() {
+        assert!(sniff("image", b"\x89PNG\r\n\x1a\nrest").is_some());
+        assert!(sniff("image", &[0xFF, 0xD8, 0xFF, 0xE0]).is_some());
+        assert!(sniff("image", b"RIFF\0\0\0\0WEBPVP8 ").is_some());
+        assert!(sniff("image", b"GIF89a....").is_some());
+        assert_eq!(sniff("image", b"<svg onload=alert(1)>"), None);
+        assert_eq!(sniff("image", b"<!doctype html>"), None);
+        assert_eq!(sniff("image", b"wOF2...."), None, "a font is not an image");
+    }
+
+    #[test]
+    fn upload_paths_cannot_escape() {
+        let c = Path::new("/cfg");
+        assert_eq!(
+            upload_path(c, "fonts/0123456789abcdef.woff2"),
+            Some(PathBuf::from("/cfg/uploads/fonts/0123456789abcdef.woff2"))
+        );
+        for bad in [
+            "fonts/../appearance.json",
+            "fonts/0123456789abcdef.html",
+            "fonts/0123456789ABCDEF.woff2",
+            "fonts/short.woff2",
+            "images/0123456789abcdef.woff2",
+            "other/0123456789abcdef.png",
+            "fonts/0123456789abcdef.woff2/../x",
+            "/etc/passwd",
+            "fonts/",
+            "",
+        ] {
+            assert_eq!(upload_path(c, bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn content_hash_is_stable() {
+        assert_eq!(fnv1a64(b""), 0xcbf2_9ce4_8422_2325);
+        assert_eq!(fnv1a64(b"a"), 0xaf63_dc4c_8601_ec8c);
+    }
 }
