@@ -1,217 +1,87 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/luno-logo-dark.svg">
-  <img src="docs/assets/brand/luno-logo-light.svg" alt="luno" width="320">
-</picture>
+<img src="fork/brand/logo.svg" alt="" width="132">
 
-**A small, fast, workspace-first browser built on its own engine — with AI control that is permissioned by design.**
+# luno
+
+**The calm browser.** Your tabs in Spaces, ads gone from the start, and a sky behind every new tab.
+
+[Website](https://thebrowserluno.vercel.app) · [Downloads](https://github.com/pxdns/luno/releases) · [Build it](#build-it) · [Licences](fork/NOTICE.md)
 
 [![build](https://github.com/pxdns/luno/actions/workflows/build.yml/badge.svg)](https://github.com/pxdns/luno/actions/workflows/build.yml)
 [![test](https://github.com/pxdns/luno/actions/workflows/test.yml/badge.svg)](https://github.com/pxdns/luno/actions/workflows/test.yml)
-[![lint](https://github.com/pxdns/luno/actions/workflows/lint.yml/badge.svg)](https://github.com/pxdns/luno/actions/workflows/lint.yml)
-[![security](https://github.com/pxdns/luno/actions/workflows/security.yml/badge.svg)](https://github.com/pxdns/luno/actions/workflows/security.yml)
-![version](https://img.shields.io/badge/version-0.1.0-informational)
-![status](https://img.shields.io/badge/status-pre--alpha-orange)
-![rust](https://img.shields.io/badge/rust-1.97-b7410e?logo=rust&logoColor=white)
-![platforms](https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
-[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE-MIT)
 
-[Status](#status) · [Features](#features) · [Architecture](#architecture) · [Install](#build-and-install) · [Development](#development) · [Testing](#testing) · [CI](#ci) · [Contributing](#contributing)
+<img src="site/assets/app/newtab-day.webp" alt="A new tab in luno: a photographed sky, the sleeping pangolin and the time" width="820">
 
 </div>
 
----
+luno is a modified version of [Zen Browser](https://github.com/zen-browser/desktop), which is built on Mozilla
+Firefox and its Gecko engine. It is not made, endorsed or supported by either project.
 
-## Overview
+## What is in it
 
-luno aims to be a native desktop browser that is **not** Electron, Chromium or a
-wrapper around Blink/Gecko/WebKit. The goal is a compact engine, a Spaces-based
-workspace UI (vertical tabs, split view, Peek, a command bar), built-in content
-blocking, and an automation API that AI agents and web apps can use only through
-explicit, revocable permissions.
+- **Spaces** for the parts of your life, each with its own tabs, colours and download folder. Save one, put one away, or lock it.
+- **uBlock Origin**, on from the start, as its author published it.
+- **Chrome extensions** from the Chrome Web Store. Many work; some depend on things only Chrome has.
+- **A terminal in a tab**, at `luno://terminal`.
+- **An island** for what is playing, and a clipboard history, both off your pages.
+- **Take a break**: sound and a slow breath, at `luno://break`.
+- **AI control** through MCP, off until you turn it on, asking you each time an assistant connects.
+- **Your own look**: the colour wheel, your picture on the new tab, your fonts.
 
-> **Pre-alpha.** luno cannot browse the web yet: there is no JavaScript engine,
-> layout/renderer or network stack, so pages open as a *reader view* (text +
-> accessibility outline). What exists is a tested foundation — parsing, the
-> workspace model, the blocker, the AI control plane — and a first UI shell
-> (`luno shell`) served on loopback, shown in native windows by `luno-desktop` (tested on Linux only so far). Details in
-> [Status](#status) and [docs/ROADMAP.md](docs/ROADMAP.md).
+Things to know: locking a Space hides its tabs but does not encrypt them. Google does not let other browsers use Chrome Sync,
+so luno copies from the Chrome on your computer instead. There is no luno sync yet.
 
-## Features
+## Get it
 
-Everything below exists and is covered by tests in this repository. "Model" means
-logic without a UI.
+[Releases](https://github.com/pxdns/luno/releases) hold the finished versions. Each push to `main` also builds all six:
+open the newest [build](https://github.com/pxdns/luno/actions/workflows/build.yml), then Artifacts.
 
-| Area | What works today |
+| System | File |
 |---|---|
-| **Engine core** | HTML tokenizer and tree builder, arena DOM, CSS parser/selectors/cascade, accessibility tree, URL and origin handling |
-| **Workspaces** | Profiles, Spaces (lockable), pinned tabs and folders, tab lifecycle (active → idle → sleeping → archived), split view of 2–4 panes, Peek, Little Window, JSON persistence with integrity checks *(model)* |
-| **Command bar** | Ranked fuzzy search over commands, tabs, Spaces, bookmarks, history *(model)* |
-| **Content blocking** | Adblock/uBlock-syntax network and cosmetic filters, indexed matching |
-| **AI control** | Capability levels 0–4, sessions with expiry and revocation, audit log, a gated automation API, and an MCP server that enforces the same grants |
-| **UI shell** | Space rail with SVG icons, per-Space color/icon/tabs, drag-and-drop tabs/folders/pins/Spaces, ⌘K, split view, glass/solid material, light/dark/system themes with live editing, import/export, per-Space overrides, custom SVG icons *(`luno shell`, web-tech UI on loopback)* |
-| **Terminal** | A terminal tab type with its own capability and guard rails *(no shell backend yet)* |
+| Mac, M chip or Intel | `luno-macos-arm64.dmg`, `luno-macos-x64.dmg` |
+| Windows, x64 or ARM | `luno-windows-x64.msi`, `luno-windows-arm64.msi` |
+| Linux, x64 or ARM | `luno-linux-*.deb` (Ubuntu, Debian), `luno-linux-*.tar.xz` |
 
-Permission levels: `0` none · `1` read · `2` interact · `3` sensitive (downloads,
-uploads, clipboard, files, auth — granted individually) · `4` computer control
-(granted individually and confirmed separately). Levels 3 and 4 are never implied
-by a lower level. See [docs/AI-SECURITY.md](docs/AI-SECURITY.md).
+luno has no Apple or Microsoft certificate yet, so both systems warn you the first time. On a Mac, choose Open Anyway in
+System Settings, Privacy & Security. On Windows, choose More info, then Run anyway.
 
-## Architecture
+## Build it
 
-```
-            luno (app)  ── CLI + shell; luno-desktop shows it in native windows
-               │
-   ┌───────────┼──────────────────┐
-   │           │                  │
-browser     ai (control plane)   privacy/blocker
-Spaces,     grants, sessions,    filter engine
-tabs,       automation Host ───► MCP server (stdio)
-split, ⌘K        │
-   └──────┬──────┘
-          ▼
-   engine:  html → dom → css → accessibility      security (url/origin)
-```
-
-| Crate | Path |
-|---|---|
-| `luno-json`, `luno-dom`, `luno-html`, `luno-css`, `luno-a11y`, `luno-security` | `util/json`, `engine/*` |
-| `luno-blocker` | `privacy/blocker` |
-| `luno-browser` | `browser` |
-| `luno-ai` | `ai` |
-| `luno` (binary), `luno-bench` | `app`, `benchmarks` |
-
-Third-party crates are limited to a reviewed list (`scripts/third-party.txt`, enforced by
-`scripts/check-policy`): `rustls` with `ring` for TLS and `rustls-native-certs` for the system
-trust store, plus their dependencies. `unsafe` is forbidden in luno's own code. Directories such
-as `engine/js` and `platform/*` are placeholders. More in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Supported platforms
-
-CI builds and packages these targets. Only Linux x64 has been built and run by the
-author so far; the rest are untested until the workflows have run.
-
-| Artifact | Runner |
-|---|---|
-| `luno-macos-arm64.dmg`, `.zip` | macOS (Apple Silicon). The DMG holds `Luno.app` and an `Applications` shortcut to drag it onto |
-| `luno-macos-x64.dmg`, `.zip` | macOS, cross-compiled; not smoke-tested |
-| `luno-windows-x64.zip` | Windows |
-| `luno-linux-x64.tar.gz` | Ubuntu x64 |
-| `luno-linux-arm64.tar.gz` | Ubuntu arm64 |
-
-Each package ships with a `.sha256` file. Binaries are unsigned and not notarized, so macOS Gatekeeper will ask you to approve `Luno.app` (System Settings → Privacy & Security → Open Anyway). `Luno.app` has no icon yet. It opens luno in its own windows (`luno-desktop`); nobody has run it on a real Mac yet.
-
-## Build and install
-
-Prebuilt packages come from GitHub Actions: the `build` workflow artifacts, tagged
-releases (`v*.*.*`), or the rolling `nightly` prerelease. No release has been
-published yet.
-
-From source (pinned toolchain via `rust-toolchain.toml`):
+luno is made from Zen's published release, so it takes about a minute rather than hours. You need Python 3.11 or later with
+Pillow, Rust, and 7-Zip on Windows. Build each version on its own system.
 
 ```sh
-git clone https://github.com/pxdns/luno && cd luno
-./scripts/setup      # install the pinned toolchain
-./scripts/build      # release build → target/release/luno
-./scripts/run version
+pip install pillow
+python3 fork/build.py          # makes fork/out/luno (luno.app on a Mac)
+python3 fork/package/make.py   # packs it into dist/
 ```
 
-Package an artifact locally: `./scripts/package linux-x64` (writes to `dist/`).
+`fork/build.py` downloads the exact Zen and uBlock Origin versions named in `fork/upstream.json`, checks them against the
+checksums there, and stops if a change it wants to make no longer fits.
 
-## Development
-
-| Script | Does |
+| Folder | What it holds |
 |---|---|
-| `./scripts/setup` | Install the pinned Rust toolchain and components |
-| `./scripts/build` | Build the workspace |
-| `./scripts/test` | `fmt --check`, `clippy -D warnings`, all tests, dependency policy — what CI runs |
-| `./scripts/run <args>` | Run the `luno` binary |
-| `./scripts/package <name>` | Produce the release archive and checksum |
+| `fork/edits.py`, `fork/overlay` | Every change to Zen: text edits, and luno's own pages and modules |
+| `fork/launcher` | The small Rust program that starts luno and runs the terminal, the island and AI control |
+| `fork/brand`, `fork/icons` | The logo and the icons |
+| `fork/package` | The installers |
+| `site`, `art` | The website, the film and the music |
+| `engine`, `browser`, `ai`, `app`, `desktop`, `ui` | The first luno, an engine written from scratch. It cannot browse the web, and the browser above does not use it, apart from the galaxy page and the photos in `ui`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 
-What the CLI can do now:
+## Test it
 
 ```sh
-luno a11y page.html                       # accessibility tree of a local file
-luno text page.html                       # visible text
-luno blocker list.txt https://ads.example/x.js --source https://site.example --type script
-luno shell [files...]                     # the browser UI on http://127.0.0.1:<port>/?t=<token>
-luno mcp --grant read                     # MCP server on stdio, read-only agent
-luno mcp --grant interact                 # navigate, click, type; Level 3/4 stay off
+scripts/test-fork              # drives the built browser; add a word to run only matching tests
+scripts/test-site              # the website
+python3 tests/fork/smoke.py fork/out/luno/luno pictures   # a quick look at one copy, on any system
 ```
 
-Use luno from an MCP client:
+CI builds all six versions, installs each one on its own system, opens it and runs the last of these.
 
-```json
-{ "mcpServers": { "luno": { "command": "luno", "args": ["mcp", "--grant", "read"] } } }
-```
+Report security problems privately: see [SECURITY.md](SECURITY.md).
 
-Only `file://` pages load; remote URLs return an explicit "not implemented" error.
+## Licences
 
-## Testing
-
-```sh
-./scripts/test                    # full gate
-cargo test --workspace --locked   # tests only
-cargo test -p luno-ai --test host_security   # AI permission/isolation suite
-cargo test -p luno --test cli_e2e            # drives the real binary over MCP
-```
-
-**UI tests (Playwright):** `./scripts/test-ui` builds luno, starts a fresh `luno shell`
-(temporary config dir) and runs `tests/shell/shell.spec.cjs` in Chromium: Spaces, tabs,
-drag-and-drop, command bar, themes, import/export, glass/solid, accessibility-driven
-selectors. It needs Node and Playwright 1.63 (`npm i -g playwright@1.63.0 && playwright install chromium`).
-`SHOTS=dir ./scripts/test-ui` also writes screenshots. CI runs it as the `ui` job.
-Web Platform Tests are not wired up: there is no engine able to run them.
-
-Benchmarks: `cargo run --release -p luno-bench` prints JSON;
-`scripts/bench-compare.py` compares two runs and fails on regressions.
-
-## CI
-
-Workflows in [`.github/workflows`](.github/workflows):
-
-| Workflow | Trigger | Purpose |
-|---|---|---|
-| `build` | push to `main` / PR | Build and package all five targets, upload artifacts |
-| `test` | push to `main` / PR | `./scripts/test` on Linux x64/arm64, macOS, Windows; Playwright UI suite on Linux |
-| `lint` | push to `main` / PR | rustfmt, clippy, policy, shellcheck, actionlint |
-| `security` | push / PR / weekly | AI, isolation and e2e suites, `cargo-audit` |
-| `benchmark` | PR | Base vs. head on the same runner; fails past a threshold |
-| `release` | tag `v*.*.*` | Tests, packages, `SHA256SUMS`, GitHub Release |
-| `nightly` | schedule | Rolling `nightly` prerelease when `main` changed |
-
-The workflows were authored and linted with `actionlint`, but had not run on
-GitHub when this was written; expect first-run fixes.
-
-## Status
-
-Legend: ✅ working and tested · 🟡 partial · ⛔ not started
-
-| | |
-|---|---|
-| ✅ | HTML/DOM/CSS core, accessibility tree, URL/origin |
-| ✅ | Blocker engine, workspace model, AI control plane, MCP server |
-| 🟡 | CSS (no inheritance/computed values) |
-| 🟡 | UI shell (web-tech chrome on loopback; native windows via `luno-desktop`: browser, Island at the notch, clipboard popup in the tray), terminal tab (model only), computer-use (authorization only) |
-| ⛔ | Networking/TLS, layout and rendering, JavaScript, WebAssembly, media, storage |
-| ⛔ | Extensions, sync, Chrome import, sandboxed processes, signing/notarization |
-
-Planned order: window shell → networking → layout/paint → JS interpreter → JIT.
-The full matrix is in [docs/ROADMAP.md](docs/ROADMAP.md).
-
-## Contributing
-
-Issues and PRs are welcome, especially for the empty subsystems. Before opening a PR:
-
-1. `./scripts/test` passes.
-2. No dependency outside `scripts/third-party.txt` and no `unsafe` in luno's code (the policy check fails otherwise).
-3. New behavior has tests; security-relevant changes add a case to `ai/tests/host_security.rs` or the relevant crate.
-
-Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
-
-## License
-
-[MIT](LICENSE-MIT). Wallpapers in `ui/assets` have separate provenance; see
-[ui/assets/README.md](ui/assets/README.md).
+The browser is under the [Mozilla Public License 2.0](fork/licenses/MPL-2.0.txt); [fork/NOTICE.md](fork/NOTICE.md) lists every part and where
+its source is. The first engine is under [MIT](LICENSE-MIT). The photos in `ui/assets` have [their own terms](ui/assets/README.md).
