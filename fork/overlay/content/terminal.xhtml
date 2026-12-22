@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; style-src chrome: 'unsafe-inline'; object-src 'none'"/>
+  <meta name="color-scheme" content="light dark"/>
+  <title>Terminal</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/console.svg"/>
+  <link rel="stylesheet" href="chrome://browser/content/luno/xterm.css"/>
+  <link rel="stylesheet" href="chrome://browser/content/luno/terminal.css"/>
+  <script src="chrome://browser/content/luno/xterm.js"></script>
+  <script src="chrome://browser/content/luno/addon-fit.js"></script>
+  <script type="module" src="chrome://browser/content/luno/terminal.mjs"></script>
+</head>
+<body><main id="terminal" aria-label="Terminal"></main></body>
+</html>

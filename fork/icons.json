@@ -1,0 +1,42 @@
+{
+  "interface": {
+    "algorithm": "function", "arrow-corner-down-right": "arrow-elbow-down-right", "arrow-down": "arrow-down", "arrow-left": "arrow-left", "arrow-right": "arrow-right",
+    "arrow-rotate-anticlockwise": "arrow-counter-clockwise", "arrow-up-right": "arrow-up-right", "arrow-up": "arrow-up", "arrows-collapse": "arrows-in-line-vertical", "arrows-expand": "arrows-out-line-vertical",
+    "autoplay-media-blocked": "pause-circle", "autoplay-media-fill": "play-circle:fill", "autoplay-media": "play-circle", "back": "arrow-left", "block": "prohibit",
+    "blocked-element": "selection-slash", "bolt": "lightning", "bookmark-hollow": "bookmark-simple", "bookmark-star-on-tray": "tray-arrow-down", "bookmark": "bookmark-simple:fill",
+    "boost": "lightning-a", "brackets-curly": "brackets-curly", "camera-blocked": "camera-slash", "camera-fill": "camera:fill", "camera": "camera", "canvas-blocked": "image-broken", "canvas": "image",
+    "check": "check", "chevron": "caret-down", "circle-bars-filter": "funnel-simple", "close-filled-round": "x-circle:fill", "close": "x", "console": "terminal", "container-tab": "stack",
+    "cookies-fill": "cookie:fill", "customize": "faders-horizontal", "dart-down": "caret-down:fill", "desktop-notification-blocked": "bell-slash", "desktop-notification-fill": "bell:fill", "desktop-notification": "bell",
+    "developer": "code", "dice": "dice-five", "downloads": "download-simple", "drag-indicator": "dots-six-vertical", "duplicate-tab": "copy", "edit-copy": "copy-simple", "edit-cut": "scissors",
+    "edit-delete": "backspace", "edit-paste": "clipboard", "edit-theme": "paint-brush-broad", "essential-add": "plus-square", "essential-remove": "minus-square", "expand-sidebar": "caret-double-right",
+    "extension-blocked": "puzzle-piece", "extension-fill": "puzzle-piece:fill", "extension": "puzzle-piece", "eyedropper": "eyedropper", "face-sun": "smiley", "folder": "folder-simple", "forget": "fire",
+    "forward": "arrow-right", "fullscreen-exit": "corners-in", "fullscreen": "corners-out", "geo-blocked": "map-pin-line", "geo-fill": "map-pin:fill", "geo": "map-pin", "hammer": "hammer",
+    "heart-circle-fill": "heart:fill", "heart": "heart", "help": "question", "history": "clock-counter-clockwise", "home": "house-simple", "info": "info", "inspector": "crosshair-simple", "library": "books",
+    "lightbulb": "lightbulb", "link": "link-simple", "mail": "envelope-simple", "manage": "pencil-simple-line", "media-mute": "speaker-simple-slash", "media-next": "skip-forward:fill", "media-pause": "pause:fill",
+    "media-play": "play:fill", "media-previous": "skip-back:fill", "media-unmute": "speaker-simple-high", "menu": "dots-three", "microphone-blocked-fill": "microphone-slash:fill", "microphone-blocked": "microphone-slash",
+    "microphone-fill": "microphone:fill", "microphone": "microphone", "midi": "piano-keys", "moon-stars": "moon-stars", "move-cursor": "arrows-out-cardinal", "network": "wifi-high", "new-tab-image": "plus",
+    "open": "arrow-square-out", "page-portrait": "file", "paintbrush-fill": "paint-brush:fill", "paintbrush": "paint-brush", "palette": "palette", "passwords": "key", "permissions-fill": "sliders-horizontal:fill",
+    "permissions": "sliders-horizontal", "persistent-storage-blocked": "archive", "persistent-storage-fill": "hard-drives:fill", "persistent-storage": "hard-drives", "pin": "push-pin", "plus": "plus",
+    "popup-fill": "app-window:fill", "popup": "app-window", "print": "printer", "private-window-small": "mask-happy:fill", "private-window": "mask-happy", "privateBrowsing": "mask-happy:fill",
+    "reader-mode": "article", "reload": "arrow-clockwise", "save": "floppy-disk", "screen-blocked": "projector-screen", "screen": "monitor", "screenshot": "frame-corners", "search-glass": "magnifying-glass",
+    "search-page": "file-magnifying-glass", "security-broken-fill": "lock-simple-open:fill", "security-broken": "lock-simple-open", "security-fill": "lock-simple:fill", "security-warning": "warning", "security": "lock-simple",
+    "send-to-device": "devices", "settings-fill": "gear-six:fill", "settings": "gear-six", "share": "share-network", "sidebar-right": "square-split-horizontal", "sidebar": "sidebar-simple", "sidebars-right": "columns",
+    "signature": "signature", "sliders": "sliders", "sparkles": "sparkle", "spell-check": "text-aa", "split-layout": "layout", "split": "columns", "square-wand-sparkle": "magic-wand",
+    "tab-audio-blocked-small": "play:fill", "tab-audio-muted-small": "speaker-simple-slash:fill", "tab-audio-playing-small": "speaker-simple-high:fill", "tab": "browser", "text-lowercase": "text-t", "text-size": "text-aa",
+    "text-title-case": "text-aa", "text-uppercase": "text-a-underline", "tool-profiler": "gauge", "tracking-protection-fill": "shield-check:fill", "tracking-protection": "shield-check", "translations": "translate",
+    "trash": "trash", "u-turn-to-left": "arrow-u-up-left", "unpin": "push-pin-slash", "urlbar-arrow": "arrow-square-right:fill", "video-blocked-fill": "video-camera-slash:fill", "video-fill": "video-camera:fill",
+    "video": "video-camera", "wand-sparkle": "magic-wand", "window": "app-window", "xr-blocked": "virtual-reality", "xr-fill": "virtual-reality:fill", "xr": "virtual-reality", "zoom-out": "magnifying-glass-minus"
+  },
+  "spaces": {
+    "airplane": "airplane-tilt", "american-football": "football", "baseball": "baseball", "basket": "basket", "bed": "bed", "bell": "bell", "book": "book-open", "bookmark": "bookmark-simple", "briefcase": "briefcase",
+    "brush": "paint-brush", "bug": "bug", "build": "wrench", "cafe": "coffee", "call": "phone", "card": "credit-card", "chat": "chat-circle", "checkbox": "check-square", "circle": "circle", "cloud": "cloud",
+    "code": "code", "coins": "coins", "construct": "toolbox", "cutlery": "fork-knife", "egg": "egg", "extension-puzzle": "puzzle-piece", "eye": "eye", "fast-food": "hamburger", "fish": "fish-simple", "flag": "flag",
+    "flame": "flame", "flask": "flask", "folder": "folder-simple", "game-controller": "game-controller", "globe-1": "globe-hemisphere-west", "globe": "globe-simple", "grid-2x2": "grid-four", "grid-3x3": "grid-nine",
+    "heart": "heart", "ice-cream": "ice-cream", "image": "image", "inbox": "tray", "key": "key", "layers": "stack", "leaf": "leaf", "lightning": "lightning", "location": "map-pin", "lock-closed": "lock-simple",
+    "logo-github": "git-branch", "logo-rss": "rss-simple", "logo-usd": "currency-dollar", "mail": "envelope-simple", "map": "map-trifold", "megaphone": "megaphone", "moon": "moon", "music": "music-notes",
+    "navigate": "navigation-arrow", "nuclear": "radioactive", "page": "file", "palette": "palette", "paw": "paw-print", "people": "users", "pizza": "pizza", "planet": "planet", "present": "gift", "rocket": "rocket-launch",
+    "school": "graduation-cap", "shapes": "shapes", "shirt": "t-shirt", "skull": "skull", "square": "square", "squares": "squares-four", "star-1": "star-four", "star": "star", "stats-chart": "chart-bar", "sun": "sun",
+    "tada": "confetti", "terminal": "terminal-window", "ticket": "ticket", "time": "clock", "trash": "trash", "triangle": "triangle", "video": "film-slate", "volume-high": "speaker-high", "wallet": "wallet",
+    "warning": "warning", "water": "drop", "weight": "barbell"
+  }
+}

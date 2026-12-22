@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "zen": {
+    "version": "1.27.1b",
+    "firefox": "162.0.1",
+    "commit": "74e8945911ee5bbbda32d31e25c6ca128751d024",
+    "base": "https://github.com/zen-browser/desktop/releases/download/1.27.1b/",
+    "files": {
+      "linux-x64": ["zen.linux-x86_64.tar.xz", "5191e6107b8bd476addcc1e0997a35f4eb9092a106761578c32f75b9f58a25a9"]
+    }
+  },
+  "ublock": {
+    "version": "1.78.0",
+    "url": "https://github.com/gorhill/uBlock/releases/download/1.78.0/uBlock0_1.78.0.firefox.signed.xpi",
+    "sha256": "47351e2b1a14e7843153a2b8a7dc16d58b9152348abbf81562b631c818d06c2d"
+  }
+}

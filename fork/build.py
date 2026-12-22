@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+"""Builds luno from a published Zen Browser release.
+
+usage: fork/build.py [--platform linux-x64] [--cache DIR] [--out DIR]
+
+Downloads the pinned release and uBlock Origin, checks both against the checksums in
+upstream.json, applies edits.py and overlay/, and writes a ready-to-run folder to OUT/luno.
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import edits  # noqa: E402
+import omnijar  # noqa: E402
+
+UPSTREAM = json.load(open(os.path.join(HERE, "upstream.json")))
+VERSION, ZEN, UBLOCK = UPSTREAM["version"], UPSTREAM["zen"], UPSTREAM["ublock"]
+
+
+def fetch(url, sha256, cache):
+    path = os.path.join(cache, os.path.basename(url))
+    if not os.path.exists(path):
+        os.makedirs(cache, exist_ok=True)
+        print("downloading", url)
+        with urllib.request.urlopen(url) as r, open(path + ".part", "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        found = hashlib.file_digest(f, "sha256").hexdigest()
+    if found != sha256:
+        sys.exit(f"{path}: checksum is {found}, expected {sha256}")
+    return path
+
+
+def edit(files, changes):
+    problems = []
+    for name, pairs in changes.items():
+        text = files[name].decode()
+        for old, new in pairs:
+            old = old.replace("@ZEN@", ZEN["version"])
+            if text.count(old) != 1:
+                problems.append(f"{name}: expected this text once, found it {text.count(old)} times:\n{old}")
+            text = text.replace(old, new.replace("@LUNO@", VERSION))
+        files[name] = text.encode()
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def rename_strings(files):
+    """The product's name in every language, without touching message names."""
+    word = re.compile(r"(?<![A-Za-z{$-])Zen(?![A-Za-z])")
+    for name, body in files.items():
+        if not name.endswith((".ftl", ".properties")):
+            continue
+        if name.endswith("branding/brand.ftl"):
+            files[name] = edits.STRINGS["branding/brand.ftl"].encode()
+            continue
+        text = body.decode()
+        new = word.sub("luno", text.replace("Zen Browser", "Zen").replace("Zen OSS Team", "luno contributors"))
+        for key in ("zen-welcome-title-line2", "-zen-engine-name"):
+            new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
+        if name.endswith("/zen-command-palette.ftl"):
+            new += "\nluno-action-new-terminal = New Terminal\n"
+        if new != text:
+            files[name] = new.encode()
+
+
+def put_folder(files, source, target):
+    for name in sorted(os.listdir(source)):
+        with open(os.path.join(source, name), "rb") as f:
+            files[target + name] = f.read()
+
+
+def change_app(files):
+    edit(files, edits.APP)
+    rename_strings(files)
+    files["defaults/preferences/firefox.js"] += edits.PREFS.encode()
+    overlay = os.path.join(HERE, "overlay")
+    put_folder(files, os.path.join(overlay, "modules"), "modules/")
+    put_folder(files, os.path.join(overlay, "content"), "chrome/browser/content/browser/luno/")
+    icons = "chrome/browser/skin/classic/browser/zen-icons/"
+    for group, target in (("interface", icons), ("spaces", icons + "selectable/")):
+        for name in os.listdir(os.path.join(HERE, "icons", group)):
+            if target + name not in files:
+                sys.exit(f"{target}{name}: Zen no longer has this icon")
+        put_folder(files, os.path.join(HERE, "icons", group), target)
+    known = {f"{icons}{g}{n}" for g, d in (("", "interface"), ("selectable/", "spaces"))
+             for n in os.listdir(os.path.join(HERE, "icons", d))}
+    new = [n for n in files if re.fullmatch(re.escape(icons) + r"(selectable/)?[^/]+\.svg", n)
+           and n not in known and not n.endswith("/blank.svg")]
+    if new:
+        sys.exit(f"icons without a luno version: {new}")
+    branding = "chrome/browser/content/branding/"
+    mine = set(os.listdir(os.path.join(HERE, "brand", "app")))
+    theirs = {n[len(branding):] for n in files if n.startswith(branding)} - {"aboutDialog.css"}
+    if theirs - mine:
+        sys.exit(f"brand files without a luno version: {sorted(theirs - mine)}")
+    put_folder(files, os.path.join(HERE, "brand", "app"), branding)
+    del files["chrome/browser/content/browser/zen-videos/welcome-background.mp4"]
+
+
+def change_engine(files):
+    edit(files, edits.GRE)
+    rename_strings(files)
+    constants = files["modules/AppConstants.sys.mjs"].decode()
+    for key in edits.KEYS:
+        constants, n = re.subn(rf'({key}:\s*)"[^"]*"', rf'\1"no-{key.lower().replace("_", "-")}"', constants)
+        if n != 1:
+            sys.exit(f"AppConstants.sys.mjs: {key} not found")
+    files["modules/AppConstants.sys.mjs"] = constants.encode()
+
+
+def check(files, where):
+    """Nothing may still point at Zen's servers or show its name."""
+    problems = []
+    allowed = re.compile(rb"github\.com/zen-browser/desktop/(issues/\d+|commit/)|theme-store")
+    address = re.compile(rb"zen-browser\.app|github\.com/zen-browser|zen-browser\.github\.io")
+    for name, body in files.items():
+        # buildconfig.html says where the engine's source code came from, and must stay true.
+        if name.endswith((".png", ".ico", ".woff2", ".jpg", "/buildconfig.html")):
+            continue
+        for match in address.finditer(body):
+            line = body[max(body.rfind(b"\n", 0, match.start()) + 1, match.start() - 200) : match.start()].lstrip()
+            comment = line.startswith((b"//", b"*", b"/*", b"#"))
+            if not comment and not allowed.match(body, match.start()):
+                problems.append(f"{where}/{name}: still refers to {body[match.start() - 20 : match.end() + 40]!r}")
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def omni(path, change):
+    files = omnijar.read(path)
+    change(files)
+    check(files, os.path.basename(os.path.dirname(path)))
+    omnijar.write(path, files)
+
+
+def patch_binary(path):
+    with open(path, "rb") as f:
+        body = f.read()
+    for old, new, pad in edits.BINARY:
+        if body.count(old) < 1:
+            sys.exit(f"{path}: {old!r} not found")
+        body = body.replace(old, new + pad * (len(old) - len(new)))
+    with open(path, "wb") as f:
+        f.write(body)
+
+
+def application_ini(original):
+    keep = dict(re.findall(r"^(BuildID|MinVersion|MaxVersion|ID)=(.*)$", original, re.M))
+    return f"""[App]
+Vendor=luno
+Name=luno
+RemotingName=luno
+CodeName=luno
+Version={VERSION}
+Profile=luno
+BuildID={keep["BuildID"]}
+SourceRepository={edits.REPO}
+ID={keep["ID"]}
+
+[Gecko]
+MinVersion={keep["MinVersion"]}
+MaxVersion={keep["MaxVersion"]}
+
+[XRE]
+EnableProfileMigrator=1
+"""
+
+
+def launcher():
+    folder = os.path.join(HERE, "launcher")
+    subprocess.run(["cargo", "build", "--locked", "--release"], cwd=folder, check=True)
+    return os.path.join(folder, "target", "release", "luno.exe" if os.name == "nt" else "luno")
+
+
+def change(resources, binaries, engine, library, ublock):
+    """Applies every change to an unpacked release. The two folders differ only on macOS."""
+    ini = os.path.join(resources, "application.ini")
+    with open(ini) as f:
+        original = f.read()
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        jobs = [pool.submit(omni, os.path.join(resources, "browser", "omni.ja"), change_app),
+                pool.submit(omni, os.path.join(resources, "omni.ja"), change_engine)]
+        for job in jobs:
+            job.result()
+    for name in edits.REMOVE:
+        for folder in {resources, binaries}:
+            path = os.path.join(folder, *name.split("/"))
+            if os.path.isdir(path):
+                shutil.rmtree(path)
+            elif os.path.exists(path):
+                os.remove(path)
+    with open(os.path.join(resources, "browser", "application.ini"), "w") as f:
+        f.write(application_ini(original))
+    patch_binary(os.path.join(binaries, library))
+    os.replace(os.path.join(binaries, engine), os.path.join(binaries, "luno-bin" + os.path.splitext(engine)[1]))
+    mine = launcher()
+    shutil.copy(mine, os.path.join(binaries, os.path.basename(mine)))
+    extensions = os.path.join(resources, "distribution", "extensions")
+    os.makedirs(extensions)
+    shutil.copyfile(ublock, os.path.join(extensions, "uBlock0@raymondhill.net.xpi"))
+    icons = os.path.join(resources, "browser", "chrome", "icons", "default")
+    if os.path.isdir(icons):
+        for name in os.listdir(icons):
+            size = re.search(r"\d+", name)[0]
+            shutil.copyfile(os.path.join(HERE, "brand", "app", f"icon{size}.png"), os.path.join(icons, name))
+    legal = os.path.join(resources, "legal")
+    shutil.copytree(os.path.join(HERE, "licenses"), legal)
+    shutil.copy(os.path.join(HERE, "NOTICE.md"), legal)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--platform", default="linux-x64", choices=sorted(ZEN["files"]))
+    parser.add_argument("--cache", default=os.path.join(HERE, "cache"))
+    parser.add_argument("--out", default=os.path.join(HERE, "out"))
+    args = parser.parse_args()
+    name, sha256 = ZEN["files"][args.platform]
+    archive = fetch(ZEN["base"] + name, sha256, args.cache)
+    ublock = fetch(UBLOCK["url"], UBLOCK["sha256"], args.cache)
+    target = os.path.join(args.out, "luno")
+    shutil.rmtree(target, ignore_errors=True)
+    os.makedirs(args.out, exist_ok=True)
+    if args.platform.startswith("linux"):
+        with tarfile.open(archive) as t:
+            t.extractall(args.out, filter="data")
+        os.replace(os.path.join(args.out, "zen"), target)
+        os.remove(os.path.join(target, "zen"))  # the same program as zen-bin
+        change(target, target, "zen-bin", "libxul.so", ublock)
+    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(target) for f in fs)
+    print(f"built {target}: {size / 1e6:.0f} MB")
+
+
+if __name__ == "__main__":
+    main()

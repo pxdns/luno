@@ -1,0 +1,95 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* global Terminal, FitAddon */
+const { LunoTerminal } = ChromeUtils.importESModule("resource:///modules/LunoTerminal.sys.mjs");
+const clipboard = Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper);
+const mac = navigator.platform.startsWith("Mac");
+
+const DARK = {
+  background: "#14161d", foreground: "#e6e3db", cursor: "#f4a259", cursorAccent: "#14161d", selectionBackground: "#3a4465",
+  black: "#262a35", red: "#ef7d74", green: "#8fce8b", yellow: "#efc56f", blue: "#84aef5", magenta: "#c79bf2", cyan: "#73cdd0", white: "#d8d5cc",
+  brightBlack: "#747b8d", brightRed: "#ff9e96", brightGreen: "#aee3aa", brightYellow: "#ffdb93", brightBlue: "#a9c7ff", brightMagenta: "#ddbcff", brightCyan: "#9be5e7", brightWhite: "#fffdf7",
+};
+const LIGHT = {
+  background: "#fbfaf7", foreground: "#23262f", cursor: "#b9591b", cursorAccent: "#fbfaf7", selectionBackground: "#d5dcf0",
+  black: "#23262f", red: "#b3302a", green: "#2c7a34", yellow: "#8a6100", blue: "#2558b8", magenta: "#8238a8", cyan: "#0f7377", white: "#6b7080",
+  brightBlack: "#6b7080", brightRed: "#c9433c", brightGreen: "#2f8439", brightYellow: "#946900", brightBlue: "#2f66cf", brightMagenta: "#9447bd", brightCyan: "#147d81", brightWhite: "#23262f",
+};
+
+const scheme = matchMedia("(prefers-color-scheme: dark)");
+const term = new Terminal({
+  fontFamily: 'ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace',
+  fontSize: 14,
+  lineHeight: 1.15,
+  cursorBlink: true,
+  scrollback: 10000,
+  macOptionIsMeta: true,
+  theme: scheme.matches ? DARK : LIGHT,
+});
+scheme.addEventListener("change", () => { term.options.theme = scheme.matches ? DARK : LIGHT; });
+const fit = new FitAddon.FitAddon();
+term.loadAddon(fit);
+term.open(document.getElementById("terminal"));
+fit.fit();
+
+let shell = null;
+
+async function start() {
+  try {
+    shell = await LunoTerminal.open({
+      columns: term.cols,
+      rows: term.rows,
+      onData: bytes => term.write(bytes),
+      onExit: code => ended(`The shell ended${code ? ` with code ${code}` : ""}.`),
+    });
+  } catch (e) {
+    console.error(e);
+    ended("The shell could not be started.");
+  }
+}
+
+function ended(message) {
+  shell = null;
+  term.write(`\r\n\x1b[2m${message} Press Enter for a new one.\x1b[0m\r\n`);
+}
+
+term.onData(text => {
+  if (shell) {
+    shell.write(text);
+  } else if (text == "\r") {
+    term.reset();
+    start();
+  }
+});
+term.onResize(({ cols, rows }) => shell?.resize(cols, rows));
+term.onTitleChange(title => { document.title = title || "Terminal"; });
+
+// Ctrl+C has to reach the shell, so copy and paste use Shift as other terminals do. The Mac's Command keys are free.
+term.attachCustomKeyEventHandler(event => {
+  if (event.type != "keydown") {
+    return true;
+  }
+  const chord = mac ? event.metaKey && !event.shiftKey : event.ctrlKey && event.shiftKey;
+  const key = event.key.toLowerCase();
+  if (chord && key == "c") {
+    if (term.hasSelection()) {
+      clipboard.copyString(term.getSelection());
+    }
+    event.preventDefault();
+    return false;
+  }
+  if (chord && key == "v") {
+    event.preventDefault();
+    navigator.clipboard.readText().then(text => term.paste(text), console.error);
+    return false;
+  }
+  return !(mac && event.metaKey);
+});
+
+new ResizeObserver(() => fit.fit()).observe(document.getElementById("terminal"));
+window.addEventListener("focus", () => term.focus());
+window.addEventListener("unload", () => shell?.close());
+term.focus();
+start();

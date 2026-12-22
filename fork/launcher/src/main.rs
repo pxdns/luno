@@ -1,0 +1,79 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+//! `luno [arguments]` starts the browser. `luno --pty COLUMNS ROWS` runs the user's shell in a
+//! terminal device, for `luno://terminal` (see `fork/overlay/modules/LunoTerminal.sys.mjs`).
+
+mod pty;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+/// The engine reads the browser's name, version and profile folder from this file.
+fn application_ini(folder: &Path) -> PathBuf {
+    let beside = folder.join("browser").join("application.ini");
+    if beside.exists() {
+        return beside;
+    }
+    folder.join("../Resources/browser/application.ini") // inside a macOS app
+}
+
+fn start_browser() -> Result<ExitCode, String> {
+    let me = std::env::current_exe()
+        .and_then(|p| p.canonicalize())
+        .map_err(|e| format!("cannot find luno's own folder: {e}"))?;
+    let folder = me.parent().ok_or("luno has no folder")?;
+    let engine = folder.join(if cfg!(windows) {
+        "luno-bin.exe"
+    } else {
+        "luno-bin"
+    });
+    let ini = application_ini(folder)
+        .canonicalize()
+        .map_err(|e| format!("this copy of luno is incomplete (application.ini: {e})"))?;
+    let mut command = Command::new(&engine);
+    command
+        .args(std::env::args_os().skip(1))
+        .env("XUL_APP_FILE", plain(&ini));
+    run(command).map_err(|e| format!("cannot start {}: {e}", engine.display()))
+}
+
+/// Windows' canonical paths start with `\\?\`, which the engine does not accept.
+fn plain(path: &Path) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
+}
+
+#[cfg(unix)]
+fn run(mut command: Command) -> std::io::Result<ExitCode> {
+    use std::os::unix::process::CommandExt;
+    Err(command.exec()) // only returns on failure
+}
+
+#[cfg(not(unix))]
+fn run(mut command: Command) -> std::io::Result<ExitCode> {
+    let status = command.status()?;
+    Ok(ExitCode::from(
+        u8::try_from(status.code().unwrap_or(1)).unwrap_or(1),
+    ))
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let result = if args.first().is_some_and(|a| a == "--pty") {
+        pty::serve(&args[1..])
+    } else {
+        start_browser()
+    };
+    result.unwrap_or_else(|message| {
+        eprintln!("luno: {message}");
+        ExitCode::FAILURE
+    })
+}

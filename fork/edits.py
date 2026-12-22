@@ -1,0 +1,340 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+"""Every change luno makes to Zen's own files. Each old text must be found exactly once."""
+
+SITE = "https://thebrowserluno.vercel.app"
+REPO = "https://github.com/pxdns/luno"
+
+C = "chrome/browser/content/browser/"
+LICENCE_URLS = [f"{SITE}/legal.html", f"{SITE}/privacy.html", f"{SITE}/terms.html"]
+
+# The colours a new Space starts with, in turn. Zen's Spaces start grey.
+SPACE_COLOURS = """[
+        [[244, 162, 89], [212, 98, 128]],
+        [[92, 138, 232], [146, 112, 214]],
+        [[104, 178, 126], [52, 138, 160]],
+        [[196, 104, 180], [240, 132, 110]],
+        [[120, 138, 170], [84, 100, 140]],
+      ]"""
+
+APP = {
+    # ---- names, links and services that belong to Zen ----
+    "defaults/preferences/firefox-branding.js": [
+        ("https://zen-browser.app/whatsnew?v=%VERSION%", ""),
+        ("https://zen-browser.app/welcome/", ""),
+        ("https://zen-browser.app/privacy-policy/", f"{SITE}/privacy.html"),
+        ("https://zen-browser.app/download/", f"{REPO}/releases/latest"),
+        ("https://zen-browser.app/release-notes/latest/", f"{REPO}/releases/latest"),
+        ("https://zen-browser.app/whatsnew/", f"{REPO}/releases"),
+        ("https://www.zen-browser.app/release-notes/%VERSION%/", f"{REPO}/releases"),
+        ("https://zen-browser.app/release-notes/%VERSION%/", f"{REPO}/releases"),
+    ],
+    "defaults/preferences/firefox.js": [
+        ("https://zen-browser.app/*", f"{SITE}/mods/*"),
+        ("https://share.zen-browser.app", ""),
+    ],
+    "modules/zen/share/ZenShareManager.mjs": [
+        # Sharing uploads tabs to a server. luno runs none, so the feature stays off without one.
+        ("return !gZenWorkspaces.privateWindowOrDisabled;",
+         'return !gZenWorkspaces.privateWindowOrDisabled && !!Services.prefs.getStringPref("zen.share.base-url", "");'),
+    ],
+    "modules/zen/integrations/ZenIntegrationsUI.sys.mjs": [
+        ("https://links.zen-browser.app/integration-feedback", f"{REPO}/issues"),
+    ],
+    "modules/ZenUIMigration.sys.mjs": [
+        ("https://docs.zen-browser.app/user-manual/window-sync", f"{SITE}/"),
+    ],
+    C + "ZenUpdates.mjs": [
+        ("""      {
+        url: "https://www.zen-browser.app/donate",
+        l10nId: "zen-sidebar-notification-donate",
+        icon: "chrome://browser/skin/zen-icons/heart-circle-fill.svg",
+      },
+""", ""),
+    ],
+    C + "zen-components/ZenMods.mjs": [
+        # Zen's Mods store. Mods already in a profile keep working; none are fetched.
+        ("    return `https://zen-browser.github.io/theme-store/themes/${modId}/theme.json`",
+         "    throw new Error(`luno has no Mods store (${modId})`)"),
+    ],
+    C + "preferences/preferences.xhtml": [
+        ("https://zen-browser.app/mods/", f"{REPO}"),
+    ],
+    C + "zen-components/windows/settings/ZenSettingsWindow.mjs": [
+        ("https://www.zen-browser.app/donate", REPO),
+    ],
+    C + "zen-components/windows/zen-settings-window.xhtml": [
+        ("""        <html:button class="zen-settings-category" data-action="open-mods">
+          <html:img src="chrome://browser/skin/zen-icons/paintbrush.svg" alt=""/>
+          <html:span data-l10n-id="zen-settings-window-link-mods"/>
+        </html:button>
+""", ""),
+        ("""        <html:button class="zen-settings-category" data-action="open-donate">
+          <html:img src="chrome://browser/skin/zen-icons/heart.svg" alt=""/>
+          <html:span data-l10n-id="zen-settings-window-link-donate"/>
+        </html:button>
+""", ""),
+    ],
+    C + "zen-components/windows/zen-about.xhtml": [
+        ('href="https://github.com/zen-browser/desktop"', f'href="{SITE}/legal.html"'),
+        ("""          <html:a id="zen-about-donate" href="https://www.zen-browser.app/donate" data-l10n-id="zen-about-donate"/>
+""", ""),
+        ("https://github.com/zen-browser/desktop/issues", f"{REPO}/issues"),
+        ("https://www.zen-browser.app/privacy-policy/", f"{SITE}/privacy.html"),
+    ],
+    C + "zen-components/windows/zen-about.js": [
+        ("""      document.getElementById("zen-about-update").hidden = true;
+      return;
+""", """      this.lunoCheck();
+      return;
+"""),
+        ("""  stopUpdateChecks() {
+""", """  async lunoCheck() {
+    const { LunoUpdate } = ChromeUtils.importESModule("resource:///modules/LunoUpdate.sys.mjs");
+    const button = document.getElementById("zen-about-update-button");
+    button.addEventListener("click", () => this.#buttonAction?.());
+    this.#show("checking", { textId: "zen-about-update-checking" });
+    try {
+      const found = await LunoUpdate.check();
+      if (found?.newer) {
+        this.#show("available", {
+          textId: "zen-about-update-available",
+          textArgs: { version: found.version },
+          buttonId: "zen-about-update-download-manually",
+          action: () => this.openLink(LunoUpdate.downloadPage),
+          primary: true,
+        });
+      } else {
+        this.#show("up-to-date", { textId: "zen-about-update-up-to-date" });
+      }
+    } catch (e) {
+      console.warn(e);
+      this.#show("failed", {
+        textId: "zen-about-update-checking-failed",
+        buttonId: "zen-about-update-try-again",
+        action: () => this.lunoCheck(),
+      });
+    }
+  }
+
+  stopUpdateChecks() {
+"""),
+    ],
+    # ---- first start ----
+    C + "zen-components/ZenWelcome.mjs": [
+        ("""      <html:video id="zen-welcome-video" autoplay="" loop="" muted=""
+                    disablepictureinpicture="" tabindex="-1"
+                    src="chrome://browser/content/zen-videos/welcome-background.mp4"></html:video>
+""", """      <html:img id="zen-welcome-video" alt="" draggable="false"
+                src="chrome://browser/content/luno/welcome.jpg"></html:img>
+"""),
+        ("""    video.play().catch(() => {});
+""", ""),
+        ("""        video.pause();
+""", ""),
+        # uBlock Origin is already part of luno.
+        ("return _adBlocker === null;", "return true;"),
+        ("installed[0] || !found[0]?.sourceURI ? null : found[0]", "null"),
+    ],
+    "modules/zen/ZenSpaceManager.mjs": [
+        ("      theme: nsZenThemePicker.getTheme([]),\n",
+         "      theme: this.isPrivateWindow ? nsZenThemePicker.getTheme([]) : this.lunoTheme(),\n"),
+        ("  async createAndSaveWorkspace(\n", f"""  lunoTheme() {{
+    const palettes = {SPACE_COLOURS};
+    const palette = palettes[(this.getWorkspaces()?.length ?? 0) % palettes.length];
+    return nsZenThemePicker.getTheme(
+      palette.map((c, i) => ({{
+        c,
+        isCustom: false,
+        algorithm: "",
+        isPrimary: i == 0,
+        lightness: Math.round((Math.max(...c) / 255) * 100),
+        position: {{ x: 120 + i * 90, y: 130 + i * 70 }},
+      }})),
+      0.6
+    );
+  }}
+
+  async createAndSaveWorkspace(
+"""),
+    ],
+    # ---- luno's own look, start-up and terminal ----
+    C + "browser.xhtml": [
+        ('<link rel="stylesheet" type="text/css" href="chrome://browser/content/zen-styles/zen-media-controls.css" />',
+         '<link rel="stylesheet" type="text/css" href="chrome://browser/content/zen-styles/zen-media-controls.css" />\n'
+         '<link rel="stylesheet" type="text/css" href="chrome://browser/content/luno/luno.css" />'),
+        ('  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n',
+         '  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n'
+         '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'),
+        ('    <key id="key_sanitize" ',
+         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_sanitize" '),
+    ],
+    C + "zen-sets.js": [
+        ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",
+         "    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),\n"
+         "    cmd_lunoNewTerminal: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openTerminal(window),'),
+    ],
+    C + "ZenStartup.mjs": [
+        ("      this.#initialized.resolve();\n",
+         "      this.#initialized.resolve();\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.windowReady(window);\n'),
+    ],
+    "modules/ZenUBGlobalActions.sys.mjs": [
+        ("""  {
+    l10nId: "zen-action-open-private-window",
+""", """  {
+    l10nId: "luno-action-new-terminal",
+    command: "cmd_lunoNewTerminal",
+    icon: "chrome://browser/skin/zen-icons/console.svg",
+  },
+  {
+    l10nId: "zen-action-open-private-window",
+"""),
+    ],
+    # ---- luno:// addresses ----
+    C + "urlbar/UrlbarInputBase.mjs": [
+        ("function losslessDecodeDisplaySpec(displaySpec) {\n",
+         "function losslessDecodeDisplaySpec(displaySpec) {\n  displaySpec = lunoURLs.toDisplay(displaySpec);\n"),
+        ("    let displaySpec = uri.displaySpec;\n\n    // If the entire URL is selected",
+         "    let displaySpec = lunoURLs.toDisplay(uri.displaySpec);\n\n    // If the entire URL is selected"),
+        # This file also runs inside web content processes, which only ever show search text.
+        ("const lazy = XPCOMUtils?.declareLazy({\n",
+         'const lunoURLs = XPCOMUtils\n  ? ChromeUtils.importESModule("resource:///modules/LunoURLs.sys.mjs")\n'
+         "  : { toDisplay: address => address };\nconst lazy = XPCOMUtils?.declareLazy({\n"),
+    ],
+    "modules/URILoadingHelper.sys.mjs": [
+        ("    if (!where || !url) {\n      return;\n    }\n\n    let {\n      allowThirdPartyFixup,",
+         "    if (!where || !url) {\n      return;\n    }\n    if (typeof url == \"string\") {\n"
+         '      url = ChromeUtils.importESModule("resource:///modules/LunoURLs.sys.mjs").toInternal(url);\n'
+         "    }\n\n    let {\n      allowThirdPartyFixup,"),
+    ],
+}
+
+NO_KEY = "no-key"
+GRE = {
+    "modules/AppConstants.sys.mjs": [
+        ('MOZ_APP_NAME: "zen"', 'MOZ_APP_NAME: "luno"'),
+        ('MOZ_APP_BASENAME: "Zen"', 'MOZ_APP_BASENAME: "luno"'),
+        ('MOZ_APP_DISPLAYNAME_DO_NOT_USE: "Zen"', 'MOZ_APP_DISPLAYNAME_DO_NOT_USE: "luno"'),
+        ('MOZ_APP_VERSION: "@ZEN@"', 'MOZ_APP_VERSION: "@LUNO@"'),
+        ('MOZ_APP_VERSION_DISPLAY: "@ZEN@"', 'MOZ_APP_VERSION_DISPLAY: "@LUNO@"'),
+        # luno has no signed update files; see overlay/modules/LunoUpdate.sys.mjs.
+        ("MOZ_UPDATER: true", "MOZ_UPDATER: false"),
+    ],
+    "moz-src/toolkit/components/search/SearchEngine.sys.mjs": [
+        # Search companies pay Mozilla for searches that carry these codes. luno has no such deal.
+        ("        return this.#getPartnerCodeFromSap(sapSource)?.code;\n", '        return "";\n'),
+        ('    if (param.value == "{partnerCode}") {\n      this.#partnerCodeParameterName',
+         '    if (param.name == "form" && String(param.value).startsWith("MOZ")) {\n      return;\n    }\n'
+         '    if (param.value == "{partnerCode}") {\n      this.#partnerCodeParameterName'),
+    ],
+    "moz-src/docshell/base/URIFixup.sys.mjs": [
+        ('    uriString = uriString.trim().replace(lazy.newLinesRegex, "");\n\n    if (!uriString) {',
+         '    uriString = uriString.trim().replace(lazy.newLinesRegex, "");\n'
+         '    uriString = ChromeUtils.importESModule("resource:///modules/LunoURLs.sys.mjs").toInternal(uriString);\n\n'
+         "    if (!uriString) {"),
+    ],
+    "moz-src/browser/components/tabbrowser/Tabbrowser.sys.mjs": [
+        ('    uriString = uriString || "about:blank";\n',
+         '    uriString = ChromeUtils.importESModule("resource:///modules/LunoURLs.sys.mjs").toInternal(uriString || "about:blank");\n'),
+    ],
+    "moz-src/browser/components/BrowserGlue.sys.mjs": [
+        ("  _beforeUIStartup: function BG__beforeUIStartup() {\n",
+         "  _beforeUIStartup: function BG__beforeUIStartup() {\n"
+         '    ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.register();\n'),
+    ],
+    "moz-src/zen/library/ZenLibrary.mjs": [
+        ("""      {
+        image: "chrome://browser/skin/zen-icons/heart-circle-fill.svg",
+        l10nId: "library-footer-donate-button",
+        command: () => {
+          window.openTrustedLinkIn("https://www.zen-browser.app/donate", "tab");
+          ZenLibrary.animateProgress(0);
+        },
+      },
+""", ""),
+    ],
+    "moz-src/zen/library/sections/ZenLibrarySpaceRoutingSection.mjs": [
+        ('"zen-browser\\\\.app"', '"example\\\\.com"'),
+        ('"zen-browser.app"', '"example.com"'),
+    ],
+    # Extensions luno converts from the Chrome Web Store: luno has checked Google's signature.
+    "modules/addons/XPIInstall.sys.mjs": [
+        ("      if (XPIExports.XPIDatabase.mustSign(this.addon.type)) {\n",
+         "      if (XPIExports.XPIDatabase.mustSign(this.addon.type) && !XPIExports.XPIDatabase.lunoConverted(this.addon)) {\n"),
+        ("""      XPIExports.XPIDatabase.mustSign(addon.type) &&
+      addon.signedState <= AddonManager.SIGNEDSTATE_MISSING
+    ) {
+      throw new Error(
+        `Refusing to install staged add-on""", """      XPIExports.XPIDatabase.mustSign(addon.type) &&
+      !XPIExports.XPIDatabase.lunoConverted(addon) &&
+      addon.signedState <= AddonManager.SIGNEDSTATE_MISSING
+    ) {
+      throw new Error(
+        `Refusing to install staged add-on"""),
+    ],
+    "modules/addons/XPIDatabase.sys.mjs": [
+        ("  mustSign(aType) {\n", """  lunoConverted(aAddon) {
+    return (
+      aAddon.type == "extension" &&
+      ChromeUtils.importESModule(
+        "resource:///modules/LunoChromeExtensions.sys.mjs"
+      ).LunoChromeExtensions.isConverted(aAddon.id)
+    );
+  },
+
+  mustSign(aType) {
+"""),
+        ("    if (this.mustSign(aAddon.type) && !aAddon.isCorrectlySigned) {\n",
+         "    if (\n      this.mustSign(aAddon.type) &&\n      !aAddon.isCorrectlySigned &&\n      !this.lunoConverted(aAddon)\n    ) {\n"),
+        ("        XPIDatabase.mustSign(aNewAddon.type) && !aNewAddon.isCorrectlySigned;\n",
+         "        XPIDatabase.mustSign(aNewAddon.type) &&\n        !aNewAddon.isCorrectlySigned &&\n"
+         "        !XPIDatabase.lunoConverted(aNewAddon);\n"),
+    ],
+}
+
+# API keys are issued to Zen. Patterns, because the values change.
+KEYS = ["MOZ_GOOGLE_LOCATION_SERVICE_API_KEY", "MOZ_GOOGLE_CALENDAR_API_KEY",
+        "MOZ_GOOGLE_SAFEBROWSING_API_KEY", "MOZ_MOZILLA_API_KEY"]
+
+# Text for every language. These need no translation, or must not name the wrong product.
+STRINGS = {
+    "branding/brand.ftl": """# luno
+
+-brand-shorter-name = luno
+-brand-short-name = luno
+-brand-full-name = luno
+-brand-product-name = luno
+-vendor-short-name = luno contributors
+trademarkInfo = { " " }
+""",
+    "zen-welcome-title-line2": "luno",
+    "-zen-engine-name": "Zen Browser and Firefox",
+}
+
+PREFS = """
+// ---- luno ----
+pref("luno.updates.check", true);
+pref("luno.updates.last-check", 0);
+pref("luno.chrome-extensions.last-check", 0);
+pref("zen.theme.accent-color", "#d4622a");
+pref("zen.updates.show-update-notification", false);
+pref("zen.live-folders.github.skip-new-pr-ui-check", true);
+// The on-device AI runtime is left out of the package.
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
+"""
+
+# Text compiled into the engine: (old, new, padding). The new text must not be longer.
+BINARY = [
+    (b"https://zen-browser.app/about/", b"https://github.com/pxdns/luno", b"\0"),
+    (b"Maybe try to reinstall Zen?", b"Please reinstall luno.", b" "),
+    (b"Running Zen as root", b"Running it as root", b" "),
+]
+
+# Not needed at run time, or belongs to a service luno does not use.
+REMOVE = ["updater", "updater.exe", "updater.ini", "updater.app", "update-settings.ini", "icons/updater.png", "pingsender",
+          "pingsender.exe", "precomplete", "removed-files", "libonnxruntime.so", "libonnxruntime.dylib",
+          "onnxruntime.dll", "application.ini"]

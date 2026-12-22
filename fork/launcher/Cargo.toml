@@ -1,0 +1,30 @@
+# The small program people start: it runs the browser under luno's own name, and serves as the
+# terminal device behind luno://terminal. Its own workspace, so the browser build needs nothing else.
+[workspace]
+
+[package]
+name = "luno-launcher"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MPL-2.0"
+repository = "https://github.com/pxdns/luno"
+
+[[bin]]
+name = "luno"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+portable-pty = "0.9"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
