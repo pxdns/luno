@@ -327,6 +327,8 @@ pref("luno.chrome-extensions.last-check", 0);
 pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
+// The new tab's sky in dark mode: bright, dimmed or night.
+pref("luno.newtab.dark-sky", "night");
 // Calm: nothing in the browser asks for attention by itself.
 pref("browser.promo.pin.enabled", false);
 pref("browser.promo.relay.enabled", false);

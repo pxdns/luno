@@ -428,7 +428,7 @@ void main(){
         const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 0];
         f.look = add(middle, still.shift ?? [0, 0, 0]);
         f.eye = add(f.look, [Math.sin(still.yaw ?? 0) * still.far, still.rise ?? .3, Math.cos(still.yaw ?? 0) * still.far]);
-        Object.assign(f, { dusk: 0, night: still.night ?? 0, lightDir: norm([-.45, .8, .55]), lightCol: [1.05, 1.02, .97] });
+        if (!still.film) Object.assign(f, { dusk: 0, night: still.night ?? 0, lightDir: norm(still.light ?? [-.45, .8, .55]), lightCol: still.lightCol ?? [1.05, 1.02, .97] });
         f.moonDir = norm(add([(f.points[0][0] + f.points[JOINTS - 3][0]) / 2, (f.points[0][1] + f.points[JOINTS - 3][1]) / 2 + .20, 0], f.eye, -1));
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       }

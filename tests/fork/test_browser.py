@@ -191,6 +191,15 @@ class Luno(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("error", self.js(INSTALL, base64.b64encode(data).decode(), wanted))
 
+    def test_new_tab_sky(self):
+        self.assertEqual(self.js("return document.getElementById('luno-home').getAttribute('sky')"), "night")
+        for sky in ("bright", "dimmed", "night"):
+            self.js("document.querySelector(`.luno-dark-choice [data-sky=${args[0]}]`).click()", sky)
+            self.assertEqual(self.js("return [document.getElementById('luno-home').getAttribute('sky'), document.querySelector('.luno-dark-choice [aria-pressed=true]').dataset.sky]"), [sky, sky])
+        for picture in ("sky-day.jpg", "sky-night.jpg", "seal.webp", "seal-day.webp"):
+            size = self.js("const i = new Image(); i.src = 'chrome://browser/content/luno/' + args[0]; await i.decode(); return i.naturalWidth", picture)
+            self.assertGreater(size, 100, picture)
+
     def test_version(self):
         out = subprocess.run([LUNO, "--version"], capture_output=True, text=True, timeout=20).stdout
         self.assertIn("luno", out)

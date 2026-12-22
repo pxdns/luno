@@ -59,7 +59,11 @@ export const LunoStartup = {
     const home = make("div", { id: "luno-home" });
     const clock = make("time");
     const day = make("p");
-    home.append(make("img", { src: "chrome://browser/content/luno/seal.webp", alt: "" }), clock, day);
+    home.append(
+      make("img", { className: "luno-seal day", src: "chrome://browser/content/luno/seal-day.webp", alt: "" }),
+      make("img", { className: "luno-seal night", src: "chrome://browser/content/luno/seal.webp", alt: "" }),
+      clock, day, this.darkChoice(window, home, make)
+    );
     document.getElementById("tabbrowser-tabbox").append(home);
     const tick = () => {
       const now = new Date();
@@ -68,6 +72,32 @@ export const LunoStartup = {
       window.setTimeout(tick, 60000 - (Date.now() % 60000) + 20); // on the minute, not every second
     };
     tick();
+  },
+
+  /** In dark mode the new tab's sky can stay bright, be dimmed, or turn to night. */
+  darkChoice(window, home, make) {
+    const PREF = "luno.newtab.dark-sky";
+    const group = make("div", { className: "luno-dark-choice" });
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "New tab in dark mode");
+    const skies = { bright: "Bright", dimmed: "Dimmed", night: "Night" };
+    for (const [sky, textContent] of Object.entries(skies)) {
+      const button = make("button", { textContent });
+      button.dataset.sky = sky;
+      button.addEventListener("click", () => Services.prefs.setStringPref(PREF, sky));
+      group.append(button);
+    }
+    const update = () => {
+      const chosen = Services.prefs.getStringPref(PREF, "night");
+      home.setAttribute("sky", chosen in skies ? chosen : "night");
+      for (const button of group.children) {
+        button.setAttribute("aria-pressed", button.dataset.sky == home.getAttribute("sky"));
+      }
+    };
+    Services.prefs.addObserver(PREF, update);
+    window.addEventListener("unload", () => Services.prefs.removeObserver(PREF, update), { once: true });
+    update();
+    return group;
   },
 
   openTerminal(window) {

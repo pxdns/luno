@@ -1,7 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
-// usage: stills.cjs OUT_DIR [SIZE]   The seal in each pose, on a clear background.
+// usage: stills.cjs OUT_DIR [SIZE] [POSE,POSE]   The seal in each pose, on a clear background.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -10,6 +10,9 @@ const POSES = {
   happy: { t: 9.95, far: 6.6, yaw: .55, shift: [.1, 0, 0] },
   moon: { t: 14.8, far: 9.2, rise: -.55, moon: true, shift: [.12, 0, 0] },
   worried: { t: 3.02, far: 6.8, yaw: .62, shift: [.1, 0, 0] },
+  // These two are placed in the new tab's sky by newtab.py, so they take its light: low sun from below left, and the moon.
+  skyday: { t: 2.12, far: 6.6, yaw: .30, rise: -.5, light: [-.55, .55, .45], lightCol: [1.22, 1.16, 1.05], shift: [.1, 0, 0] },
+  skynight: { t: 14.8, far: 8.6, rise: -.55, moon: true, film: true, shift: [.12, 0, 0] },
   asleep: { t: 14.8, far: 6.4, rise: -.3, yaw: .3, blink: true, shift: [.12, -.1, 0] },
 };
 (async () => {
@@ -43,7 +46,7 @@ const POSES = {
       out[name] = flat.toDataURL("image/png").slice(22);
     }
     return out;
-  }, [POSES, size]);
+  }, [Object.fromEntries(Object.entries(POSES).filter(([name]) => !process.argv[4] || process.argv[4].split(",").includes(name))), size]);
   for (const [name, data] of Object.entries(images)) fs.writeFileSync(path.join(out, name + ".png"), Buffer.from(data, "base64"));
   await browser.close();
 })();

@@ -142,7 +142,7 @@ panel {
   display: none !important;
 }
 
-/* ---- The empty Space ---- */
+/* ---- The empty Space: a photographed sky, by day or by night ---- */
 #luno-home {
   position: absolute;
   inset: 0;
@@ -151,20 +151,39 @@ panel {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: var(--zen-native-inner-radius, 12px);
   pointer-events: none;
-  color: light-dark(rgba(16, 36, 72, 0.82), rgba(240, 246, 255, 0.9));
+  color: #0f2347;
   opacity: 0;
-  transition: opacity 0.35s var(--luno-ease);
+  visibility: hidden;
+  transition:
+    opacity 0.35s var(--luno-ease),
+    visibility 0.35s;
 
   :root[zen-has-empty-tab="true"] & {
     opacity: 1;
+    visibility: visible;
   }
 
-  & img {
-    width: min(250px, 30%);
-    margin-bottom: 10px;
-    filter: drop-shadow(0 22px 26px rgba(15, 35, 75, 0.2));
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url("chrome://browser/content/luno/sky-day.jpg") 47% 50% / cover no-repeat;
+  }
+
+  & .luno-seal {
+    width: min(190px, 26%);
+    margin-bottom: 6px;
+    filter: drop-shadow(0 18px 22px rgba(15, 35, 75, 0.28));
+  }
+
+  & .luno-seal.night,
+  & .luno-dark-choice {
+    display: none;
   }
 
   & time {
@@ -173,12 +192,94 @@ panel {
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     line-height: 1.05;
+    text-shadow: 0 0 26px rgba(255, 255, 255, 0.65);
   }
 
   & p {
     margin: 0;
     font-size: 15px;
-    opacity: 0.72;
+    font-weight: 500;
+    text-shadow: 0 0 16px rgba(255, 255, 255, 0.8);
+  }
+
+  /* In dark mode the same sky is left bright, dimmed, or exchanged for the night. */
+  :root[zen-should-be-dark-mode="true"] & {
+    & .luno-dark-choice {
+      position: absolute;
+      bottom: 22px;
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(12, 24, 54, 0.5);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px);
+      pointer-events: auto;
+      opacity: 0.8;
+      transition: opacity 0.25s var(--luno-ease);
+
+      &:is(:hover, :focus-within) {
+        opacity: 1;
+      }
+
+      & button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 6px 14px;
+        font: 500 12.5px system-ui;
+        color: inherit;
+        background: transparent;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        &[aria-pressed="true"] {
+          background: rgba(255, 255, 255, 0.22);
+        }
+
+        &:focus-visible {
+          outline: 2px solid #fff;
+        }
+      }
+    }
+
+    &:not([sky="bright"]) {
+      color: #f3f7ff;
+
+      & time,
+      & p {
+        text-shadow: 0 1px 18px rgba(4, 10, 28, 0.7);
+      }
+    }
+
+    &[sky="dimmed"] {
+      &::before {
+        background-image: linear-gradient(rgba(74, 98, 152, 0.92)), url("chrome://browser/content/luno/sky-day.jpg");
+        background-blend-mode: multiply;
+      }
+
+      & .luno-seal {
+        filter: brightness(0.78) drop-shadow(0 18px 22px rgba(4, 10, 28, 0.4));
+      }
+    }
+
+    &[sky="night"] {
+      &::before {
+        background-image: url("chrome://browser/content/luno/sky-night.jpg");
+      }
+
+      & .luno-seal.day {
+        display: none;
+      }
+
+      & .luno-seal.night {
+        display: block;
+        filter: brightness(0.92) drop-shadow(0 0 34px rgba(255, 240, 205, 0.16));
+      }
+    }
   }
 }
 
