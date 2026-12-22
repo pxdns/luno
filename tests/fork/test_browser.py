@@ -86,7 +86,12 @@ EXTENSION = {
         "host_permissions": ["http://news.test/*"], "background": {"service_worker": "js/worker.js"}, "action": {"default_title": "Greet"},
         "content_scripts": [{"matches": ["http://news.test/*"], "js": ["js/page.js"]}]}),
     "js/worker.js": 'importScripts("words.js");\nchrome.runtime.onMessage.addListener((m, s, reply) => {'
-                    ' chrome.storage.local.set({ asked: m }).then(() => chrome.storage.local.get("asked")).then(v => reply(GREETING + v.asked)); return true; });',
+                    ' chrome.storage.local.set({ asked: m }).then(() => chrome.storage.local.get("asked")).then(v => reply(GREETING + v.asked + self.part)); return true; });'
+                    # what webpack writes to load a part of a worker
+                    'const n = {}; n.p = ""; n.u = e => e + ".part.js"; const load = t => importScripts(n.p + n.u(t));'
+                    'const parts = self.webpackChunkTest = self.webpackChunkTest || [], keep = parts.push.bind(parts);'
+                    'parts.push = p => { self.part = p; keep(p); }; load(7);',
+    "js/7.part.js": '(self.webpackChunkTest = self.webpackChunkTest || []).push(" and more");',
     "js/words.js": 'const GREETING = "Hello from ";',
     "js/page.js": 'chrome.runtime.sendMessage("news", answer => { document.querySelector("h1").textContent = answer; });',
 }
@@ -175,7 +180,7 @@ class Luno(unittest.TestCase):
                 self.assertEqual(self.js(INSTALL, base64.b64encode(package).decode(), extension), {"name": "Greeter", "version": "1.2", "active": True})
                 self.open(f"http://news.test:{self.server.server_port}/")
                 # The page's script asked the worker, which used an imported file and storage.
-                self.assertEqual(self.until(HEADING, wanted="Hello from news"), "Hello from news")
+                self.assertEqual(self.until(HEADING, wanted="Hello from news and more"), "Hello from news and more")
                 self.js("await (await AddonManager.getAddonByID(args[0])).uninstall()", extension + "@chrome-web-store.luno")
 
     def test_changed_chrome_extensions_are_refused(self):

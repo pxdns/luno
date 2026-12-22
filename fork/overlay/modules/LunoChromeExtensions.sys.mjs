@@ -125,8 +125,17 @@ function rawSignature(der) {
   return raw;
 }
 
+/**
+ * Workers built with webpack fetch their parts with importScripts() when they need them. A page
+ * cannot do that, so its parts are loaded beforehand and the prelude below hands them over.
+ */
+function webpackChunks(source, folder, names) {
+  const suffix = /importScripts\(\w+\.p\s*\+\s*\w+\.u\(/.test(source) && /\.u\s*=\s*\(?(\w+)\)?\s*=>\s*(?:""\s*\+\s*)?\1\s*\+\s*"([^"]+\.js)"/.exec(source)?.[2];
+  return suffix ? names.filter(name => name.startsWith(folder) && name.endsWith(suffix) && /^\w+$/.test(name.slice(folder.length, -suffix.length))) : [];
+}
+
 /** Turns a Chrome manifest into one this engine accepts. `read` returns a packaged file's text. */
-export function adaptManifest(manifest, id, read = () => "") {
+export function adaptManifest(manifest, id, read = () => "", names = []) {
   const out = structuredClone(manifest);
   delete out.key;
   delete out.update_url;
@@ -135,7 +144,7 @@ export function adaptManifest(manifest, id, read = () => "") {
   delete out.applications;
   out.browser_specific_settings = { gecko: { id: id + SUFFIX } };
 
-  const worker = out.background?.service_worker;
+  const worker = out.background?.service_worker?.replace(/^\/+/, "");
   if (worker) {
     // Background service workers run as background pages here. Scripts that a worker pulls in with
     // importScripts() become ordinary scripts in front of it; module workers import for themselves.
@@ -148,6 +157,7 @@ export function adaptManifest(manifest, id, read = () => "") {
           imports.push(new URL(path, `https://x.invalid/${folder}`).pathname.slice(1));
         }
       }
+      imports.push(...webpackChunks(read(worker), folder, names));
     }
     out.background = { scripts: [PRELUDE, ...new Set(imports), worker] };
     if (isModule) {
@@ -164,6 +174,11 @@ export function adaptManifest(manifest, id, read = () => "") {
   for (const resource of out.web_accessible_resources ?? []) {
     delete resource.use_dynamic_url;
   }
+  if (out.permissions?.includes("userScripts")) {
+    // Here this one can only be granted later, from the extension's own page or its settings.
+    out.permissions = out.permissions.filter(p => p != "userScripts");
+    out.optional_permissions = [...(out.optional_permissions ?? []), "userScripts"];
+  }
   if (out.options_page && !out.options_ui) {
     out.options_ui = { page: out.options_page, open_in_tab: true };
   }
@@ -171,7 +186,17 @@ export function adaptManifest(manifest, id, read = () => "") {
 }
 
 const PRELUDE_SOURCE = `// Added by luno: a few names that exist in service workers but not in background pages.
-globalThis.importScripts ??= () => {};
+globalThis.importScripts ??= () => {
+  // The files are loaded already. webpack only notices parts that arrive after it asks for them.
+  for (const name of Object.keys(globalThis).filter(key => key.startsWith("webpackChunk"))) {
+    const parts = globalThis[name];
+    if (Array.isArray(parts) && Object.hasOwn(parts, "push")) {
+      for (const part of parts.splice(0)) {
+        parts.push(part);
+      }
+    }
+  }
+};
 globalThis.skipWaiting ??= () => Promise.resolve();
 globalThis.clients ??= { claim: async () => {}, matchAll: async () => [], openWindow: url => chrome.tabs.create({ url }) };
 globalThis.registration ??= { scope: chrome.runtime.getURL("") };
@@ -204,7 +229,7 @@ async function convert(zipBytes, id) {
     const manifest = JSON.parse(
       readEntry(zip, "manifest.json").replace(/^\uFEFF/, "")
     );
-    const adapted = adaptManifest(manifest, id, name => (zip.hasEntry(name) ? readEntry(zip, name) : ""));
+    const adapted = adaptManifest(manifest, id, name => (zip.hasEntry(name) ? readEntry(zip, name) : ""), [...zip.findEntries("*.js")]);
     const best = Ci.nsIZipWriter.COMPRESSION_DEFAULT;
     const add = (name, text) => writer.addEntryStream(name, Date.now() * 1000, best, streamOf(text), false);
     add("manifest.json", JSON.stringify(adapted, null, 2));
