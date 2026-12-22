@@ -81,8 +81,13 @@ def session(dark):
     ahead = ((22 if dark else 10) - time.gmtime().tm_hour + 12) % 24 - 12
     os.environ["TZ"] = f"luno{-ahead:+d}"
     os.environ["HOME"] = tempfile.mkdtemp(prefix="luno-capture-")
-    with open(os.path.join(os.environ["HOME"], ".bashrc"), "w") as f:
-        f.write("PS1='~ \\$ '\n")
+    for name in (".bashrc", ".bash_profile"):  # the shell in the tab may be a login shell
+        with open(os.path.join(os.environ["HOME"], name), "w") as f:
+            f.write("PS1='~ $ '\n")
+    for folder in ("notes", "photos", "recipes", "trips"):
+        os.mkdir(os.path.join(os.environ["HOME"], folder))
+    with open(os.path.join(os.environ["HOME"], "notes", "today"), "w") as f:
+        f.write("Walk to the water. Leave the phone at home.\n")
     b = Browser(os.path.join(ROOT, "fork", "out", "luno", "luno"), size=(1440, 900), prefs={
         "zen.welcome-screen.seen": True, "ui.systemUsesDarkTheme": dark, "layout.css.devPixelsPerPx": "2", "zen.view.grey-out-inactive-windows": False,
         "network.dns.localDomains": ",".join(p + ".example" for p in PAGES), "network.proxy.type": 0, "dom.security.https_first": False,
@@ -139,7 +144,7 @@ try:
     shot("search", 1.8)
     b.js("gURLBar.view.close(); gURLBar.handleRevert?.(); gURLBar.blur(); gBrowser.selectedTab = gBrowser.addTrustedTab('about:terminal')")
     time.sleep(1.5)
-    for key in "echo hello, sky" + "\ue007":
+    for key in "cd ~; clear\ue007ls\ue007cat notes/today\ue007":
         b.cmd("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "k", "actions": [{"type": "keyDown", "value": key}, {"type": "keyUp", "value": key}]}]})
     shot("terminal", 1)
 finally:

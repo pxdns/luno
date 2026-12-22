@@ -4,7 +4,10 @@
 //
 // luno's opening film, flat and drawn with canvas: the logo floats over the clouds, the day turns
 // to night, and it comes to rest as the moon. The moments follow the music in art/sky/theme.py.
-// Film.create(context, logoPath) returns draw(seconds, width, height).
+// Film.create(context, logoPath) returns draw(seconds, width, height, options). The trailer
+// (art/trailer/trailer.js) uses the same sky, with these options: now, the time of day; sky, two
+// colours for a day of another colour; logo, how visible luno is; clock, which the clouds follow;
+// middle, for a luno that stays there; and between, which draws before the nearest clouds.
 "use strict";
 
 const Film = (() => {
@@ -43,11 +46,11 @@ const Film = (() => {
 
   function create(c, logo) {
     const shape = new Path2D(logo);
-    return (t, w, h) => {
-      const now = { dusk: ease(4.8, 7, t), night: ease(6.9, 9.4, t) }, rest = ease(9, 12.4, t);
+    return (t, w, h, options = {}) => {
+      const now = options.now ?? { dusk: ease(4.8, 7, t), night: ease(6.9, 9.4, t) }, rest = ease(9, 12.4, t);
       const sky = c.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, tone("#4a9cf0", "#7f7fd0", "#070d26", now));
-      sky.addColorStop(.75, tone("#b9defc", "#ffb9a0", "#25366f", now));
+      sky.addColorStop(0, tone(options.sky?.[0] ?? "#4a9cf0", "#7f7fd0", "#070d26", now));
+      sky.addColorStop(.75, tone(options.sky?.[1] ?? "#b9defc", "#ffb9a0", "#25366f", now));
       c.fillStyle = sky;
       c.fillRect(0, 0, w, h);
       for (const star of STARS) {
@@ -59,15 +62,16 @@ const Film = (() => {
       }
       c.globalAlpha = 1;
 
-      const r = h * mix(.150, .190, rest), x = w * (.5 + (1 - rest) * (-.16 + .026 * t)), y = h * (height(t) + .010 * Math.sin(t * 1.5) * (1 - .6 * rest));
+      const r = h * mix(.150, .190, rest), x = w * (.5 + (options.middle ? 0 : 1 - rest) * (-.16 + .026 * t)), y = h * (height(t) + .010 * Math.sin(t * 1.5) * (1 - .6 * rest));
       const turn = (1 - rest) * .20 * Math.sin(t * .95 + .6);
       const glow = c.createRadialGradient(x, y, r * .9, x, y, r * 2.6);
-      glow.addColorStop(0, `rgba(150,190,255,${.30 * now.night})`);
+      glow.addColorStop(0, `rgba(150,190,255,${.30 * now.night * (options.logo ?? 1)})`);
       glow.addColorStop(1, "rgba(150,190,255,0)");
       c.fillStyle = glow;
       c.fillRect(0, 0, w, h);
       const luno = () => {
         c.save();
+        c.globalAlpha = options.logo ?? 1;
         c.translate(x, y);
         c.rotate(turn);
         c.scale(r / 44, r / 44);
@@ -85,12 +89,13 @@ const Film = (() => {
       };
       const sink = ease(8.6, 12.4, t) * .10; // the clouds fall away as it rises
       LAYERS.forEach((layer, i) => {
-        if (i == 2) luno(); // two layers behind it, two in front
-        c.fillStyle = tone(layer.day, layer.dusk, layer.night, now);
+        if (i == 2 && options.logo !== 0) luno(); // two layers behind it, two in front
+        if (i == 3) options.between?.();
+        c.fillStyle = tone(options.sky ? blendHex(options.sky[1], "#ffffff", .3 + .23 * i) : layer.day, layer.dusk, layer.night, now);
         const span = layer.puffs.length * layer.size * .92, top = layer.y + sink * (1 + i * .5);
         c.beginPath();
         for (const puff of layer.puffs) {
-          const px = ((((puff.x - t * layer.speed * (1 - .55 * rest)) % span) + span) % span - layer.size * 2) * h;
+          const px = ((((puff.x - (options.clock ?? t * (1 - .55 * rest)) * layer.speed) % span) + span) % span - layer.size * 2) * h;
           const py = (top + puff.y + .006 * Math.sin(t * .8 + puff.x * 9)) * h;
           c.moveTo(px + puff.r * h, py);
           c.arc(px, py, puff.r * h, 0, 7);
@@ -114,6 +119,6 @@ const Film = (() => {
       }
     };
   }
-  return { create, DURATION };
+  return { create, DURATION, ease, mix, clamp, blendHex };
 })();
 if (typeof module !== "undefined") module.exports = Film;
