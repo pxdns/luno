@@ -28,7 +28,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import threading
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,7 +104,7 @@ def as_webp(body):
         small = io.BytesIO()
         Image.open(io.BytesIO(body)).convert("RGBA").save(small, "WEBP", quality=88, method=6)
         os.makedirs(os.path.dirname(kept), exist_ok=True)
-        with open(f"{kept}.{os.getpid()}.{threading.get_ident()}", "wb") as f:
+        with open(f"{kept}.{os.getpid()}", "wb") as f:
             f.write(small.getvalue())
         os.replace(f.name, kept)
     with open(kept, "rb") as f:
@@ -116,7 +115,10 @@ def shrink_pictures(files):
     """Large PNGs as WebP under the same names: the engine looks at the content, not the name."""
     large = [n for n, body in files.items() if n.endswith(".png") and len(body) > 30_000 and body.startswith(b"\x89PNG")]
     with concurrent.futures.ThreadPoolExecutor() as pool:
-        for name, small in zip(large, pool.map(as_webp, [files[n] for n in large])):
+        different = list({files[n] for n in large})  # the same picture has several names, and is made once
+        made = dict(zip(different, pool.map(as_webp, different)))
+        for name in large:
+            small = made[files[name]]
             if len(small) < len(files[name]) * .8:
                 files[name] = small
 

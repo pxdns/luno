@@ -71,6 +71,9 @@ const server = http.createServer((q, r) => { r.setHeader("content-type", "text/h
     await page.waitForTimeout(first ? 1500 : 12000); // it writes its history down every ten seconds
   } catch (e) {
     seen.error = String(e.message).slice(0, 400);
+    if (process.platform == "darwin") { // what the whole screen shows, a question of the system too
+      require("child_process").spawnSync("screencapture", ["-x", `${process.env.PICTURES}/real-chrome-stuck.png`]);
+    }
   }
   console.log(JSON.stringify(seen));
   const end = async () => { await chrome.close(); process.exit(); };

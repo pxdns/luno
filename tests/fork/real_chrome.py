@@ -50,7 +50,7 @@ def chrome(folder, part):
     """Playwright is looked for where npm puts what is installed for everyone."""
     root = subprocess.run("npm root -g", shell=True, capture_output=True, text=True, check=True).stdout.strip()
     return subprocess.Popen(["node", os.path.join(HERE, "real_chrome.cjs"), str(folder), part], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            text=True, encoding="utf-8", env={**os.environ, "NODE_PATH": os.environ.get("NODE_PATH", root)})
+                            text=True, encoding="utf-8", env={**os.environ, "NODE_PATH": os.environ.get("NODE_PATH", root), "PICTURES": os.path.abspath(sys.argv[2])})
 
 
 def answer(process):
@@ -60,13 +60,34 @@ def answer(process):
     return seen
 
 
+def allow_keychain(program):
+    """The Mac asks the person whether Chrome and luno may use Chrome's key. On a test computer nobody can answer, so it gets a
+    keychain of its own in which both already may. (That the question comes, and what luno does after a no, is not checked here.)"""
+    if not os.environ.get("CI"):
+        sys.exit("on a Mac this check changes the keychain in use; it is for test computers only")
+    run = lambda *args: subprocess.run(["security", *args], check=True, capture_output=True, text=True).stdout
+    keychain, word = os.path.join(tempfile.mkdtemp(), "luno-check.keychain-db"), secrets.token_urlsafe(16)
+    run("create-keychain", "-p", word, keychain)
+    run("set-keychain-settings", keychain)
+    run("unlock-keychain", "-p", word, keychain)
+    run("list-keychains", "-d", "user", "-s", keychain)
+    run("default-keychain", "-d", "user", "-s", keychain)
+    run("add-generic-password", "-a", "Chrome", "-s", "Chrome Safe Storage", "-w", secrets.token_urlsafe(16), "-A", keychain)
+    may = ["apple-tool:", "apple:", "teamid:EQHXZ8M8AV"]  # Google's
+    for part in (program, program + "-bin"):  # luno is not signed by a known developer, so it is known by its contents
+        if os.path.exists(part):
+            shown = subprocess.run(["codesign", "-dvvv", part], capture_output=True, text=True).stderr
+            may += ["cdhash:" + line.split("=")[1] for line in shown.splitlines() if line.startswith("CDHash=")]
+    run("set-generic-password-partition-list", "-S", ",".join(may), "-s", "Chrome Safe Storage", "-a", "Chrome", "-k", word, keychain)
+
+
 def main():
     program, pictures = os.path.abspath(sys.argv[1]), sys.argv[2]
     os.makedirs(pictures, exist_ok=True)
     if (PROFILE / "Default" / "Bookmarks").exists():
         sys.exit(f"{PROFILE} is in use; this check is for computers whose Chrome is new")
-    if MAC:  # Chrome's key, made beforehand so that nobody has to answer when luno asks for it
-        subprocess.run(["security", "add-generic-password", "-a", "Chrome", "-s", "Chrome Safe Storage", "-w", secrets.token_urlsafe(16), "-A"], check=True)
+    if MAC:
+        allow_keychain(program)
     # Chrome lets itself be driven only outside its usual folder, so the profile is put there afterwards.
     made = pathlib.Path(tempfile.mkdtemp()) / "chrome"
     process = chrome(made, "first")
