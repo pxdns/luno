@@ -77,7 +77,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\nluno-action-galaxy = Galaxy Toy\n"
         if name.endswith("/zen-migration.ftl"):
             new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
@@ -143,6 +143,12 @@ def change_app(files):
     overlay = os.path.join(HERE, "overlay")
     put_folder(files, os.path.join(overlay, "modules"), "modules/")
     put_folder(files, os.path.join(overlay, "content"), "chrome/browser/content/browser/luno/")
+    # The galaxy toy is the same files the engine prototype in app/ uses.
+    for name, source in (("galaxy.js",) * 2, ("galaxy-ui.js",) * 2, ("galaxy.css",) * 2):
+        with open(os.path.join(HERE, "..", "ui", "shell", source), "rb") as f:
+            files["chrome/browser/content/browser/luno/" + name] = f.read()
+    files["chrome/browser/content/browser/luno/galaxy.css"] += (b"\n:root{--accent:#7fb2e6}body{margin:0;background:#000}"
+        b".toast{position:fixed;z-index:99;left:50%;bottom:48px;translate:-50%;margin:0;padding:10px 14px;background:#000c;color:#fff;font:13px system-ui;border-radius:10px}\n")
     icons = "chrome/browser/skin/classic/browser/zen-icons/"
     for group, target in (("interface", icons), ("spaces", icons + "selectable/")):
         for name in os.listdir(os.path.join(HERE, "icons", group)):

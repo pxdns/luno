@@ -9,10 +9,11 @@ ChromeUtils.defineESModuleGetters(lazy, {
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
 
-/** luno's own pages: luno://terminal and luno://break. */
+/** luno's own pages: luno://terminal and so on. */
 const PAGES = {
   terminal: { file: "terminal.xhtml", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a01}" },
   break: { file: "break.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a02}" },
+  galaxy: { file: "galaxy.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a04}" },
 };
 
 /** Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to these. */
@@ -115,9 +116,13 @@ export const LunoStartup = {
     return group;
   },
 
-  /** One break is enough, so an open one is shown again. */
   openBreak(window) {
-    window.switchToTabHavingURI("about:break", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+    this.openPage(window, "break");
+  },
+
+  /** One of each is enough, so an open one is shown again. */
+  openPage(window, name) {
+    window.switchToTabHavingURI("about:" + name, true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
   },
 
   openTerminal(window) {

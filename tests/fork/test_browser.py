@@ -293,6 +293,17 @@ class Luno(unittest.TestCase):
         self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:terminal'"))
         self.js("gBrowser.removeTab(gBrowser.selectedTab)")
 
+    def test_galaxy(self):
+        self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")
+        inside = "const page = gBrowser.selectedBrowser.contentDocument; "
+        self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:galaxy' && !!gBrowser.selectedBrowser.contentDocument?.querySelector('.gt canvas')"))
+        self.assertEqual(self.js("return gURLBar.value"), "luno://galaxy")
+        self.js(inside + "const r = page.querySelector('input[aria-label=Arms]'); r.value = 5; r.dispatchEvent(new page.defaultView.Event('input'))")
+        self.assertTrue(self.until("return JSON.parse(Services.prefs.getStringPref('luno.galaxy', '{}')).arms == 5"))
+        self.assertTrue(self.until(inside + "return [...page.querySelector('.gt canvas').getContext('2d').getImageData(0, 0, 400, 400).data].some((v, i) => i % 4 < 3 && v > 60)"))
+        self.js(inside + "page.querySelector('#gt-close').click()")
+        self.assertTrue(self.until("return gBrowser.currentURI.spec != 'about:galaxy'"))
+
     def test_break(self):
         self.js("document.getElementById('cmd_lunoBreak').doCommand()")
         inside = "const page = gBrowser.selectedBrowser.contentDocument; "
