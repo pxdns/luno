@@ -611,6 +611,15 @@ GRE = {
          '  ChromeUtils.importESModule("resource:///modules/LunoChromeImport.sys.mjs")\n);\n'
          "ChromeUtils.defineESModuleGetters(lazy, {\n"
          '  LunoChromeCrypto: "resource:///modules/LunoChromeCrypto.sys.mjs",\n'),
+        ("""              password: await loginCrypto.decryptData(
+                row.getResultByName("password_value"),
+                null
+              ),
+""", """              password: await lazy.LunoChromeCrypto.password(
+                loginCrypto,
+                row.getResultByName("password_value")
+              ),
+"""),
         # A password changed in Chrome is changed here too.
         ("          times_used FROM logins WHERE", "          times_used, date_password_modified FROM logins WHERE"),
         ('              timesUsed: row.getResultByName("times_used") + 0,\n',

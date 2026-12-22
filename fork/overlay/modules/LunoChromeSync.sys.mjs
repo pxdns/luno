@@ -183,6 +183,7 @@ export const LunoChromeSync = {
       const what = resource && wanted.get(resource.type);
       if (what) {
         await step(what, async () => {
+          lazy.LunoChromeCrypto.unreadable = 0;
           const cards = lazy.MigrationUtils._importQuantities.cards;
           if (!(await new Promise(resolve => resource.migrate(resolve)))) {
             refused ||= resource.type == types.PASSWORDS;
@@ -191,7 +192,7 @@ export const LunoChromeSync = {
           if (resource.type == types.PAYMENT_METHODS && lazy.MigrationUtils._importQuantities.cards - cards < resource.available) {
             throw new Error("a card could not be read, or this computer has no keyring to keep it in");
           }
-          if (resource.type == types.PASSWORDS && lazy.AppConstants.platform == "linux") {
+          if (resource.type == types.PASSWORDS) {
             locked += lazy.LunoChromeCrypto.unreadable;
           }
         });
@@ -207,7 +208,9 @@ export const LunoChromeSync = {
     if (first) {
       const read = resources.some(r => r?.type == types.PAYMENT_METHODS);
       set("first-problem", problems.includes("cards")
-        ? "Your cards did not come over: luno needs a keyring on this computer to keep them in."
+        ? lazy.AppConstants.platform == "linux"
+          ? "Your cards did not come over: luno needs a keyring on this computer to keep them in."
+          : "Your cards did not come over: they could not be read."
         : !read && (await this.count(folder, "Web Data", "credit_cards"))
           ? "Your cards did not come over: Chrome keeps them to itself on this system."
           : "");

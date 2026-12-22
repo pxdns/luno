@@ -8,6 +8,34 @@ const [, , folder, part] = process.argv;
 const first = part == "first";
 const PAGE = `<form action="/thanks"><input name="city"><button>Send</button></form>`;
 
+/** Presses "Add extension" in Chrome's own question, which no page can reach. */
+function confirm() {
+  const run = (...command) => { const r = require("child_process").spawnSync(command[0], command.slice(1), { encoding: "utf8", timeout: 30000 }); return `${r.stdout}${r.stderr}`.trim().slice(0, 300); };
+  if (process.platform == "darwin") {
+    return run("osascript", "-e", `tell application "System Events" to tell process "Google Chrome"
+      set frontmost to true
+      repeat with w in windows
+        repeat with e in (entire contents of w)
+          try
+            if role of e is "AXButton" and (name of e is "Add extension" or description of e is "Add extension") then
+              click e
+              return "pressed"
+            end if
+          end try
+        end repeat
+      end repeat
+      return "no such button"
+    end tell`);
+  }
+  if (process.platform == "win32") {
+    return run("powershell", "-NoProfile", "-Command", `Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+      $named = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Add extension')
+      $button = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $named)
+      if ($button) { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed' } else { 'no such button' }`);
+  }
+  return "";
+}
+
 const server = http.createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(`<title>${q.headers.host}</title>${PAGE}`); }).listen(0, async () => {
   const chrome = await playwright.chromium.launchPersistentContext(folder, {
     headless: false, viewport: null,
@@ -15,6 +43,8 @@ const server = http.createServer((q, r) => { r.setHeader("content-type", "text/h
     // Its own keyring and extensions, which Playwright switches off.
     ignoreDefaultArgs: ["--password-store=basic", "--use-mock-keychain", "--disable-extensions", "--disable-component-extensions-with-background-pages", "--enable-automation"],
     args: [`--host-resolver-rules=MAP *.example:80 127.0.0.1:${server.address().port}`, "--apps-gallery-install-auto-confirm-for-tests=accept",
+      // On a Mac, Chrome locks the passwords of a profile outside its usual folder in another way. This one is moved there later.
+      ...(process.platform == "darwin" ? ["--disable-features=KeychainKeyProviderUserDataDirProtection"] : []),
       ...(process.env.STORE ? [`--password-store=${process.env.STORE}`] : [])],
     proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "*.example" } : undefined,
   });
@@ -48,6 +78,8 @@ const server = http.createServer((q, r) => { r.setHeader("content-type", "text/h
         await page.waitForTimeout(2000); // the page is still settling, and would call this one off
         await page.goto(address).catch(() => page.goto(address));
         await page.getByRole("button", { name: /Add to Chrome|Get/ }).first().click({ timeout: 10000 });
+        await page.waitForTimeout(3000);
+        seen.asked = confirm();
         for (let i = 0; i < 20 && !seen.extension; i++) {
           await page.waitForTimeout(1000);
           const other = await chrome.newPage();

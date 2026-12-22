@@ -390,6 +390,9 @@ class Luno(unittest.TestCase):
         for _ in range(2):
             self.js(sync + "await LunoChromeSync.sync()")
             self.assertIn("One password could not be read", self.js(state)[2])
+        chrome_password("Login Data", "https://locked.example/", "x", now() + 1, b"v12")  # and one kept in a way luno does not know
+        self.js(sync + "await LunoChromeSync.sync({ again: true })")
+        self.assertIn("One password could not be read", self.js(state)[2])
         # The settings window shows and changes the same link, not one of its own.
         shown = self.js("""const w = window.openDialog("chrome://browser/content/zen-components/windows/zen-settings-window.xhtml", "", "chrome,width=900,height=700");
           for (let i = 0; i < 60; i++) {

@@ -35,11 +35,22 @@ async function keyring(service) {
 
 /** Used like the engine's ChromeMacOSLoginCrypto. */
 export class LunoChromeCrypto {
-  /** How many the last import could not read. */
+  /** How many passwords could not be read, on any system. LunoChromeSync sets it back. */
   static unreadable = 0;
 
+  /** A password by way of the engine's reader for this system, which would pass over one it cannot read without a word. */
+  static async password(reader, data) {
+    try {
+      return await reader.decryptData(data, null);
+    } catch (e) {
+      if (String.fromCharCode(...Array.from(data).slice(0, 3)) != "v20") { // LunoChromeSync counts these itself
+        LunoChromeCrypto.unreadable++;
+      }
+      throw e;
+    }
+  }
+
   constructor(service = "Chrome Safe Storage") {
-    LunoChromeCrypto.unreadable = 0;
     this.service = service;
   }
 
@@ -57,9 +68,6 @@ export class LunoChromeCrypto {
         const plain = await crypto.subtle.decrypt({ name: "AES-CBC", iv: new Uint8Array(16).fill(32) }, key, all.subarray(3));
         return new TextDecoder("utf-8", { fatal: true }).decode(plain);
       } catch {} // not this key
-    }
-    if (version != "v20") { // LunoChromeSync counts these itself, on every system
-      LunoChromeCrypto.unreadable++;
     }
     throw new Error("no key opens this");
   }
