@@ -244,6 +244,23 @@
         <p><small>On ARM: <a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.deb">.deb</a> or <a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.tar.xz">.tar.xz</a>.</small></p>
       </li>
     </ul>
+    <div class="lines" id="terminal">
+      <div id="one-line">
+        <h3>Or in one line, on Mac and Linux</h3>
+        <p><small>Paste it into a terminal. It finds the version for your computer, shows the terms, checks the download and installs it. <a href="install.sh">Read the script</a> first if you like.</small></p>
+        <div class="line"><code>curl -fsSL https://thebrowserluno.vercel.app/install.sh | sh</code><button type="button" hidden>Copy</button></div>
+      </div>
+      <div id="one-line-windows">
+        <h3>On Windows</h3>
+        <p><small>Paste it into PowerShell. It opens the same installer as the button above. <a href="install.ps1">Read the script</a>.</small></p>
+        <div class="line"><code>irm https://thebrowserluno.vercel.app/install.ps1 | iex</code><button type="button" hidden>Copy</button></div>
+      </div>
+      <div id="fix">
+        <h3>Your Mac will not open luno?</h3>
+        <p><small>This takes the mark off luno that says it came from the internet, and off nothing else. It asks first. macOS then opens luno without checking it, so use it only for a luno from here. <a href="fix.sh">Read the script</a>.</small></p>
+        <div class="line"><code>curl -fsSL https://thebrowserluno.vercel.app/fix.sh | sh</code><button type="button" hidden>Copy</button></div>
+      </div>
+    </div>
     <p><small>The warnings come because luno has no paid Apple or Microsoft certificate yet. The <a href="https://github.com/pxdns/luno">source</a> is open, and so is the list of <a href="https://github.com/pxdns/luno/releases/latest">every file and its checksum</a>.</small></p>
   </section>
 </main>

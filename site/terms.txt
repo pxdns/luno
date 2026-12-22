@@ -1,0 +1,41 @@
+TERMS
+
+These terms are short, because luno is free software and most of your rights
+come from its licences.
+
+Last changed on 22 December 2026.
+
+USING LUNO
+
+You may use luno for any purpose, free of charge. You may copy it, share it
+and change it under the open-source licences on the licences page
+(https://thebrowserluno.vercel.app/legal.html). If anything here disagrees
+with one of those licences, the licence wins.
+
+WHAT YOU DO WITH IT
+
+You are responsible for how you use luno, for the sites you visit, the files
+you download, the extensions you add and the commands you run in the terminal.
+
+NO WARRANTY
+
+luno comes as it is, without a warranty of any kind. As far as the law where
+you live allows, the people who make luno are not liable for damage that comes
+from using it. Nothing here takes away rights that the law does not let you
+give up.
+
+OTHER PEOPLE'S SERVICES
+
+Websites, extensions, search engines and sync belong to the people who run
+them, and their own terms apply.
+
+NAMES
+
+You may say that something works with luno or is based on it. Please don't
+suggest that this project made or approved it when it didn't.
+
+CHANGES
+
+If these terms change, this page changes, with a new date at the top. Every
+earlier version stays in the project's history
+(https://github.com/pxdns/luno/commits/main/site/terms.html).

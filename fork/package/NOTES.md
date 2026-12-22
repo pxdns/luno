@@ -12,6 +12,7 @@ The first luno you can download.
 **The first time you open it.** luno has no paid Apple or Microsoft certificate yet, so both systems warn you.
 
 - Mac: open luno once and close the warning. Then go to System Settings, Privacy & Security, and choose Open Anyway.
+- Mac, in one line: `curl -fsSL https://thebrowserluno.vercel.app/fix.sh | sh` asks first, then takes the warning off luno alone.
 - Windows: choose More info, then Run anyway.
 
 `SHA256SUMS` lets you check that a download arrived unchanged.

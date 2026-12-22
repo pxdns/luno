@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- luno's Windows installer, for WiX 5. fork/package/make.py builds it. -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="luno" Manufacturer="luno contributors" Version="$(var.Version)" UpgradeCode="6B1C7E52-3D0A-4C57-9F4B-1A2E8D5C7F10" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of luno is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="luno.ico" SourceFile="$(var.Icon)" />
     <Property Id="ARPPRODUCTICON" Value="luno.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://thebrowserluno.vercel.app" />
+    <!-- Two pages: the terms, with Install once they are agreed to, and how to start. -->
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.Terms)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Pictures)\installer-page.jpg" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Pictures)\installer-banner.jpg" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="1. Open luno from the Start menu or the desktop.&#13;&#10;2. The first time, it shows you around and can bring your things from another browser.&#13;&#10;3. To make it your browser: Windows Settings, Apps, Default apps." />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open luno now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="OpenLuno" FileRef="LunoExe" ExeCommand="" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenLuno" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="luno" />
     </StandardDirectory>

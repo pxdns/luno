@@ -106,6 +106,17 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   assert.deepEqual(offered.map((a) => a.replace(latest, "")).sort(), made.sort());
   ok(`every download is offered, by its real name (${offered.length})`);
 
+  // The scripts are only read here; tests/fork/installers.py runs them on the build machines.
+  const { execFileSync } = require("node:child_process");
+  for (const script of ["install.sh", "fix.sh"]) execFileSync("sh", ["-n", path.join(root, script)]);
+  const terms = execFileSync("python3", ["-c", "import sys; sys.path.insert(0, 'fork/package'); import terms; sys.stdout.write(terms.text())"], { cwd: path.join(root, ".."), encoding: "utf8" });
+  assert.equal(fs.readFileSync(path.join(root, "terms.txt"), "utf8"), terms, "site/terms.txt is not what site/terms.html says");
+  for (const line of await p.locator(".line code").allInnerTexts()) assert.ok(fs.existsSync(path.join(root, line.match(/vercel\.app\/(\S+)/)[1])), line);
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.locator("#fix button").click();
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), "curl -fsSL https://thebrowserluno.vercel.app/fix.sh | sh");
+  ok("the terminal lines lead to scripts that are there, with the same terms, and Copy copies them");
+
   // The address the browser itself opens for its licences, privacy and terms.
   const edits = fs.readFileSync(path.join(root, "../fork/edits.py"), "utf8");
   for (const [, file] of edits.matchAll(/\{SITE\}\/([a-z]+\.html)/g)) assert.ok(fs.existsSync(path.join(root, file)), file);

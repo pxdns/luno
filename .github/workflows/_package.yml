@@ -64,17 +64,21 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           dotnet tool install --global wix --version 5.0.2
-          PATH="$PATH:$USERPROFILE/.dotnet/tools" python fork/package/make.py ${{ matrix.name }}
+          export PATH="$PATH:$USERPROFILE/.dotnet/tools"
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          python fork/package/make.py ${{ matrix.name }}
       # What follows uses the download itself, installed the way a person would.
       - name: Install and open it (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q xvfb ./dist/luno-${{ matrix.name }}.deb
           xvfb-run -a -s "-screen 0 1440x900x24" python tests/fork/smoke.py /usr/bin/luno pictures
+          tests/fork/install_linux.sh dist/luno-${{ matrix.name }}.tar.xz
+          python tests/fork/installers.py dist pictures
       - name: Install and open it (Mac)
         if: runner.os == 'macOS'
         run: |
-          hdiutil attach dist/luno-${{ matrix.name }}.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
+          printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-${{ matrix.name }}.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
           [ "$(readlink /Volumes/luno-check/Applications)" = /Applications ]
           ditto /Volumes/luno-check/luno.app /Applications/luno.app
           hdiutil detach /Volumes/luno-check -quiet
@@ -84,6 +88,7 @@ jobs:
           python tests/fork/smoke.py /Applications/luno.app/Contents/MacOS/luno pictures
           npm install --global --silent playwright-core@1.63.0
           python tests/fork/real_chrome.py /Applications/luno.app/Contents/MacOS/luno pictures
+          python tests/fork/installers.py dist pictures
       - name: Install and open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -114,6 +119,15 @@ jobs:
             python tests/fork/real_chrome.py "$env:ProgramFiles\luno\luno.exe" pictures
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           } else { "no Chrome on this machine, so following it was NOT checked" }
+          # The website's script, over the luno that is there.
+          Get-Content dist\*.sha256 | Set-Content dist\SHA256SUMS
+          $env:LUNO_AGREE = '1'; $env:LUNO_FILES = "file:///$($PWD.Path.Replace('\', '/'))/dist"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw site\install.ps1 | Invoke-Expression; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE -or -not (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "install.ps1 failed"; exit 1 }
+          (Get-Content dist\SHA256SUMS) -replace '^\w{8}', '00000000' | Set-Content dist\SHA256SUMS
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw site\install.ps1 | Invoke-Expression; exit `$LASTEXITCODE"
+          if (-not $LASTEXITCODE) { "install.ps1 took a changed download"; exit 1 }
+          Remove-Item dist\SHA256SUMS
           $p = Start-Process msiexec -ArgumentList '/x', "$PWD\dist\luno-${{ matrix.name }}.msi", '/qn' -Wait -PassThru
           if ($p.ExitCode -or (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "uninstalling failed: $($p.ExitCode)"; exit 1 }
       - uses: actions/upload-artifact@v4

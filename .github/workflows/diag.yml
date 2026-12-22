@@ -1,0 +1,38 @@
+name: diag
+on: { push: { branches: ["claude/kind-cerf-xepl1r"], paths: [".github/workflows/diag.yml", ".github/diag.*"] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q dmgbuild==2.0.0
+          mkdir -p fork/out/luno.app/Contents/MacOS shots
+          cp /bin/echo fork/out/luno.app/Contents/MacOS/luno
+          mkdir fork/out/luno.app/Contents/Resources; cp fork/brand/luno.icns fork/out/luno.app/Contents/Resources/
+          printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>luno</string><key>CFBundleIdentifier</key><string>x.luno</string><key>CFBundleIconFile</key><string>luno.icns</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > fork/out/luno.app/Contents/Info.plist
+          python fork/package/make.py macos-x64
+          open dist/luno-macos-x64.dmg; sleep 15; screencapture -x shots/1.png
+          osascript -e 'tell application "System Events" to key code 36' || true
+          sleep 12; screencapture -x shots/2.png
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' || true
+          ls /Volumes
+      - { uses: actions/upload-artifact@v4, if: always(), with: { name: shots-mac, path: shots } }
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - shell: bash
+        run: |
+          mkdir -p fork/out/luno shots; cp /c/Windows/System32/notepad.exe fork/out/luno/luno.exe; cp LICENSE* fork/out/luno/ || echo x > fork/out/luno/x.txt
+          dotnet tool install --global wix --version 5.0.2; export PATH="$PATH:$USERPROFILE/.dotnet/tools"
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          PYTHONUTF8=1 python fork/package/make.py windows-x64
+      - shell: pwsh
+        run: .github/diag.ps1
+      - { uses: actions/upload-artifact@v4, if: always(), with: { name: shots-windows, path: shots } }

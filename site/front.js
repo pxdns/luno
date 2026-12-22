@@ -90,3 +90,12 @@ const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw);
 addEventListener("scroll", queue, { passive: true });
 addEventListener("resize", queue);
 draw();
+
+for (const button of document.querySelectorAll(".line button")) {
+  button.hidden = !navigator.clipboard;
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(button.previousElementSibling.textContent);
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = "Copy"), 2000);
+  });
+}

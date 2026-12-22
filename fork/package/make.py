@@ -6,7 +6,8 @@
 
 usage: fork/package/make.py [linux-x64|linux-arm64|macos-arm64|macos-x64|windows-x64|windows-arm64]
 
-Linux: a .deb and a .tar.xz. Mac: a .dmg (needs `pip install dmgbuild`). Windows: an .msi (needs WiX 5).
+Linux: a .deb and a .tar.xz. Mac: a .dmg (needs `pip install dmgbuild`). Windows: an .msi (needs WiX 5 and
+its WixToolset.UI.wixext). Each shows luno's terms first, and how to start afterwards.
 """
 import hashlib
 import os
@@ -18,7 +19,9 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORK = os.path.dirname(HERE)
 sys.path.insert(0, FORK)
+sys.path.insert(0, HERE)
 import build  # noqa: E402
+import terms  # noqa: E402
 
 VERSION = build.VERSION
 OUT = os.path.join(FORK, "out")
@@ -59,8 +62,39 @@ profile luno /opt/luno/{luno,luno-bin} flags=(unconfined) {
 }
 """
 
+# Asked before anything is unpacked, so that No leaves nothing behind. Without a person to ask, as on a server, it is Yes.
+PREINST = """#!/bin/sh
+set -e
+. /usr/share/debconf/confmodule
+db_version 2.0
+db_title luno
+db_input high luno/terms || true
+db_go || true
+db_get luno/terms
+if [ "$RET" != true ]; then
+  db_fset luno/terms seen false
+  echo "You did not agree to the terms, so luno is not installed." >&2
+  exit 1
+fi
+"""
+
+POSTRM = """#!/bin/sh
+set -e
+if [ "$1" = purge ] && [ -e /usr/share/debconf/confmodule ]; then
+  . /usr/share/debconf/confmodule
+  db_purge
+fi
+"""
+
 POSTINST = """#!/bin/sh
 set -e
+. /usr/share/debconf/confmodule
+db_title luno
+if [ "$1" = configure ] && [ -z "$2" ]; then
+  db_input high luno/start || true
+  db_go || true
+fi
+db_stop
 if [ "$1" = configure ] && [ -e /etc/apparmor.d/abi/4.0 ] && command -v apparmor_parser >/dev/null; then
   apparmor_parser -r -T -W /etc/apparmor.d/luno || true
 fi
@@ -78,8 +112,15 @@ def write(path, text, mode=0o644):
 
 
 def tar(folder, out):
-    subprocess.run(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "-C", os.path.dirname(folder),
-                    "-cf", out, "-I", "xz -6 -T0", os.path.basename(folder)], check=True)
+    with tempfile.TemporaryDirectory() as more:
+        write(os.path.join(more, "luno", "TERMS.txt"), terms.text())
+        write(os.path.join(more, "luno", "START.txt"), terms.HOW_LINUX)
+        write(os.path.join(more, "luno", "luno.desktop"), DESKTOP)
+        shutil.copyfile(os.path.join(FORK, "brand", "app", "icon128.png"), os.path.join(more, "luno", "icon128.png"))
+        shutil.copy(os.path.join(HERE, "install.sh"), os.path.join(more, "luno", "install.sh"))
+        subprocess.run(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "-cf", out, "-I", "xz -6 -T0",
+                        "-C", os.path.dirname(folder), os.path.basename(folder),
+                        "-C", more, *(f"luno/{name}" for name in sorted(os.listdir(os.path.join(more, "luno"))))], check=True)
 
 
 def deb(folder, out, cpu):
@@ -106,6 +147,7 @@ Version: {VERSION}
 Architecture: {cpu}
 Maintainer: luno contributors <noreply@github.com>
 Installed-Size: {size // 1024}
+Pre-Depends: debconf (>= 0.5) | debconf-2.0
 Depends: {DEPENDS}
 Provides: www-browser, gnome-www-browser
 Section: web
@@ -116,7 +158,9 @@ Description: The calm browser
  Based on Zen Browser and Mozilla Firefox.
 """)
         write(os.path.join(root, "DEBIAN", "conffiles"), "/etc/apparmor.d/luno\n")
-        write(os.path.join(root, "DEBIAN", "postinst"), POSTINST, 0o755)
+        write(os.path.join(root, "DEBIAN", "templates"), terms.template())
+        for name, script in (("preinst", PREINST), ("postinst", POSTINST), ("postrm", POSTRM)):
+            write(os.path.join(root, "DEBIAN", name), script, 0o755)
         subprocess.run(["dpkg-deb", "--root-owner-group", "-Zxz", "-z6", "--build", root, out], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -128,16 +172,22 @@ def dmg(app, out):
         "symlinks": {"Applications": "/Applications"},
         "icon": os.path.join(FORK, "brand", "luno.icns"),
         "background": os.path.join(HERE, "background.png"),
-        "window_rect": ((200, 160), (640, 428)),
+        "window_rect": ((200, 160), (640, 568)),
         "icon_locations": {"luno.app": (170, 190), "Applications": (470, 190)},
         "icon_size": 112,
         "text_size": 13,
+        # Shown before the disk opens. macOS has room for one page: what to do next is written in the disk's window.
+        "license": {"default-language": "en_US", "licenses": {"en_US": terms.rtf(12).encode()}, "buttons": {"en_US": (
+            "English", "Agree", "Disagree", "Print", "Save", "To use luno, agree to its terms. The next window shows how to install it.")}},
     })
 
 
 def msi(folder, out, cpu):
-    subprocess.run(["wix", "build", os.path.join(HERE, "luno.wxs"), "-arch", cpu, "-d", f"Version={VERSION}", "-d", f"Folder={folder}",
-                    "-d", f"Icon={os.path.join(FORK, 'brand', 'luno.ico')}", "-pdbtype", "none", "-o", out], check=True)
+    with tempfile.TemporaryDirectory() as more:
+        write(os.path.join(more, "terms.rtf"), terms.rtf(9))
+        subprocess.run(["wix", "build", os.path.join(HERE, "luno.wxs"), "-ext", "WixToolset.UI.wixext", "-arch", cpu, "-d", f"Version={VERSION}",
+                        "-d", f"Folder={folder}", "-d", f"Icon={os.path.join(FORK, 'brand', 'luno.ico')}", "-d", f"Terms={os.path.join(more, 'terms.rtf')}",
+                        "-d", f"Pictures={HERE}", "-pdbtype", "none", "-o", out], check=True)
 
 
 def main():
