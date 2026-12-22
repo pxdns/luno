@@ -95,11 +95,13 @@ jobs:
           }
           # An empty desktop: no first questions of Windows, no icons, no console of this very job.
           Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideIcons 1
+          New-Item HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE -Force | Out-Null
+          Set-ItemProperty HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE DisablePrivacyExperience 1
           Stop-Process -Name explorer, WWAHost, UserOOBEBroker, CloudExperienceHostBroker -Force -ErrorAction SilentlyContinue
           Start-Sleep 8
           if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle | Out-String
+          (Get-Process | Where-Object SessionId | Select-Object -ExpandProperty Name -Unique) -join ' '
           python art/trailer/desktop.py "$env:ProgramFiles\luno\luno.exe" pictures  # for the website; no picture is no failure
           python tests/fork/smoke.py "$env:ProgramFiles\luno\luno.exe" pictures
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
