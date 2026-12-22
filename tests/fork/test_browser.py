@@ -323,7 +323,7 @@ class Luno(unittest.TestCase):
           const zoom = await new Promise(resolve => { let v; store.getByDomainAndName("small.example", "browser.content.full-zoom", null, { handleResult: p => { v = p.value; }, handleCompletion: () => resolve(v) }); });
           const engine = await SearchService.getDefault();
           return {
-            name: profiles[0].name, ok, extensions: resources.find(r => r.type == type.EXTENSIONS).available,
+            name: type.LUNO_SETTINGS == 0x800 && profiles[0].name, ok, extensions: resources.find(r => r.type == type.EXTENSIONS).available,
             page: Services.prefs.getIntPref("browser.startup.page"), home: Services.prefs.getStringPref("browser.startup.homepage"),
             font: Services.prefs.getIntPref("font.size.variable.x-western"), small: Services.prefs.prefHasUserValue("font.minimum-size.x-western"),
             ask: !Services.prefs.getBoolPref("browser.download.useDownloadDir"), folder: Services.prefs.getStringPref("browser.download.dir"),
@@ -341,6 +341,7 @@ class Luno(unittest.TestCase):
             json.dump({"profile": {"last_used": "Default", "info_cache": {"Default": {"name": "Sam"}}}}, f)
         now = lambda: int((time.time() + 11644473600) * 1e6)
         db = sqlite3.connect(os.path.join(folder, "History"))
+        db.execute("PRAGMA journal_mode=WAL")  # as Chrome does: what is new is in a second file, and stays there while Chrome runs
         db.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, hidden INTEGER DEFAULT 0)")
         db.execute("CREATE TABLE visits (id INTEGER PRIMARY KEY, url INTEGER, visit_time INTEGER, transition INTEGER DEFAULT 0)")
 
@@ -395,6 +396,7 @@ class Luno(unittest.TestCase):
             if (name) { w.document.getElementById("luno-chrome-unlink").click(); w.close(); return name; }
           }""")
         self.assertEqual(shown, "Chromium: Sam")
+        self.assertEqual([n for n in os.listdir(tempfile.gettempdir()) if n.startswith("luno-read")], [])  # no copies left behind
         self.js("await Services.logins.removeAllUserFacingLoginsAsync()")
         self.assertEqual(self.js(state)[0], [{"Chrome": ["three"]}])  # what came over stays
         self.assertIsNone(self.js(sync + "return LunoChromeSync.linked"))

@@ -565,6 +565,42 @@ GRE = {
     # ---- Chrome's settings, and its extensions from the Web Store, in the import wizard ----
     "moz-src/browser/components/migration/MigrationUtils.sys.mjs": [
         ("    ZEN_SPACES: 0x0400,\n", "    ZEN_SPACES: 0x0400,\n    LUNO_SETTINGS: 0x0800,\n"),
+        ("        await formAutofillStorage.creditCards.add(card);\n",
+         "        const same = await formAutofillStorage.creditCards.getDuplicateRecords(card).next();\n"
+         "        if (same.done) {\n          await formAutofillStorage.creditCards.add(card);\n        }\n"),
+        # Chrome keeps its newest history in a second file (SQLite's write-ahead log), which can only be read together with
+        # the first: both are copied, and the copy is read.
+        ("""      let rows = null;
+      for (let retryCount = RETRYLIMIT; retryCount; retryCount--) {
+""", """      let rows = null;
+      let copy = null;
+      if (await IOUtils.exists(path + "-wal")) {
+        const folder = await IOUtils.createUniqueDirectory(PathUtils.tempDir, "luno-read", 0o700);
+        copy = { folder, path: PathUtils.join(folder, "copy") };
+        dbOptions = { path: copy.path };
+      }
+      for (let retryCount = RETRYLIMIT; retryCount; retryCount--) {
+"""),
+        ("""        let previousExceptionMessage = null;
+        try {
+""", """        let previousExceptionMessage = null;
+        try {
+          if (copy) { // in this order: the log may only be newer than what it belongs to
+            await IOUtils.copy(path, copy.path);
+            await IOUtils.copy(path + "-wal", copy.path + "-wal");
+          }
+"""),
+        ("""          if (ex.name == "NS_ERROR_FILE_CORRUPTED") {
+""", """          if (ex.name == "NS_ERROR_FILE_CORRUPTED" && !copy) {
+"""),
+        ("""      if (!rows) {
+        throw new Error(
+          "Couldn't get rows""", """      if (copy) {
+        await IOUtils.remove(copy.folder, { recursive: true, ignoreAbsent: true });
+      }
+      if (!rows) {
+        throw new Error(
+          "Couldn't get rows"""),
     ],
     "moz-src/browser/components/migration/ChromeProfileMigrator.sys.mjs": [
         ("          GetExtensionsResource(aProfile.id, this.constructor.key),\n",
@@ -590,11 +626,6 @@ GRE = {
          '          } else {\n            loginCrypto = new lazy.LunoChromeCrypto(_keychainServiceName);\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let logins = [];\n'),
         ('          } else {\n            aCallback(false);\n            return;\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let cards = [];\n',
          '          } else {\n            loginCrypto = new lazy.LunoChromeCrypto(_keychainServiceName);\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let cards = [];\n'),
-    ],
-    "moz-src/browser/components/migration/MigrationUtils.sys.mjs": [
-        ("        await formAutofillStorage.creditCards.add(card);\n",
-         "        const same = await formAutofillStorage.creditCards.getDuplicateRecords(card).next();\n"
-         "        if (same.done) {\n          await formAutofillStorage.creditCards.add(card);\n        }\n"),
     ],
     "moz-src/browser/components/migration/ChromeMigrationUtils.sys.mjs": [
         ('    return ["macosx", "win"].includes(AppConstants.platform);\n', '    return ["macosx", "win", "linux"].includes(AppConstants.platform);\n'),
