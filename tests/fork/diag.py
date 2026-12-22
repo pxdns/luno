@@ -54,33 +54,71 @@ def windows():
         print("  ", w)
 
 
+
+CT = r"""
+const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
+const out = [], say = (...a) => out.push(a.join(" "));
+const U = ctypes.open("user32.dll"), S = ctypes.open("shell32.dll"), W = ctypes.winapi_abi, P = ctypes.voidptr_t;
+const GUID = new ctypes.StructType("GUID", [{ a: ctypes.uint32_t }, { b: ctypes.uint16_t }, { c: ctypes.uint16_t }, { d: ctypes.uint8_t.array(8) }]);
+const ID = new ctypes.StructType("NOTIFYICONIDENTIFIER", [{ cbSize: ctypes.uint32_t }, { hWnd: P }, { uID: ctypes.uint32_t }, { guid: GUID }]);
+const RECT = new ctypes.StructType("RECT", [{ l: ctypes.int32_t }, { t: ctypes.int32_t }, { r: ctypes.int32_t }, { b: ctypes.int32_t }]);
+const DATA = new ctypes.StructType("NOTIFYICONDATAW", [{ cbSize: ctypes.uint32_t }, { hWnd: P }, { uID: ctypes.uint32_t }, { uFlags: ctypes.uint32_t }, { uCallbackMessage: ctypes.uint32_t }, { hIcon: P }, { szTip: ctypes.char16_t.array(128) }, { dwState: ctypes.uint32_t }, { dwStateMask: ctypes.uint32_t }, { szInfo: ctypes.char16_t.array(256) }, { uVersion: ctypes.uint32_t }, { szInfoTitle: ctypes.char16_t.array(64) }, { dwInfoFlags: ctypes.uint32_t }, { guid: GUID }, { hBalloon: P }]);
+const find = U.declare("FindWindowExW", W, P, P, P, ctypes.char16_t.ptr, ctypes.char16_t.ptr);
+const cls = U.declare("GetClassNameW", W, ctypes.int, P, ctypes.char16_t.ptr, ctypes.int);
+const title = U.declare("GetWindowTextW", W, ctypes.int, P, ctypes.char16_t.ptr, ctypes.int);
+const pid = U.declare("GetWindowThreadProcessId", W, ctypes.uint32_t, P, ctypes.uint32_t.ptr);
+const load = U.declare("LoadIconW", W, P, P, P);
+const rect = S.declare("Shell_NotifyIconGetRect", W, ctypes.long, ID.ptr, RECT.ptr);
+const notify = S.declare("Shell_NotifyIconW", W, ctypes.bool, ctypes.uint32_t, DATA.ptr);
+const mine = [];
+for (const from of [new P(), P(ctypes.Int64(-3))]) {
+  let h = new P();
+  while (!(h = find(from, h, null, null)).isNull()) {
+    const who = ctypes.uint32_t(0); pid(h, who.address());
+    if (who.value != Services.appinfo.processID) continue;
+    const a = ctypes.char16_t.array(200)(), b = ctypes.char16_t.array(200)(); cls(h, a, 200); title(h, b, 200);
+    mine.push([h, a.readString(), b.readString()]);
+  }
+}
+for (const [h, c, t] of mine) {
+  const rs = [0, 1, 2, 3].map(n => { const id = ID(); id.cbSize = ID.size; id.hWnd = h; id.uID = n; const r = RECT(); const hr = rect(id.address(), r.address()); return Number(hr) == 0 ? `ICON ${n} at ${r.l},${r.t},${r.r},${r.b}` : ""; }).join("");
+  say(c, "|", t, "|", rs);
+}
+if (args[0]) {
+  const [h] = mine.find(m => m[1] == "MozillaWindowClass");
+  const d = DATA(); d.cbSize = DATA.size; d.hWnd = h; d.uID = 77; d.uFlags = 7; d.uCallbackMessage = 0x8001; d.hIcon = load(new P(), P(32512));
+  [..."direct icon"].forEach((c, i) => { d.szTip[i] = c; });
+  say("direct add:", notify(0, d.address()), "error", ctypes.winLastError, "size", DATA.size);
+}
+return out;
+"""
 control = subprocess.Popen(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $i = New-Object Windows.Forms.NotifyIcon; $i.Icon = [Drawing.SystemIcons]::Information; $i.Text = 'control icon'; $i.Visible = $true; [Windows.Forms.Application]::Run()"])
 b = Browser(glob.glob("fork/out/*/luno.exe")[0], {"zen.welcome-screen.seen": True}, size=(1280, 800))
+
+
+def tell(name, *a):
+    print("--", name)
+    try:
+        for line in b.js(CT, *a):
+            print("  ", line)
+    except Exception as e:
+        print("   failed:", e)
+    sys.stdout.flush()
+
+
 try:
     time.sleep(5)
-    print("the state:", b.js("""
-      const w = Services.wm.getMostRecentWindow("luno:tray"), m = w?.document.getElementById("luno-tray");
-      return { contract: "@mozilla.org/widget/systemstatusbar;1" in Cc, window: !!w, menu: !!m, parent: m?.parentNode?.nodeName, items: m?.querySelectorAll("menuitem").length,
-        icon: m && w.getComputedStyle(m.querySelector(".menu-icon")).content, display: m && w.getComputedStyle(m).display, system: m?.getAttribute("system"), state: w?.windowState, size: w && [w.outerWidth, w.outerHeight, w.screenX, w.screenY],
-        said: Services.console.getMessageArray().map(x => String(x.message ?? x)).filter(x => /tray|status|luno/i.test(x)).slice(-12) }"""), flush=True)
-    windows()
-    look("first")
-    print("added again:", b.js("""
-      const w = Services.wm.getMostRecentWindow("luno:tray"), m = w.document.getElementById("luno-tray");
-      try { Cc["@mozilla.org/widget/systemstatusbar;1"].getService(Ci.nsISystemStatusBar).addItem(m); return "no error" } catch (e) { return String(e) }"""))
+    print("the state:")
+    tell("as it starts", False)
+    print(b.js("""
+      const s = Cc["@mozilla.org/widget/systemstatusbar;1"].getService(Ci.nsISystemStatusBar);
+      const w = window, m = w.document.createXULElement("menu"); m.id = "x"; m.className = "menu-iconic"; m.setAttribute("label", "in the browser window");
+      m.style.setProperty("--menuitem-icon", "url(chrome://browser/skin/notification-icons/camera.png)"); m.append(w.document.createXULElement("menupopup")); w.document.getElementById("mainPopupSet").append(m);
+      try { s.addItem(m); return "browser window: no error" } catch (e) { return String(e) }"""))
+    tell("just after adding one in the browser window", False)
     time.sleep(3)
-    windows()
-    look("again")
-    hidden = """
-      const w = Services.wm.getMostRecentWindow(args[0]);
-      w.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).visibility = false;"""
-    b.js(hidden, "luno:tray")
-    b.js(hidden, "luno:island")
-    b.js("""const { LunoIsland: I } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs"); (I.open ?? I.show).call(I)""")
-    time.sleep(2)
-    windows()
-    look("hidden-windows")
-    print(ps(TRAY, os.path.join(folder, "pressed.png"), os.path.join(folder, "pressed-icon.png")))
+    tell("later, and a direct one", True)
+    look("tray")
 finally:
     control.kill()
     b.close()
