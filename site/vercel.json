@@ -1,6 +1,24 @@
 {
-  "rewrites": [{ "source": "/fix", "destination": "/fix/fix.sh" }],
+  "git": {
+    "deploymentEnabled": {
+      "claude/*": false
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/fix",
+      "destination": "/fix/fix.sh"
+    }
+  ],
   "headers": [
-    { "source": "/(.*)\\.(sh|ps1|txt)", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] }
+    {
+      "source": "/(.*)\\.(sh|ps1|txt)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    }
   ]
 }
