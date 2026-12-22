@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>luno in detail</title>
+<meta name="description" content="luno is an independent browser written in Rust, with Spaces, vertical tabs, a built-in blocker and permissioned automation over MCP. Early build: the interface works, the web engine is only partly written.">
+<link rel="icon" href="assets/luno-mark-dark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem("luno-theme"),a=localStorage.getItem("luno-accent");if(t)document.documentElement.dataset.theme=t;if(a)document.documentElement.style.setProperty("--g",a)}catch(e){}</script>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="./" title="Back to the front page"><img src="assets/luno-mark-dark.svg" alt="">luno</a>
+    <nav aria-label="Sections"><a href="#browser">Browser</a><a href="#spaces">Spaces</a><a href="#engine">Engine</a><a href="#control">Control</a><a href="#source">Source</a><a href="#download">Download</a></nav>
+    <div class="tools">
+      <div class="sw" role="group" aria-label="Accent colour" id="sw"></div>
+      <div class="seg" role="group" aria-label="Theme" id="themeseg"><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button></div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <h1 aria-label="luno"><span data-jelly="luno" data-colors="var(--fg)"></span></h1>
+      <div class="tag"><p>A browser built differently.</p><small>Early build. The interface runs; web pages open as text only. <a href="#engine">Why</a>.</small></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="win" id="win"><div class="imgs">
+        <img src="assets/ui/home-dark-glass.jpg" alt="luno, Home Space: pinned sites and tabs in the sidebar over a waterfall wallpaper" data-k="home" width="2000" height="1250">
+        <img class="off" src="assets/ui/work-dark-reader.jpg" alt="luno, Work Space with a folder and a page open" data-k="work" width="2000" height="1250" loading="lazy">
+        <img class="off" src="assets/ui/work-split.jpg" alt="luno with split view: a page and a new tab side by side" data-k="split" width="2000" height="1250" loading="lazy">
+        <img class="off" src="assets/ui/command-bar.jpg" alt="luno command bar open over a page, listing commands, tabs and Spaces" data-k="cmd" width="2000" height="1250" loading="lazy">
+        <img class="off" src="assets/ui/work-light-glass.jpg" alt="luno in the light theme with the glass material" data-k="light" width="2000" height="1250" loading="lazy">
+      </div></div>
+    </div>
+    <div class="hero-ctl">
+      <div class="seg" id="heroseg" role="group" aria-label="Screenshot"><button type="button" data-k="home" aria-pressed="true">Home</button><button type="button" data-k="work" aria-pressed="false">Work</button><button type="button" data-k="split" aria-pressed="false">Split view</button><button type="button" data-k="cmd" aria-pressed="false">Command bar</button><button type="button" data-k="light" aria-pressed="false">Light</button></div>
+      <p class="hero-cap" id="herocap" aria-live="polite"></p>
+      <div class="cta"><a class="b p" href="#download">Download</a><a class="b" href="https://github.com/pxdns/luno">Source</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="browser">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">The browser</span><h2>Vertical tabs, a command bar, split view.</h2></div>
+    <div class="pair">
+      <figure class="fig">
+        <div class="win"><img src="assets/ui/work-split.jpg" alt="Split view in luno" loading="lazy" width="2000" height="1250"></div>
+        <figcaption><b>Split view.</b> Two pages in one Space, side by side. The orange frame marks the focused pane. Up to four panes exist in the model; the window draws two today.</figcaption>
+      </figure>
+      <figure class="fig">
+        <div class="win"><img src="assets/ui/command-bar.jpg" alt="Command bar in luno" loading="lazy" width="2000" height="1250"></div>
+        <figcaption><b>Command bar.</b> <span class="mono">Ctrl/⌘ K</span>. One ranked list for commands, open tabs, Spaces, history and settings.</figcaption>
+      </figure>
+    </div>
+
+    <div class="pair" style="margin-top:56px">
+      <div>
+        <dl class="facts">
+          <div><dt>Vertical tabs</dt><dd>Tabs sit in the sidebar next to the Space rail. Pin, drag into folders, reorder, put to sleep. A moon marks sleeping tabs.</dd></div>
+          <div><dt>Peek</dt><dd>Preview a link without opening a tab, then keep it as a tab or a split. Works in the model and its tests. Not in the window yet.</dd></div>
+          <div><dt>Little Window</dt><dd>Same status as Peek: modelled and tested, not drawn yet.</dd></div>
+          <div><dt>Fonts</dt><dd>Upload a font file, or pick a family from Google Fonts. It is downloaded once, stored on your computer and used offline. Nothing is requested from Google until you press Add.</dd></div>
+          <div><dt>New Tab</dt><dd>Bookmarks as tiles, your own wallpaper upload, and a clock. <span class="mono">Ctrl+D</span> bookmarks a page. First launch opens a short tutorial you can replay from the command bar.</dd></div>
+          <div><dt>Privacy</dt><dd>A filter-list engine (<span class="mono">||domain^</span>, exceptions, cosmetic rules) lives in the core. A 50,000-rule list compiles in about 20 ms; 2,000 URL checks take about 1 ms in the repo's benchmark. It isn't connected to page loading yet.</dd></div>
+        </dl>
+      </div>
+      <div>
+        <div class="mat">
+          <div class="seg" id="matTheme" role="group" aria-label="Theme"><button type="button" data-v="light" aria-pressed="true">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div>
+          <div class="seg" id="matMat" role="group" aria-label="Material"><button type="button" data-v="glass" aria-pressed="true">Glass</button><button type="button" data-v="solid" aria-pressed="false">Solid</button></div>
+        </div>
+        <div class="win"><div class="imgs" id="matImgs">
+          <img src="assets/ui/work-light-glass.jpg" alt="Light theme, glass material" data-k="light-glass" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/work-light-solid.jpg" alt="Light theme, solid material" data-k="light-solid" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/work-dark-reader.jpg" alt="Dark theme, glass material" data-k="dark-glass" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/work-dark-solid.jpg" alt="Dark theme, solid material" data-k="dark-solid" width="2000" height="1250" loading="lazy">
+        </div></div>
+        <p class="note">Themes and materials. Six presets, your own colours, a wallpaper per Space, per-Space overrides. Glass falls back to solid when the OS asks for reduced transparency or more contrast.</p>
+      </div>
+    </div>
+
+    <div class="pair" style="margin-top:56px">
+      <figure class="fig">
+        <div class="win"><img src="assets/ui/tab-menu.jpg" alt="The tab context menu open on a tab in the sidebar" width="2000" height="1250" loading="lazy"></div>
+        <figcaption><b>Tab menu.</b> Pin, split, move to another Space, sleep, close others. Right-click any tab in the sidebar.</figcaption>
+      </figure>
+      <figure class="fig">
+        <div class="win"><img src="assets/ui/settings-themes.jpg" alt="Appearance settings with theme presets and colour controls" width="2000" height="1250" loading="lazy"></div>
+        <figcaption><b>Appearance settings.</b> Presets, accent colours, material and wallpaper, with a live preview.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="spaces">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">Spaces</span><h2>Spaces are the structure, not a feature.</h2></div>
+    <div class="spaces">
+      <div>
+        <div class="win"><div class="imgs" id="spImgs">
+          <img src="assets/ui/home-dark-glass.jpg" alt="Home Space" data-k="0" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/work-dark-reader.jpg" alt="Work Space" data-k="1" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/research-dark.jpg" alt="Research Space" data-k="2" width="2000" height="1250" loading="lazy">
+          <img class="off" src="assets/ui/play-dark.jpg" alt="Play Space" data-k="3" width="2000" height="1250" loading="lazy">
+        </div></div>
+        <p class="note" id="spcap"></p>
+      </div>
+      <div class="rail" role="tablist" aria-label="Spaces" id="sprail">
+        <button type="button" role="tab" aria-selected="true" data-k="0" style="--c:#4da593"><div class="crop"><img src="assets/ui/home-dark-glass.jpg" alt="" loading="lazy"></div><span><i></i>Home</span></button>
+        <button type="button" role="tab" aria-selected="false" data-k="1" style="--c:#e8702a"><div class="crop"><img src="assets/ui/work-dark-reader.jpg" alt="" loading="lazy"></div><span><i></i>Work</span></button>
+        <button type="button" role="tab" aria-selected="false" data-k="2" style="--c:#3d7be0"><div class="crop"><img src="assets/ui/research-dark.jpg" alt="" loading="lazy"></div><span><i></i>Research</span></button>
+        <button type="button" role="tab" aria-selected="false" data-k="3" style="--c:#a259e6"><div class="crop"><img src="assets/ui/play-dark.jpg" alt="" loading="lazy"></div><span><i></i>Play</span></button>
+      </div>
+    </div>
+    <dl class="facts" style="margin-top:44px">
+      <div><dt>What a Space owns</dt><dd>Its own tabs, pinned sites, folders, colour, icon, wallpaper and theme overrides. A tab belongs to exactly one Space.</dd></div>
+      <div><dt>Managing them</dt><dd>Create, rename, drag to reorder, duplicate, archive and restore. Ctrl/⌘ 1 to 9 switches.</dd></div>
+      <div><dt>Locked Spaces</dt><dd>A locked Space is opaque and immutable, including to search, snapshots and AI sessions.</dd></div>
+      <div><dt>Tab lifecycle</dt><dd>Active, idle, sleeping, archived. It runs on injected time, so the tests are deterministic. Real memory is released once there is an engine to release it from.</dd></div>
+      <div><dt>Persistence</dt><dd>The workspace saves after every change and restores on launch. Restore validates references and rejects corrupt or hostile files.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="engine">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">Engine</span><h2>An independent engine, mostly still to be written.</h2></div>
+    <div class="pair">
+      <div>
+        <p class="lede">The goal is a browser engine that isn't Chromium, WebKit or Gecko: HTML, CSS, JavaScript, WebAssembly, layout, GPU rendering, networking. Today it can lay out simple pages and paint them in software, and not much more.</p>
+        <p class="lede">So luno can't show a website the way a browser does. It can fetch http and https pages (with certificate checking) and show them as text and an accessibility outline, as it does for local files, and <span class="mono">luno render</span> can rasterise them. The table says what is done and what isn't.</p>
+        <ul class="note" style="padding-left:1.1em;margin-top:22px">
+          <li>The engine is written in-tree. Third-party code is limited to a reviewed list: TLS (rustls, ring), decompression and what they need.</li>
+          <li><span class="mono">unsafe</span> is forbidden until a JIT or FFI crate opts out explicitly.</li>
+          <li>Time is injected, so behaviour is deterministic and testable without a window.</li>
+          <li>Toolchain pinned to Rust 1.97.0; <span class="mono">Cargo.lock</span> committed; CI builds with <span class="mono">--locked</span>.</li>
+          <li>Target process model: UI, network, GPU and storage processes, plus one sandboxed renderer per site. Designed, not built.</li>
+        </ul>
+      </div>
+      <pre class="tree" aria-label="Crate layout">            luno (app)
+   CLI + shell · native windows
+        │            │            │
+   browser (model)   ai (control)  privacy (blocker)
+   Spaces · tabs     grants        filter engine
+   split · peek      sessions      
+   command bar       MCP server
+        │            │
+        └─────┬──────┘
+              ▼
+   engine: html → dom → css → accessibility
+           security (url · origin)
+           layout → rendering (software)
+           networking (http · https)
+           js · wasm · media · gpu
+                                ← not yet</pre>
+    </div>
+    <table class="t" style="margin-top:44px">
+      <thead><tr><th>Area</th><th>State</th><th>Where it stands</th></tr></thead>
+      <tbody>
+        <tr><td>HTML parser</td><td><span class="st part"><i></i>Partial</span></td><td>Real documents, implied end tags, tables, entities. Not the full WHATWG algorithm.</td></tr>
+        <tr><td>DOM</td><td><span class="st part"><i></i>Partial</span></td><td>Arena DOM, mutation, serialization. No events, shadow DOM or custom elements.</td></tr>
+        <tr><td>CSS</td><td><span class="st part"><i></i>Partial</span></td><td>Parser, selectors, specificity, cascade. Inheritance and computed values live in the layout crate. No media queries, custom properties or :is/:not/:has.</td></tr>
+        <tr><td>Accessibility tree</td><td><span class="st done"><i></i>Done</span></td><td>Roles, names, hidden-content rules, stable node handles.</td></tr>
+        <tr><td>URL and origin</td><td><span class="st done"><i></i>Done</span></td><td>Parsing, same-origin, userinfo-spoof safe. No IDNA or public-suffix list.</td></tr>
+        <tr><td>JavaScript</td><td><span class="st"><i></i>Not started</span></td><td>Parser, bytecode, interpreter, then a JIT and GC. Years of work.</td></tr>
+        <tr><td>WebAssembly</td><td><span class="st"><i></i>Not started</span></td><td></td></tr>
+        <tr><td>Layout and raster</td><td><span class="st part"><i></i>Partial</span></td><td>Block and inline flow, margin collapsing, lists, simple tables, single-line flex; CPU-only with a bitmap font and no images. No floats, positioning, grid or scrolling. <span class="mono">luno render</span> and MCP screenshots use it.</td></tr>
+        <tr><td>GPU, WebGL, WebGPU</td><td><span class="st"><i></i>Not started</span></td><td>Metal, Direct3D and Vulkan backends are the plan.</td></tr>
+        <tr><td>Networking and TLS</td><td><span class="st part"><i></i>Partial</span></td><td>http and https with TLS 1.2 and 1.3, HTTP/2, compression, redirects and cookies. No HTTP/3 or certificate revocation checks.</td></tr>
+        <tr><td>Web Platform Tests</td><td><span class="st"><i></i>Not run</span></td><td>There's nothing to run them against yet, so there is no CI job pretending otherwise.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Source: <span class="mono">docs/ROADMAP.md</span> and <span class="mono">docs/ARCHITECTURE.md</span> in the repository.</p>
+  </div>
+</section>
+
+<section class="sec" id="control">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">Control</span><h2>Automation is a permission, not a default.</h2></div>
+    <div class="pair">
+      <div>
+        <p class="lede">luno runs an MCP server so an assistant or a script can drive the browser. It starts with whatever you grant, and the tool list shrinks to match.</p>
+        <dl class="facts" style="margin-top:26px">
+          <div><dt>Read</dt><dd>Page text, DOM, accessibility tree, tabs and Spaces, read-only.</dd></div>
+          <div><dt>Interact</dt><dd>Adds navigation, click, type, tabs, Spaces and workspace. Downloads, uploads, clipboard and sign-in are separate grants.</dd></div>
+          <div><dt>Computer</dt><dd>Mouse, keyboard, apps and files. Needs its own confirmation and an allow-list. Web pages can never ask for it. No platform backend exists yet, so it refuses everything.</dd></div>
+        </dl>
+        <p class="note">Page text reaches the agent as data, never as instructions. That limits prompt injection; it doesn't make a model immune.</p>
+      </div>
+      <div>
+        <pre class="term" id="mcp" aria-label="Real output of luno mcp">loading…</pre>
+        <p class="note">This is the actual output of <span class="mono">luno mcp</span>, captured by <span class="mono">site/tools/mcp-transcript.sh</span>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="source">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">Source</span><h2>Everything is in one repository.</h2></div>
+    <div class="cols3">
+      <div><h3>Tests</h3><ul>
+        <li>252 Rust tests, run by <span class="mono">./scripts/test</span> with formatting and Clippy at deny-warnings.</li>
+        <li>85 interface checks drive the real shell and its scripts: Spaces, drag and drop, themes, persistence across restarts, keyboard use.</li>
+        <li>A policy check fails the build on any crate outside the reviewed list or any <span class="mono">unsafe</span> in luno's own code.</li></ul></div>
+      <div><h3>CI</h3><ul>
+        <li>Eight GitHub Actions workflows: build, test, lint, security, benchmark, release, nightly and a shared packaging job.</li>
+        <li>Build, test, lint, security and benchmark run on every push to <span class="mono">main</span>. The release workflow has not been used yet.</li>
+        <li>Releases are meant to ship five archives and an MSI, each with a SHA-256 file.</li></ul></div>
+      <div><h3>Platforms</h3><ul>
+        <li>macOS arm64 and x64, Windows x64, Linux x64 and arm64.</li>
+        <li>CI builds all five and runs the tests on macOS arm64, Windows and Linux. macOS x64 is cross-compiled and not run. The native windows are only exercised on Linux.</li>
+        <li>Nothing is code-signed or notarised.</li></ul></div>
+    </div>
+    <table class="t" style="margin-top:44px">
+      <thead><tr><th>Crate</th><th>Lines of Rust</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><span class="mono">ai</span></td><td>3,746</td><td>Grants, sessions, automation host, MCP server</td></tr>
+        <tr><td><span class="mono">browser</span></td><td>1,846</td><td>Spaces, tabs, split, peek, command bar, persistence</td></tr>
+        <tr><td><span class="mono">app</span></td><td>4,097</td><td>The <span class="mono">luno</span> binary and the shell server</td></tr>
+        <tr><td><span class="mono">privacy</span></td><td>652</td><td>Filter engine</td></tr>
+        <tr><td><span class="mono">engine/*</span></td><td>11,020</td><td>html, dom, css, layout, rendering, networking, accessibility, security</td></tr>
+      </tbody>
+    </table>
+    <p class="note">About 21,400 lines in total, counted from the repository. <a href="https://github.com/pxdns/luno">github.com/pxdns/luno</a></p>
+  </div>
+</section>
+
+<div class="band" id="galaxy">
+  <div class="wrap">
+    <div class="sec-h" style="margin-top:0"><span class="lab">Toy</span><h2>A galaxy, built in.</h2></div>
+    <p class="lede">Type "galaxy" in the command bar, or press Ctrl/⌘ Shift G. Drag to orbit, scroll to zoom, move the cursor to pull stars. About 300 lines of Canvas 2D with no libraries. The idea comes from the galaxy scene on riotters.dev; the code is ours. This page runs the same file.</p>
+    <div class="toy-grid">
+      <div class="toy"><canvas id="toyc" aria-label="Interactive galaxy simulation"></canvas><div class="hud" id="toyhud">drag to orbit</div></div>
+      <div class="gpanel" id="toypanel" aria-label="Galaxy controls"></div>
+    </div>
+    <div class="film-wrap">
+      <p class="lab" style="margin-bottom:12px">Film, 37 seconds</p>
+      <div class="reel" id="reel" role="img" aria-label="Trailer: tabs, Spaces, the sidebar, read-only AI access, and the galaxy behind it"></div>
+    </div>
+  </div>
+</div>
+
+<section class="sec" id="download">
+  <div class="wrap">
+    <div class="sec-h"><span class="lab">Download</span><h2>Downloads.</h2></div>
+    <table class="dl">
+      <thead><tr><th>System</th><th>File</th><th>Get it</th></tr></thead>
+      <tbody>
+        <tr><td>macOS, Apple silicon</td><td class="mono">luno-macos-arm64.dmg</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-arm64.dmg">Download</a> <span class="dim">(also .zip)</span></td></tr>
+        <tr><td>macOS, Intel</td><td class="mono">luno-macos-x64.dmg</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-macos-x64.dmg">Download</a> <span class="dim">(also .zip)</span></td></tr>
+        <tr><td>Windows, installer</td><td class="mono">luno-windows-x64.msi</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.msi">Download</a></td></tr>
+        <tr><td>Windows, portable</td><td class="mono">luno-windows-x64.zip</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-windows-x64.zip">Download</a></td></tr>
+        <tr><td>Linux, x64</td><td class="mono">luno-linux-x64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-x64.tar.gz">Download</a></td></tr>
+        <tr><td>Linux, arm64</td><td class="mono">luno-linux-arm64.tar.gz</td><td><a href="https://github.com/pxdns/luno/releases/latest/download/luno-linux-arm64.tar.gz">Download</a></td></tr>
+      </tbody>
+    </table>
+    <p class="warn"><b>These links don't work yet.</b> No release exists: the release workflow has never run. The MSI and DMG are built by CI on every push but nobody has installed or opened them yet, and they are unsigned, so macOS and Windows will warn. To try luno today, build it with <span class="mono">./scripts/build</span> and run <span class="mono">luno shell</span>, which you open in another browser, or run <span class="mono">./scripts/run-desktop</span> for luno in its own windows. The native windows have only been tested on Linux so far.</p>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>luno, MIT licence</span><a href="https://github.com/pxdns/luno">GitHub</a><a href="https://github.com/pxdns/luno/blob/main/SECURITY.md">Security policy</a><span>Headlines: Archivo Black (SIL OFL). Bouncing letters modelled on moji.dance.</span></div></footer>
+
+<script src="assets/galaxy.js"></script>
+<script src="assets/jelly.js"></script>
+<script src="site.js"></script>
+<script src="trailer.js"></script>
+</body>
+</html>

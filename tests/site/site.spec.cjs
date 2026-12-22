@@ -13,7 +13,7 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   const base = `http://127.0.0.1:${srv.address().port}/`;
   const b = await chromium.launch();
   const errors = [];
-  const open = async (w, h, scheme = "light") => { const p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: scheme }); p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => m.type() === "error" && errors.push(m.text())); p.on("response", (r) => r.status() >= 400 && errors.push(r.status() + " " + r.url())); await p.goto(base); await p.waitForTimeout(600); return p; };
+  const open = async (w, h, scheme = "light") => { const p = await b.newPage({ viewport: { width: w, height: h }, colorScheme: scheme }); p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => m.type() === "error" && errors.push(m.text())); p.on("response", (r) => r.status() >= 400 && errors.push(r.status() + " " + r.url())); await p.goto(base + "details.html"); await p.waitForTimeout(600); return p; };
 
   const p = await open(1440, 900);
   assert.equal(await p.locator("h1").getAttribute("aria-label"), "luno");

@@ -13,7 +13,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const set = (f) => p.evaluate(f);
   const shot = async (name) => { await wait(450); await p.screenshot({ path: path.join(out, name + ".png") }); };
   const f = (n) => "file://" + path.join(work, n);
-  await p.goto(url); await p.waitForSelector(".tab"); await wait(500);
+  await p.goto(url); await p.waitForSelector("#tour"); await p.keyboard.press("Escape"); await wait(500);
 
   // Home: set mode/material explicitly, open the pages as tabs
   await set(() => { Appearance.A.mode = "dark"; Appearance.A.material = "glass"; Appearance.apply(); Luno.render(); });

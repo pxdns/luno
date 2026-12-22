@@ -24,5 +24,13 @@ url=$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$work/log")
 export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 WORK="$work" OUT="$out" node site/tools/capture.cjs "$url"
 mkdir -p site/assets/ui
+kill "$pid"; wait "$pid" 2>/dev/null || true
+# the front page (site/index.html): four Spaces, their sidebars, split view, search
+front="$work/front"; mkdir -p "$front/png" site/assets/front
+./target/debug/luno shell --config "$front/cfg" > "$front/log" 2>&1 &
+pid=$!
+for _ in $(seq 50); do grep -q listening "$front/log" 2>/dev/null && break; sleep 0.1; done
+OUT="$front/png" node site/tools/capture-front.cjs "$(sed -n 's/^luno shell listening on \(http[^ ]*\)$/\1/p' "$front/log")"
+for f in "$front"/png/*.png; do ffmpeg -v error -y -i "$f" -vf "scale='min(2000,iw)':-1" -q:v 3 "site/assets/front/$(basename "${f%.png}").jpg"; done
 for f in "$out"/*.png; do ffmpeg -v error -y -i "$f" -vf scale=2000:-1 -q:v 4 "site/assets/ui/$(basename "${f%.png}").jpg"; done
 ls -la site/assets/ui

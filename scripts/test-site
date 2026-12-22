@@ -4,3 +4,4 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export NODE_PATH="${NODE_PATH:-$(npm root -g)}"
 node tests/site/site.spec.cjs
+SHOTS="${SHOTS:-}" node tests/site/front.spec.cjs
