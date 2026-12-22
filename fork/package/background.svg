@@ -9,5 +9,5 @@
   <g font-family="Schibsted Grotesk, sans-serif" fill="#0d1b3e" font-size="14.5"><text x="64" y="392" font-weight="700">1</text><text x="88" y="392">Drag luno into Applications, then open it there.</text>
   <text x="64" y="420" font-weight="700">2</text><text x="88" y="420">macOS warns you, because luno has no Apple certificate yet. Choose Done.</text>
   <text x="64" y="448" font-weight="700">3</text><text x="88" y="448">In System Settings, Privacy &amp; Security, scroll down and choose Open Anyway.</text>
-  <text x="88" y="476">Still shut? The fix is below, and INSTALL.md says how to run it.</text></g>
+  <text x="88" y="476">Still shut? INSTALL.md has one line that fixes it.</text></g>
 </svg>

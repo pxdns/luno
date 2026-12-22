@@ -8,14 +8,10 @@
 
 Drag luno into Applications first. Then open Terminal, copy this line, paste it and press Enter:
 
-    sh /Volumes/luno/fix/fix.sh
-
-It runs the script in the fix folder beside this file, which you can read first. It asks you, then runs `xattr -cr` on luno: that clears
-the "came from the internet" mark, and touches no other app. macOS then opens luno without checking it.
-
-Is this disk closed already? The same script is on the website:
-
     curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh
+
+It finds luno on your Mac, asks you, then runs `xattr -cr` on it: that clears the "came from the internet" mark, and touches no other app.
+macOS then opens luno without checking it. You can read the script first: https://thebrowserluno.vercel.app/fix/fix.sh
 
 ## Is it safe?
 

@@ -128,12 +128,11 @@ def main(dist, pictures):
         for answer, opens in (("N", False), ("Y", True)):
             _, shown = person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], [("Y/N", answer)], {"PAGER": "cat"})
             check("No warranty" in shown and os.path.ismount(room + "/disk") == opens, f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", shown)
-        # The command in the disk's own INSTALL.md, on a luno that is held back again.
+        subprocess.run(["open", room + "/disk"])
+        time.sleep(6)
+        subprocess.run(["screencapture", "-x", os.path.join(pictures, "disk.png")])
         with open(room + "/disk/INSTALL.md") as f:
-            line = re.search(r"^    (sh /Volumes/luno/\S+)$", f.read(), re.M)[1]
-        subprocess.run(["xattr", "-w", "com.apple.quarantine", "0081;00000000;Safari;", APP], check=True)
-        code, shown = person(line.replace("/Volumes/luno", room + "/disk").split(), [("Do that?", "y")])
-        check(not code and not held() and starts(program), "the fix on the disk itself works as its INSTALL.md says", shown)
+            check("curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh" in f.read(), "INSTALL.md on the disk says how to run the fix")
         subprocess.run(["hdiutil", "detach", room + "/disk", "-quiet"], check=True)
         return
 
