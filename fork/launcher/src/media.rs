@@ -53,7 +53,7 @@ fn parse(line: &str) -> Option<Command> {
     })
 }
 
-fn quote(text: &str) -> String {
+pub fn quote(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars().take(500) {
         match c {

@@ -6,10 +6,12 @@
 //! `luno [arguments]` starts the browser. `luno --pty COLUMNS ROWS` runs the user's shell in a
 //! terminal device, for `luno://terminal` (see `fork/overlay/modules/LunoTerminal.sys.mjs`),
 //! `luno --media` tells the island what is playing and `luno --notch` where a Mac's camera is
-//! (`LunoIsland.sys.mjs`), and `luno --mcp FILE`
+//! (`LunoIsland.sys.mjs`), `luno --keyring NAME` finds Chrome's key on Linux
+//! (`LunoChromeCrypto.sys.mjs`), and `luno --mcp FILE`
 //! joins an assistant to the browser (`LunoAgent.sys.mjs`).
 
 mod computer;
+mod keyring;
 mod mcp;
 mod media;
 mod notch;
@@ -80,6 +82,8 @@ fn main() -> ExitCode {
         media::serve()
     } else if args.first().is_some_and(|a| a == "--notch") {
         notch::tell()
+    } else if args.first().is_some_and(|a| a == "--keyring") {
+        keyring::tell(&args[1..])
     } else if args.first().is_some_and(|a| a == "--mcp") {
         mcp::serve(&args[1..])
     } else {

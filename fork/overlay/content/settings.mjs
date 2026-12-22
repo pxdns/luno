@@ -21,10 +21,12 @@ function show() {
     ? "Bringing things over…"
     : problem || (lastTime ? `In step since ${new Date(lastTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : "");
   $("luno-chrome-now").disabled = busy;
+  $("luno-chrome-passwords").hidden = busy || !Services.prefs.getStringPref("luno.chrome-sync.passwords-problem", "");
 }
 
 $("luno-chrome-link").addEventListener("click", () => LunoChromeSync.link(found[$("luno-chrome-profile").value]).catch(console.error));
-$("luno-chrome-now").addEventListener("click", () => LunoChromeSync.sync().catch(console.error));
+$("luno-chrome-now").addEventListener("click", () => LunoChromeSync.sync({ again: true }).catch(console.error));
+$("luno-chrome-passwords").addEventListener("click", () => Services.wm.getMostRecentWindow("navigator:browser").openTrustedLinkIn("about:logins", "tab"));
 $("luno-chrome-unlink").addEventListener("click", () => LunoChromeSync.unlink());
 
 Services.obs.addObserver(show, CHANGED);

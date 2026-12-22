@@ -11,7 +11,9 @@
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  AppConstants: "resource://gre/modules/AppConstants.sys.mjs",
   ChromeMigrationUtils: "moz-src:///browser/components/migration/ChromeMigrationUtils.sys.mjs",
+  LunoChromeCrypto: "resource:///modules/LunoChromeCrypto.sys.mjs",
   MigrationUtils: "moz-src:///browser/components/migration/MigrationUtils.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   clearInterval: "resource://gre/modules/Timer.sys.mjs",
@@ -87,6 +89,11 @@ export const LunoChromeSync = {
   /** Brings everything over once, and follows the profile from then on. */
   async link({ browser, profile, name }) {
     this.forget();
+    if (get("last-profile") != `${browser}/${profile}`) { // the same one again goes on where it was
+      Services.prefs.clearUserPref(PREF + "folder");
+      Services.prefs.clearUserPref(PREF + "history");
+      set("last-profile", `${browser}/${profile}`);
+    }
     set("browser", browser);
     set("profile", profile);
     set("name", name);
@@ -102,7 +109,7 @@ export const LunoChromeSync = {
   },
 
   forget() {
-    for (const name of ["browser", "profile", "name", "folder", "bookmarks", "history", "passwords", "last-time", "problem"]) {
+    for (const name of ["browser", "profile", "name", "bookmarks", "passwords", "passwords-problem", "first-problem", "last-time", "problem"]) {
       Services.prefs.clearUserPref(PREF + name);
     }
   },
@@ -131,7 +138,8 @@ export const LunoChromeSync = {
     return running;
   },
 
-  async run({ first = false }) {
+  /** `again` looks at the passwords even if they have not changed. */
+  async run({ first = false, again = false }) {
     const { browser, profile } = this.linked;
     const problems = [];
     const step = async (what, work) => {
@@ -139,7 +147,9 @@ export const LunoChromeSync = {
         await work();
       } catch (e) {
         console.error(`luno: ${what} could not be synced from Chrome`, e);
-        problems.push(what);
+        if (what != "passwords") { // these have words of their own
+          problems.push(what);
+        }
       }
     };
     const migrator = await lazy.MigrationUtils.getMigrator(browser);
@@ -156,30 +166,64 @@ export const LunoChromeSync = {
     const logins = String(Math.max(...(await Promise.all(["Login Data", "Login Data For Account"].map(name => modified(PathUtils.join(folder, name)))))));
     const wanted = new Map([[types.EXTENSIONS, "extensions"]]);
     if (first) {
-      wanted.set(types.LUNO_SETTINGS, "settings").set(types.FORMDATA, "form history").set(types.PAYMENT_METHODS, "cards");
+      wanted.set(types.LUNO_SETTINGS, "settings").set(types.PAYMENT_METHODS, "cards");
+      if (Services.prefs.getBoolPref("browser.formfill.enable")) { // luno remembers no forms unless told to
+        wanted.set(types.FORMDATA, "form history");
+      }
     }
-    if (logins != "0" && logins != get("passwords")) {
+    if (logins != "0" && (again || logins != get("passwords"))) {
       wanted.set(types.PASSWORDS, "passwords");
     }
     // Reading the passwords' key may make macOS ask, so the rest is only looked up when needed.
     const resources = first || wanted.has(types.PASSWORDS)
       ? await migrator.getResources({ id: profile })
       : [await lazy.chromeImport.extensionsResource(folder)];
+    let locked = 0, refused = false;
     for (const resource of resources) {
       const what = resource && wanted.get(resource.type);
       if (what) {
         await step(what, async () => {
+          const cards = lazy.MigrationUtils._importQuantities.cards;
           if (!(await new Promise(resolve => resource.migrate(resolve)))) {
+            refused ||= resource.type == types.PASSWORDS;
             throw new Error("not everything came over");
           }
-          if (resource.type == types.PASSWORDS) {
-            set("passwords", logins);
+          if (resource.type == types.PAYMENT_METHODS && lazy.MigrationUtils._importQuantities.cards - cards < resource.available) {
+            throw new Error("a card could not be read, or this computer has no keyring to keep it in");
+          }
+          if (resource.type == types.PASSWORDS && lazy.AppConstants.platform == "linux") {
+            locked += lazy.LunoChromeCrypto.unreadable;
           }
         });
       }
     }
-    set("problem", problems.length ? `Some of this did not come over: ${problems.join(", ")}.` : "");
+    if (wanted.has(types.PASSWORDS)) {
+      // Asked for once: the keyring would otherwise ask the person again every few minutes.
+      set("passwords", logins);
+      locked += await this.boundToChrome(folder);
+      const some = locked == 1 ? "One password" : `${locked} passwords`;
+      set("passwords-problem", locked || refused ? `${locked ? some : "The passwords"} could not be read. In Chrome's password settings, export them to a file, then import that file in luno's Passwords.` : "");
+    }
+    if (first) {
+      set("first-problem", problems.includes("cards") ? "Your cards did not come over: luno needs a keyring on this computer to keep them in." : "");
+    }
+    const others = problems.filter(what => what != "cards");
+    set("problem", [others.length && `Some of this did not come over: ${others.join(", ")}.`, get("first-problem"), get("passwords-problem")].filter(Boolean).join(" "));
     set("last-time", Date.now());
+  },
+
+  /** Chrome on Windows locks passwords to itself; other apps cannot, and should not, open those. */
+  async boundToChrome(folder) {
+    let count = 0;
+    for (const name of ["Login Data", "Login Data For Account"]) {
+      const path = PathUtils.join(folder, name);
+      if (await IOUtils.exists(path)) {
+        const [row] = await lazy.MigrationUtils.getRowsFromDBWithoutLocks(path, "Chrome passwords",
+          "SELECT COUNT(*) AS n FROM logins WHERE blacklisted_by_user = 0 AND substr(password_value, 1, 3) = x'763230'"); // v20
+        count += row.getResultByName("n");
+      }
+    }
+    return count;
   },
 
   /** Chrome's bookmarks live in one folder, which is made anew when they have changed. */

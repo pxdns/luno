@@ -351,7 +351,20 @@ class Luno(unittest.TestCase):
             with open(os.path.join(folder, "Bookmarks"), "w") as f:
                 json.dump({"roots": {"bookmark_bar": {"children": bar}, "other": {"children": []}}}, f)
 
+        def chrome_password(file, site, password, changed, version=b"v10"):
+            """As Chrome on Linux keeps it when there is no keyring."""
+            key = hashlib.pbkdf2_hmac("sha1", b"peanuts", b"saltysalt", 1, 16).hex()
+            locked = version + subprocess.run(["openssl", "enc", "-aes-128-cbc", "-K", key, "-iv", "20" * 16], input=password.encode(), capture_output=True, check=True).stdout
+            with contextlib.closing(sqlite3.connect(os.path.join(folder, file))) as store, store:
+                store.execute("""CREATE TABLE IF NOT EXISTS logins (origin_url TEXT, action_url TEXT, username_element TEXT, username_value TEXT, password_element TEXT, password_value BLOB,
+                                 signon_realm TEXT, scheme INTEGER, date_created INTEGER, times_used INTEGER, date_password_modified INTEGER, blacklisted_by_user INTEGER)""")
+                store.execute("DELETE FROM logins WHERE origin_url = ?", (site,))
+                store.execute("INSERT INTO logins VALUES (?, '', '', 'sam', '', ?, ?, 0, ?, 0, ?, 0)", (site, locked, site, changed, changed))
+
         link = lambda name: {"type": "url", "name": name, "url": f"https://{name}.example/"}
+        passwords = "return Object.fromEntries((await Services.logins.getAllLogins()).map(l => [l.origin, l.password]))"
+        chrome_password("Login Data", "https://shop.example/", "Pässwörd 1", now() - 10**9)
+        chrome_password("Login Data For Account", "https://account.example/", "two", now())
         sync = 'const { LunoChromeSync } = ChromeUtils.importESModule("resource:///modules/LunoChromeSync.sys.mjs");'
         state = """
           const tree = await PlacesUtils.promiseBookmarksTree(PlacesUtils.bookmarks.toolbarGuid);
@@ -362,10 +375,18 @@ class Luno(unittest.TestCase):
         found = self.js(sync + "const all = await LunoChromeSync.profiles(); await LunoChromeSync.link(all.find(p => p.browser == 'chromium')); return all.find(p => p.browser == 'chromium')")
         self.assertEqual([found["profile"], found["name"]], ["Default", "Chromium: Sam"])
         self.assertEqual(self.js(state), [[{"Chrome": ["one", {"Trips": ["two"]}]}], [True, False], ""])
+        self.assertEqual(self.js(passwords), {"https://shop.example": "Pässwörd 1", "https://account.example": "two"})
         time.sleep(.02)
+        chrome_password("Login Data", "https://shop.example/", "changed", now())
         chrome_changes(2, [link("three")])
         self.js(sync + "await LunoChromeSync.sync()")
         self.assertEqual(self.js(state), [[{"Chrome": ["three"]}], [True, True], ""])
+        self.assertEqual(self.js(passwords), {"https://shop.example": "changed", "https://account.example": "two"})
+        # One that Chrome has locked to itself, as on Windows: said, and still said the next time.
+        chrome_password("Login Data", "https://locked.example/", "x", now(), b"v20")
+        for _ in range(2):
+            self.js(sync + "await LunoChromeSync.sync()")
+            self.assertIn("One password could not be read", self.js(state)[2])
         # The settings window shows and changes the same link, not one of its own.
         shown = self.js("""const w = window.openDialog("chrome://browser/content/zen-components/windows/zen-settings-window.xhtml", "", "chrome,width=900,height=700");
           for (let i = 0; i < 60; i++) {
@@ -374,8 +395,11 @@ class Luno(unittest.TestCase):
             if (name) { w.document.getElementById("luno-chrome-unlink").click(); w.close(); return name; }
           }""")
         self.assertEqual(shown, "Chromium: Sam")
+        self.js("await Services.logins.removeAllUserFacingLoginsAsync()")
         self.assertEqual(self.js(state)[0], [{"Chrome": ["three"]}])  # what came over stays
         self.assertIsNone(self.js(sync + "return LunoChromeSync.linked"))
+        self.js(sync + "await LunoChromeSync.link((await LunoChromeSync.profiles()).find(p => p.browser == 'chromium')); LunoChromeSync.unlink()")
+        self.assertEqual(self.js(state)[0], [{"Chrome": ["three"]}])  # not a second folder
         db.close()
 
     def test_terminal_command(self):
@@ -600,7 +624,7 @@ class Luno(unittest.TestCase):
                 self.assertEqual([keys.count(k) for k in ("n,accel,alt", "p,accel,alt")], [1, 1])
                 self.js("document.getElementById('cmd_lunoIsland').doCommand()")
                 self.js(island + "look('timer'); d.querySelector('[data-minutes=\"5\"]').click()")
-                self.assertRegex(self.js(island + "return $('left').textContent"), "^(5:00|4:5\\d)$")
+                self.assertTrue(self.until(island + "return /^(5:00|4:5\\d)$/.test($('left').textContent)"))
                 self.js(island + "$('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
                 self.assertTrue(self.until(island + "return !L.summoned && $('island').dataset.open == 'false' && /^4:/.test($('value').textContent)"))
                 self.js(island + "L.startTimer(0.005)")

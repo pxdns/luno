@@ -31,7 +31,8 @@ Firefox and its Gecko engine. It is not made, endorsed or supported by either pr
 - **Your own look**: the colour wheel, your picture on the new tab, your fonts.
 
 Things to know: locking a Space hides its tabs but does not encrypt them. Google does not let other browsers use Chrome Sync,
-so luno copies from the Chrome on your computer instead. There is no luno sync yet.
+so luno follows the Chrome on your computer instead; Chrome on Windows keeps its passwords to itself, so export those to a file and
+import it. luno has no sync service of its own: between your computers it can sync through a Mozilla account, as Firefox does.
 
 ## Get it
 

@@ -85,7 +85,7 @@ APP = {
               <html:div id="luno-chrome-choose" class="zen-settings-row" hidden="hidden">
                 <html:label class="zen-settings-row-text" for="luno-chrome-profile">
                   <html:span>Keep luno in step with Chrome</html:span>
-                  <html:span class="zen-settings-row-description">Brings your bookmarks, history, passwords, extensions and settings, then follows what changes. Stay signed in to Chrome and it keeps syncing with your other devices.</html:span>
+                  <html:span class="zen-settings-row-description">Brings your bookmarks, history, passwords, cards, extensions and settings, then follows what changes. Stay signed in to Chrome and it keeps syncing with your other devices.</html:span>
                 </html:label>
                 <html:select id="luno-chrome-profile"/>
                 <html:button id="luno-chrome-link" class="zen-settings-button zen-settings-button-primary">Link</html:button>
@@ -101,6 +101,7 @@ APP = {
                   <html:span id="luno-chrome-name"/>
                   <html:span id="luno-chrome-status" class="zen-settings-row-description" role="status"/>
                 </html:span>
+                <html:button id="luno-chrome-passwords" class="zen-settings-button" hidden="hidden">Open Passwords</html:button>
                 <html:button id="luno-chrome-now" class="zen-settings-button">Sync now</html:button>
                 <html:button id="luno-chrome-unlink" class="zen-settings-button">Unlink</html:button>
               </html:div>
@@ -572,7 +573,31 @@ GRE = {
         ("\nChromeUtils.defineESModuleGetters(lazy, {\n",
          "\nChromeUtils.defineLazyGetter(lazy, \"LunoChromeImport\", () =>\n"
          '  ChromeUtils.importESModule("resource:///modules/LunoChromeImport.sys.mjs")\n);\n'
-         "ChromeUtils.defineESModuleGetters(lazy, {\n"),
+         "ChromeUtils.defineESModuleGetters(lazy, {\n"
+         '  LunoChromeCrypto: "resource:///modules/LunoChromeCrypto.sys.mjs",\n'),
+        # A password changed in Chrome is changed here too.
+        ("          times_used FROM logins WHERE", "          times_used, date_password_modified FROM logins WHERE"),
+        ('              timesUsed: row.getResultByName("times_used") + 0,\n',
+         '              timesUsed: row.getResultByName("times_used") + 0,\n'
+         "              timePasswordChanged: lazy.ChromeMigrationUtils.chromeTimeToDate(\n"
+         '                (row.getResultByName("date_password_modified") || row.getResultByName("date_created")) + 0,\n'
+         "                fallbackCreationDate\n              ).getTime(),\n"),
+        ('            this._GetPasswordsResource(profileFolder),\n',
+         '            this._GetPasswordsResource(profileFolder),\n            // passwords kept in the Google account\n            this._GetPasswordsResource(profileFolder, "Login Data For Account"),\n'),
+        ('  async _GetPasswordsResource(aProfileFolder) {\n    let loginPath = PathUtils.join(aProfileFolder, "Login Data");\n',
+         '  async _GetPasswordsResource(aProfileFolder, aFile = "Login Data") {\n    let loginPath = PathUtils.join(aProfileFolder, aFile);\n'),
+        ('          } else {\n            aCallback(false);\n            return;\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let logins = [];\n',
+         '          } else {\n            loginCrypto = new lazy.LunoChromeCrypto(_keychainServiceName);\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let logins = [];\n'),
+        ('          } else {\n            aCallback(false);\n            return;\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let cards = [];\n',
+         '          } else {\n            loginCrypto = new lazy.LunoChromeCrypto(_keychainServiceName);\n          }\n        } catch (ex) {\n          // Handle the user canceling Keychain access or other OSCrypto errors.\n          console.error(ex);\n          aCallback(false);\n          return;\n        }\n\n        let cards = [];\n'),
+    ],
+    "moz-src/browser/components/migration/MigrationUtils.sys.mjs": [
+        ("        await formAutofillStorage.creditCards.add(card);\n",
+         "        const same = await formAutofillStorage.creditCards.getDuplicateRecords(card).next();\n"
+         "        if (same.done) {\n          await formAutofillStorage.creditCards.add(card);\n        }\n"),
+    ],
+    "moz-src/browser/components/migration/ChromeMigrationUtils.sys.mjs": [
+        ('    return ["macosx", "win"].includes(AppConstants.platform);\n', '    return ["macosx", "win", "linux"].includes(AppConstants.platform);\n'),
     ],
     "moz-src/zen/library/ZenLibrary.mjs": [
         ("""      {
