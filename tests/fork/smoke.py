@@ -238,7 +238,7 @@ if (-not $icon) {
   if (-not $more) { $more = Named '*Chevron*' }
   if (-not $more) { # nameless on Windows Server: the first button beside the clock
     $corner = $root.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), 'TrayNotifyWnd'))
-    if ($corner) { $more = Seen $corner | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -First 1 }
+    if ($corner) { $more = Seen $corner | Where-Object { $_.Current.ClassName -eq 'Button' } | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -First 1 }
   }
   if ($more) { "opening: $($more.Current.Name) $($more.Current.BoundingRectangle)"; Press $more; Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) ($args[1] -replace 'icon', 'hidden'); $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
 }

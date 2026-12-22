@@ -42,6 +42,14 @@ def windows():
             found.append((a.value, b.value, bool(U.IsWindowVisible(h)), hex(U.GetWindowLongW(h, -20) & 0xFFFFFFFF), hex(U.GetWindowLongW(h, -16) & 0xFFFFFFFF), U.GetWindow(h, 4), (r.left, r.top, r.right, r.bottom)))
         return True
     U.EnumWindows(each, 0)
+    U.FindWindowExW.argtypes, U.FindWindowExW.restype = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR], wintypes.HWND
+    h, names = None, []
+    while h := U.FindWindowExW(-3, h, None, None):
+        a = ctypes.create_unicode_buffer(200)
+        U.GetClassNameW(h, a, 200)
+        names.append(a.value)
+    print("   message windows:", sorted(set(names)))
+    print("   registered:", ps("Get-ChildItem 'HKCU:\\Control Panel\\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath; \"$($p.ExecutablePath) | $($p.InitialTooltip) | promoted $($p.IsPromoted)\" }"))
     for w in found:
         print("  ", w)
 
@@ -63,6 +71,16 @@ try:
     time.sleep(3)
     windows()
     look("again")
+    hidden = """
+      const w = Services.wm.getMostRecentWindow(args[0]);
+      w.docShell.treeOwner.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsIBaseWindow).visibility = false;"""
+    b.js(hidden, "luno:tray")
+    b.js(hidden, "luno:island")
+    b.js("""const { LunoIsland: I } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs"); (I.open ?? I.show).call(I)""")
+    time.sleep(2)
+    windows()
+    look("hidden-windows")
+    print(ps(TRAY, os.path.join(folder, "pressed.png"), os.path.join(folder, "pressed-icon.png")))
 finally:
     control.kill()
     b.close()
