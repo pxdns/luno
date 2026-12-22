@@ -73,7 +73,7 @@ try:
     look("again")
     hidden = """
       const w = Services.wm.getMostRecentWindow(args[0]);
-      w.docShell.treeOwner.QueryInterface(Ci.nsIInterfaceRequestor).getInterface(Ci.nsIBaseWindow).visibility = false;"""
+      w.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).visibility = false;"""
     b.js(hidden, "luno:tray")
     b.js(hidden, "luno:island")
     b.js("""const { LunoIsland: I } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs"); (I.open ?? I.show).call(I)""")
