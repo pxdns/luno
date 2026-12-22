@@ -131,6 +131,49 @@ panel {
   --panel-shadow: 0 2px 6px rgba(15, 35, 75, 0.1), 0 14px 34px rgba(15, 35, 75, 0.18) !important;
 }
 
+/* Emoji of Spaces and folders in the colour of the Space, light and shade kept (the filter: LunoStartup). */
+@media -moz-pref("luno.emoji.tint") {
+  label.zen-workspace-icon:not([no-icon]),
+  .zen-current-workspace-indicator-icon:not([no-icon], :has(img)),
+  .zen-workspace-creation-icon-label:not([has-svg-icon]) > .toolbarbutton-text,
+  .tab-group-folder-icon image[href^="data:"],
+  #PanelUI-zen-emojis-picker-list {
+    filter: url("#luno-tint");
+  }
+}
+
+/* An emoji stands for the folder by itself; on the small drawing of a folder nobody could make it out. */
+.tab-group-folder-icon svg:has(image[href^="data:"]) {
+  filter: none !important;
+
+  & :is(.back, .front, .dots) {
+    display: none;
+  }
+
+  & .icon {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  & image {
+    transform: translate(5px, 5px) !important;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+#luno-emoji-tint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 10px;
+  font-size: 12px;
+
+  & input {
+    margin: 0;
+  }
+}
+
 /* The animated icons of the Library button give way to luno's still ones. */
 #zen-library-button .zen-library-sprite::before {
   animation: none !important;

@@ -68,6 +68,7 @@ export const LunoStartup = {
       return;
     }
     this.decorate(window);
+    this.tint(window);
     lazy.LunoLook.start().catch(console.error);
     lazy.LunoDownloads.start().catch(console.error);
     lazy.LunoAgent.start().catch(console.error);
@@ -82,6 +83,26 @@ export const LunoStartup = {
       lazy.LunoChromeSync.start();
       window.setTimeout(() => lazy.LunoChromeSync.sync().catch(console.error), 8000); // after the tabs
     }
+  },
+
+  /** Colours whatever it is used on: its own light and shade, in the colour of the Space. */
+  tint({ document }) {
+    const make = (tag, attributes, ...inside) => {
+      const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      Object.entries(attributes).forEach(pair => e.setAttribute(...pair));
+      e.append(...inside);
+      return e;
+    };
+    document.body.append(make("svg", { width: 0, height: 0, "aria-hidden": true, style: "position: absolute" },
+      make("filter", { id: "luno-tint", "color-interpolation-filters": "sRGB", x: 0, y: 0, width: 1, height: 1 },
+        make("feFlood", { style: "flood-color: var(--zen-primary-color)", result: "colour" }),
+        make("feBlend", { in: "colour", in2: "SourceGraphic", mode: "color" }),
+        make("feComposite", { in2: "SourceAlpha", operator: "in" }))));
+    const box = document.querySelector("#luno-emoji-tint input"), PREF = "luno.emoji.tint";
+    document.getElementById("PanelUI-zen-emojis-picker").addEventListener("popupshowing", () => {
+      box.checked = Services.prefs.getBoolPref(PREF);
+    });
+    box.addEventListener("change", () => Services.prefs.setBoolPref(PREF, box.checked));
   },
 
   /** Clouds behind the window's colour, and the quiet page an empty Space shows. */

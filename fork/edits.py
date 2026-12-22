@@ -349,7 +349,14 @@ APP = {
 """),
     ],
     # ---- luno's own look, start-up and terminal ----
+    # ---- icons of folders and Spaces: folders take emoji too, and emoji can take the Space's colour ----
+    C + "zen-components/ZenFolders.mjs": [
+        ("      onlySvgIcons: true,\n", "      emojiAsSVG: true,\n"),
+    ],
     C + "browser.xhtml": [
+        ('      <hbox id="PanelUI-zen-emojis-picker-list" />\n',
+         '      <hbox id="PanelUI-zen-emojis-picker-list" />\n'
+         '      <html:label id="luno-emoji-tint"><html:input type="checkbox"/><html:span>Tint in the colour of the Space</html:span></html:label>\n'),
         ('<link rel="stylesheet" type="text/css" href="chrome://browser/content/zen-styles/zen-media-controls.css" />',
          '<link rel="stylesheet" type="text/css" href="chrome://browser/content/zen-styles/zen-media-controls.css" />\n'
          '<link rel="stylesheet" type="text/css" href="chrome://browser/content/luno/luno.css" />'),
@@ -648,6 +655,7 @@ pref("zen.theme.border-radius", 16);
 // The island at the top of the screen, and what it may show.
 pref("luno.island.enabled", true);
 pref("luno.island.show.volume", true);
+pref("luno.emoji.tint", true);
 pref("luno.island.show.battery", true);
 pref("luno.island.show.privacy", true);
 pref("luno.calendar.addresses", "[]");

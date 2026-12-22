@@ -24,7 +24,7 @@ const Trailer = (() => {
   const LUNO = { x: 1666 / 2880, y: 550 / 1800, r: 220 / 2880 }; // the logo in the picture of a new tab
   const SPACES = [["Home.", "space-home", "#2f86e6"], ["Travel.", "space-travel", "#e0703f"], ["Study.", "space-study", "#1f9c86"], ["Weekend.", "space-weekend", "#7a62dc"]];
   const COLOURS = [["colours", "#5fb0ff"], ["colours-1", "#f08fb8"], ["colours-3", "#f25e6b"], ["colours-4", "#ff8558"], ["colours-5", "#f8d558"], ["colours-6", "#34e895"], ["colours-7", "#5fc3d8"]];
-  const NOTCH = .1156; // how much of the width of the Mac's screen its notch is
+  const NOTCH = 185 / 1920; // how much of the width of the Mac's screen its notch is
   const WORDMARK = "M4 2V34 M16 14V24A10 10 0 0 0 36 24V14 M48 34V24A10 10 0 0 1 68 24V34 M80 24A10 10 0 1 0 100 24A10 10 0 1 0 80 24";
 
   function create(c, logo, pictures, drawings) {
@@ -381,7 +381,7 @@ const Trailer = (() => {
       [8, 2, 4, 2, "Terminal", "", { picture: "terminal-19", wide: 2.5, fx: .165, fy: .012, ink: "#0b1a38" }],
       [0, 3, 3, 3, "Lull", "A few quiet minutes", { picture: "break", wide: 3.0, fx: .413, fy: .41 }],
       [3, 3, 2, 3, "Aide", "AI that asks first", { from: "#5b46c8", to: "#2a2170", icon: "sparkles" }],
-      [5, 4, 4, 2, "Keepsake", "Everything you copied", { picture: "clipboard", wide: 3.273, fx: .3473, fy: .288, deep: true }],
+      [5, 4, 4, 2, "Keepsake", "What you copied", { picture: "clipboard", wide: 3.273, fx: .3473, fy: .288, deep: true }],
       [9, 4, 3, 2, "Your fonts", "", { from: "#e0703f", to: "#8f3a1c", letters: true }],
     ];
     function everything() {

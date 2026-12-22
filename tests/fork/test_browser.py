@@ -925,6 +925,30 @@ class Luno(unittest.TestCase):
             self.assertTrue(any(name in text for text in self.js(found, word)), word)
         self.assertFalse(any("Lull" in text for text in self.js(found, "lakes")))
 
+    def test_folder_and_space_icons(self):
+        """A folder and a Space take an icon or an emoji from the picker; the emoji can take the Space's colour."""
+        pick = """
+          const panel = document.getElementById('PanelUI-zen-emojis-picker');
+          await new Promise(r => { panel.addEventListener('popupshown', r, { once: true }); open(); });
+          panel.querySelector(args[0]).doCommand();
+          await new Promise(r => { panel.addEventListener('popuphidden', r, { once: true }); panel.hidePopup(); }); """
+        self.js("window.lunoTestFolder = gZenFolders.createFolder([gBrowser.addTrustedTab('about:blank')], { label: 'Trips' })")
+        try:
+            folder = "const open = () => gZenFolders.changeFolderUserIcon(lunoTestFolder); " + pick + "return lunoTestFolder.iconURL"
+            self.assertEqual(self.js(folder, "[icon='map.svg']"), "chrome://browser/skin/zen-icons/selectable/map.svg")
+            self.assertTrue(self.js(folder, ".zen-emojis-picker-emoji[label='🌊']").startswith("data:image/svg+xml;base64,"))
+            shown = "return getComputedStyle(lunoTestFolder.icon.querySelector('image')).filter"
+            self.assertIn("#luno-tint", self.js(shown))
+            self.js("""const panel = document.getElementById('PanelUI-zen-emojis-picker'), box = panel.querySelector('#luno-emoji-tint input');
+              await new Promise(r => { panel.addEventListener('popupshown', r, { once: true }); gZenFolders.changeFolderUserIcon(lunoTestFolder); });
+              box.click(); panel.hidePopup();""")
+            self.assertEqual(self.js(shown), "none")
+            space = "const open = () => gZenWorkspaces.changeWorkspaceIcon(); " + pick + "await new Promise(r => setTimeout(r, 300)); return gZenWorkspaces.getActiveWorkspace().icon"
+            self.assertEqual(self.js(space, ".zen-emojis-picker-emoji[label='🌊']"), "🌊")
+            self.assertTrue(self.js(space, "[icon='leaf.svg']").endswith("/leaf.svg"))
+        finally:
+            self.js("Services.prefs.clearUserPref('luno.emoji.tint'); await lunoTestFolder.delete(); delete window.lunoTestFolder")
+
     def test_break(self):
         self.js("document.getElementById('cmd_lunoBreak').doCommand()")
         inside = "const page = gBrowser.selectedBrowser.contentDocument; "
