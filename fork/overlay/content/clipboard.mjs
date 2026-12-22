@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/** luno://clipboard, also opened as a small window. */
+/** luno://keepsake, also opened as a small window. */
 
 // A plain import would give this page its own copy, apart from the one the browser uses.
 const { CHANGED, CHANGES, LunoClipboard } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");

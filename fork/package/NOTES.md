@@ -16,6 +16,6 @@ The first luno you can download.
 
 `SHA256SUMS` lets you check that a download arrived unchanged.
 
-Every one of these files was installed and opened on its own system before it was published. Not tried yet: the island at the notch of a real MacBook, and playing films from services that need copy protection.
+Every one of these files was installed and opened on its own system before it was published. Not tried yet: Halo at the notch of a real MacBook, and playing films from services that need copy protection.
 
 luno is based on Zen Browser and Mozilla Firefox, and is not made or supported by either. Source code and licences: `fork/NOTICE.md`.

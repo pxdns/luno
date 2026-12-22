@@ -24,9 +24,10 @@ Firefox and its Gecko engine. It is not made, endorsed or supported by either pr
 - **uBlock Origin**, on from the start, as its author published it.
 - **Chrome extensions** from the Chrome Web Store. Many work; some depend on things only Chrome has.
 - **A terminal in a tab**, at `luno://terminal`.
-- **An island** for what is playing, and a clipboard history, both off your pages.
-- **Take a break**: sound and a slow breath, at `luno://break`.
-- **AI control** through MCP, off until you turn it on, asking you each time an assistant connects.
+- **Halo**, around a Mac's notch or at the top of the screen: what is playing, timers, your calendar.
+- **Keepsake**, a clipboard history kept on your computer.
+- **Lull**: soft sound and a slow breath, at `luno://lull`.
+- **Aide**: an AI assistant can use luno through MCP, off until you turn it on, asking you each time an assistant connects.
 - **Your own look**: the colour wheel, your picture on the new tab, your fonts.
 
 Things to know: locking a Space hides its tabs but does not encrypt them. Google does not let other browsers use Chrome Sync,
@@ -63,7 +64,7 @@ checksums there, and stops if a change it wants to make no longer fits.
 | Folder | What it holds |
 |---|---|
 | `fork/edits.py`, `fork/overlay` | Every change to Zen: text edits, and luno's own pages and modules |
-| `fork/launcher` | The small Rust program that starts luno and runs the terminal, the island and AI control |
+| `fork/launcher` | The small Rust program that starts luno and runs the terminal, Halo and Aide |
 | `fork/brand`, `fork/icons` | The logo and the icons |
 | `fork/package` | The installers |
 | `site`, `art` | The website, the film and the music |

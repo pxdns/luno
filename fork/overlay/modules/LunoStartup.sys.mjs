@@ -92,7 +92,7 @@ export const LunoStartup = {
     const home = make("div", { id: "luno-home" });
     const clock = make("time");
     const day = make("p");
-    const rest = make("button", { className: "luno-rest", textContent: "Take a break" });
+    const rest = make("button", { className: "luno-rest", textContent: "Lull", title: "A few quiet minutes, with soft sound and a slow breath" });
     rest.addEventListener("click", () => this.openBreak(window));
     const blur = () => home.style.setProperty("--luno-blur", `${Services.prefs.getIntPref("luno.newtab.blur", 6)}px`);
     Services.prefs.addObserver("luno.newtab.blur", blur);

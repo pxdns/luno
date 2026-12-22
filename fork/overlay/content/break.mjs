@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * luno://break: a few minutes of quiet, with a slow breath to follow. Every sound is made here as it
+ * luno://lull: a few minutes of quiet, with a slow breath to follow. Every sound is made here as it
  * plays, so there are no recordings to download and no loop to notice.
  */
 
@@ -299,7 +299,7 @@ function stop(finished) {
   document.body.classList.remove("running");
   ring.animate({ transform: "scale(.72)" }, { duration: 1500, easing: "ease-out", fill: "forwards" });
   $("start").textContent = "Start";
-  $("say").textContent = finished ? "Welcome back" : "Take a break";
+  $("say").textContent = finished ? "Welcome back" : "Lull";
   $("left").textContent = "";
   if (finished) {
     sound?.bell();

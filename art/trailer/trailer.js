@@ -356,8 +356,8 @@ const Trailer = (() => {
       dark("#2f86e6", .3, .5);
       laptop(960, 44 + near * TALL / 2, near, smooth(40.3, 40.7, t));
       stage();
-      say("Now playing.", 120, 890, 132, 39.3, 42.1, { align: "left", weight: 700, step: .1 });
-      say("From any app, in the notch.", 124, 972, 50, 39.8, 42.1, { align: "left", weight: 500, colour: "#c5d3ee", step: .06 });
+      say("Halo.", 120, 890, 132, 39.3, 42.1, { align: "left", weight: 700, step: .1 });
+      say("What is playing, in the notch.", 124, 972, 50, 39.8, 42.1, { align: "left", weight: 500, colour: "#c5d3ee", step: .06 });
     }
 
     // ---- 42: on every computer ----
@@ -379,9 +379,9 @@ const Trailer = (() => {
       [9, 0, 3, 2, "Chrome extensions", "From the Web Store", { from: "#1f9c86", to: "#0c4a40", icon: "extension" }],
       [5, 2, 3, 2, "", "", { from: "#3f92ef", to: "#a9d5fc", luno: true }],
       [8, 2, 4, 2, "Terminal", "", { picture: "terminal-19", wide: 2.5, fx: .165, fy: .012, ink: "#0b1a38" }],
-      [0, 3, 3, 3, "Take a break", "", { picture: "break", wide: 3.0, fx: .413, fy: .41 }],
-      [3, 3, 2, 3, "AI control", "It asks first", { from: "#5b46c8", to: "#2a2170", icon: "sparkles" }],
-      [5, 4, 4, 2, "Clipboard history", "Kept on your computer", { picture: "clipboard", wide: 3.273, fx: .3473, fy: .288, deep: true }],
+      [0, 3, 3, 3, "Lull", "A few quiet minutes", { picture: "break", wide: 3.0, fx: .413, fy: .41 }],
+      [3, 3, 2, 3, "Aide", "AI that asks first", { from: "#5b46c8", to: "#2a2170", icon: "sparkles" }],
+      [5, 4, 4, 2, "Keepsake", "Everything you copied", { picture: "clipboard", wide: 3.273, fx: .3473, fy: .288, deep: true }],
       [9, 4, 3, 2, "Your fonts", "", { from: "#e0703f", to: "#8f3a1c", letters: true }],
     ];
     function everything() {

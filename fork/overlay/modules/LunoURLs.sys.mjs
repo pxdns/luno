@@ -7,8 +7,8 @@
  * about: pages, because the engine only runs about: and chrome: pages with browser privileges.
  */
 
-// Names people expect, where the engine calls the page something else.
-const NAMES = { settings: "preferences", extensions: "addons" };
+// Names people expect, where the page is called something else inside. Those still work.
+const NAMES = { settings: "preferences", extensions: "addons", lull: "break", keepsake: "clipboard", aide: "ai" };
 const REVERSE = Object.fromEntries(Object.entries(NAMES).map(([a, b]) => [b, a]));
 
 // These are not pages: they stand for "no page" or for another page's address.

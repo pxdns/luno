@@ -94,7 +94,7 @@ const addCalendar = address => attempt($("luno-calendar-status"), async () => {
   $("luno-calendar-status").textContent = "Reading the calendar…";
   await LunoCalendar.add(address);
   $("luno-calendar").value = "";
-  return "Your calendar is in the island.";
+  return "Your calendar is in Halo.";
 });
 $("luno-calendar-add").addEventListener("click", () => addCalendar($("luno-calendar").value));
 $("luno-calendar-file").addEventListener("click", async () => {

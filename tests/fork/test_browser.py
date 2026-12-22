@@ -815,11 +815,11 @@ class Luno(unittest.TestCase):
         self.assertFalse(os.path.exists(file))  # off by default
         off = subprocess.run([self.js(ai + "return L.command.command"), "--mcp", file], input="", capture_output=True, text=True, timeout=10)
         self.assertEqual(off.returncode, 1)
-        self.assertIn("AI control is off", off.stderr)
+        self.assertIn("Aide is off", off.stderr)
 
         self.js("document.getElementById('cmd_lunoAI').doCommand()")
         page = "const d = gBrowser.selectedBrowser.contentDocument; "
-        self.assertTrue(self.until("return gURLBar.value == 'luno://ai' && !!gBrowser.selectedBrowser.contentDocument.getElementById('settings')?.textContent"))
+        self.assertTrue(self.until("return gURLBar.value == 'luno://aide' && !!gBrowser.selectedBrowser.contentDocument.getElementById('settings')?.textContent"))
         self.js(page + "d.getElementById('switch').click()")
         self.assertTrue(self.until("return IOUtils.exists(args[0])", file))
         self.assertEqual(os.stat(file).st_mode & 0o777, 0o600)
@@ -918,7 +918,7 @@ class Luno(unittest.TestCase):
         self.js("document.getElementById('cmd_lunoBreak').doCommand()")
         inside = "const page = gBrowser.selectedBrowser.contentDocument; "
         self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:break' && !!gBrowser.selectedBrowser.contentDocument?.querySelector('#sounds button')"))
-        self.assertEqual(self.js("return gURLBar.value"), "luno://break")
+        self.assertEqual(self.js("return gURLBar.value"), "luno://lull")
         self.js(inside + "page.querySelector('#start').click()")
         # Needs a sound output; a virtual one (pulseaudio with module-null-sink) is enough.
         works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 2500)); return c.state == 'running'")
@@ -930,7 +930,7 @@ class Luno(unittest.TestCase):
                 self.assertTrue(self.until("return gBrowser.selectedTab.soundPlaying"))
         self.assertEqual(self.js(inside + "return [page.querySelector('#start').textContent, /^\\d:\\d\\d$/.test(page.querySelector('#left').textContent)]"), ["Stop", True])
         self.js(inside + "page.querySelector('#start').click()")
-        self.assertEqual(self.js(inside + "return page.querySelector('#say').textContent"), "Take a break")
+        self.assertEqual(self.js(inside + "return page.querySelector('#say').textContent"), "Lull")
         self.js("gBrowser.removeTab(gBrowser.selectedTab)")
 
     def test_version(self):

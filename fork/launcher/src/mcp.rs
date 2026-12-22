@@ -31,9 +31,9 @@ fn pass_on(from: &mut impl Read, to: &mut impl Write) -> std::io::Result<()> {
 pub fn serve(args: &[String]) -> Result<ExitCode, String> {
     let file = args
         .first()
-        .ok_or("usage: luno --mcp FILE (luno://ai shows the whole command)")?;
+        .ok_or("usage: luno --mcp FILE (luno://aide shows the whole command)")?;
     let text = std::fs::read_to_string(file)
-        .map_err(|_| "luno is not open, or AI control is off. Turn it on at luno://ai")?;
+        .map_err(|_| "luno is not open, or Aide is off. Turn it on at luno://aide")?;
     let (port, key) = parse(&text).ok_or_else(|| format!("{file} is not luno's file"))?;
     let mut to = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
         .map_err(|e| format!("luno does not answer ({e}). Is it open?"))?;

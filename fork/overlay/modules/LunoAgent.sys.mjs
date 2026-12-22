@@ -5,7 +5,7 @@
 /**
  * AI control: an assistant on this computer can use luno through the Model Context Protocol (MCP).
  *
- * It is off until the person turns it on at luno://ai. The assistant's app starts `luno --mcp FILE`
+ * It is off until the person turns it on at luno://aide. The assistant's app starts `luno --mcp FILE`
  * (fork/launcher/src/mcp.rs), which joins it to a port that only this computer can reach. FILE holds
  * the port and a key that changes at every start, and only the person's own account can read it.
  * Every session is allowed by the person first: to look, or to look and act; in one Space, or in all.
@@ -241,7 +241,7 @@ class Session {
       const space = window.gZenWorkspaces.workspaceEnabled ? window.gZenWorkspaces.getActiveWorkspace() : null;
       const P = Services.prompt;
       const flags = P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_2 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1_DEFAULT;
-      const answer = await P.asyncConfirmEx(window.browsingContext, P.MODAL_TYPE_WINDOW, "AI control",
+      const answer = await P.asyncConfirmEx(window.browsingContext, P.MODAL_TYPE_WINDOW, "Aide",
         `“${this.name}” wants to use luno. That is the name it gives itself.\n\nIf you let it act, it can do what you can do on the sites you are signed in to. A page can try to trick it, so keep an eye on it. You can stop it at any time.`,
         flags, "Let it look and act", "Refuse", "Only let it look", space ? `Only in the Space “${space.name}”` : null, !!space);
       const button = answer.getProperty("buttonNumClicked");
