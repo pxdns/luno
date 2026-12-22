@@ -10,6 +10,7 @@ Downloads the pinned release and uBlock Origin, checks both against the checksum
 upstream.json, applies edits.py and overlay/, and writes a ready-to-run folder to OUT/luno.
 """
 import argparse
+import base64
 import concurrent.futures
 import hashlib
 import json
@@ -84,8 +85,44 @@ def put_folder(files, source, target):
             files[target + name] = f.read()
 
 
+def replace_art(files, where):
+    """Puts luno's seal and logo where Zen and Firefox show the fox and theirs (see brand/replace.json)."""
+    with open(os.path.join(HERE, "brand", "replace.json")) as f:
+        wanted = json.load(f)
+    brand = lambda *name: open(os.path.join(HERE, "brand", *name), "rb").read()
+    for path, art in wanted.items():
+        jar, name = path.split("/", 1)
+        if jar != where:
+            continue
+        if name not in files:
+            sys.exit(f"{path}: Zen no longer has this picture; update brand/replace.json")
+        if not name.endswith(".svg"):  # shown whatever the file is called: the engine looks at the content
+            files[name] = brand("app", "about-logo.png") if art == "logo" else brand("seal", (art if art in ("happy", "moon", "worried", "asleep") else "moon") + ".webp")
+            continue
+        head = re.search(rb"<svg\b[^>]*>", files[name])[0].decode()
+        size = [re.search(rf'\b{side}="([\d.]+)(?:px)?"', head) for side in ("width", "height")]
+        box = re.search(r'viewBox="[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)"', head)
+        width, height = [s[1] for s in size] if all(size) else box.groups()
+        if art == "plain":
+            body = brand("app", "plain.svg").decode()
+        elif art == "logo":
+            body = brand("app-icon.svg").decode()
+        elif art.startswith("shield"):
+            body = brand("seal", art + ".svg").decode()
+        else:
+            data = base64.b64encode(brand("seal", art + ".webp")).decode()
+            body = f'<svg viewBox="0 0 100 100"><image width="100" height="100" href="data:image/webp;base64,{data}"/></svg>'
+        body = re.sub(r'(<svg\b[^>]*?)\s(?:width|height)="[^"]*"', r"\1", re.sub(r'(<svg\b[^>]*?)\swidth="[^"]*"', r"\1", body, count=1), count=1)
+        files[name] = body.replace("<svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"' if "xmlns" not in body.split(">")[0] else f'<svg width="{width}" height="{height}"', 1).encode()
+
+
 def change_app(files):
     edit(files, edits.APP)
+    # Suggested sites for a new profile: only those that are not Mozilla's own.
+    sites = json.loads(files["defaults/settings/main/top-sites.json"])
+    sites["data"] = [s for s in sites["data"] if "mozilla" not in s["url"]]
+    files["defaults/settings/main/top-sites.json"] = json.dumps(sites).encode()
+    replace_art(files, "app")
     rename_strings(files)
     files["defaults/preferences/firefox.js"] += edits.PREFS.encode()
     overlay = os.path.join(HERE, "overlay")
@@ -109,11 +146,15 @@ def change_app(files):
     if theirs - mine:
         sys.exit(f"brand files without a luno version: {sorted(theirs - mine)}")
     put_folder(files, os.path.join(HERE, "brand", "app"), branding)
+    files.pop(branding + "plain.svg")
     del files["chrome/browser/content/browser/zen-videos/welcome-background.mp4"]
 
 
 def change_engine(files):
     edit(files, edits.GRE)
+    replace_art(files, "gre")
+    with open(os.path.join(HERE, "overlay", "pages.css"), "rb") as f:
+        files["chrome/toolkit/skin/classic/global/in-content/common.css"] += f.read()
     rename_strings(files)
     constants = files["modules/AppConstants.sys.mjs"].decode()
     for key in edits.KEYS:

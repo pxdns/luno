@@ -46,8 +46,28 @@ export const LunoStartup = {
     if (!window.toolbar.visible) {
       return;
     }
+    this.decorate(window);
     lazy.LunoChromeExtensions.watch(window);
     lazy.LunoUpdate.checkInBackground(window);
+  },
+
+  /** Clouds behind the window's colour, and the quiet page an empty Space shows. */
+  decorate(window) {
+    const { document } = window;
+    const make = (tag, props = {}) => Object.assign(document.createElementNS("http://www.w3.org/1999/xhtml", tag), props);
+    document.getElementById("zen-browser-background").append(make("div", { className: "luno-clouds" }));
+    const home = make("div", { id: "luno-home" });
+    const clock = make("time");
+    const day = make("p");
+    home.append(make("img", { src: "chrome://browser/content/luno/seal.webp", alt: "" }), clock, day);
+    document.getElementById("tabbrowser-tabbox").append(home);
+    const tick = () => {
+      const now = new Date();
+      clock.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      day.textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+      window.setTimeout(tick, 60000 - (Date.now() % 60000) + 20); // on the minute, not every second
+    };
+    tick();
   },
 
   openTerminal(window) {

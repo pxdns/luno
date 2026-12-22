@@ -25,7 +25,7 @@ const svg = name => fs.readFileSync(path.join(here, name), "utf8").replace(/widt
   save("about-logo@2x.png", app[1024]);
   save("about-logo-private.png", await png(svg("app-icon-private.svg"), 192));
   save("about-logo-private@2x.png", await png(svg("app-icon-private.svg"), 384));
-  save("about.png", await png(`<div style="width:120px;height:120px">${svg("app-icon.svg")}</div>`, 300, 236, "#f6f3ec"));
+  save("about.png", await png(`<div style="width:120px;height:120px">${svg("app-icon.svg")}</div>`, 300, 236, "#e6f2ff"));
 
   // ICO: a directory of PNG images.
   const sizes = [16, 32, 48, 64, 128, 256];
@@ -49,7 +49,7 @@ const svg = name => fs.readFileSync(path.join(here, name), "utf8").replace(/widt
   const page_ = {};
   for (const size of sizes) {
     page_[size] = await png(
-      `<svg viewBox="0 0 96 96" width="100%" height="100%"><path d="M20 4H58L78 24V86A6 6 0 0 1 72 92H20A6 6 0 0 1 14 86V10A6 6 0 0 1 20 4Z" fill="#F6F3EC" stroke="#8a8f9c" stroke-width="2"/><g transform="translate(22 34) scale(.5)">${svg("app-icon.svg").replace(/width="100%" height="100%"/, 'width="96" height="96"')}</g></svg>`, size);
+      `<svg viewBox="0 0 96 96" width="100%" height="100%"><path d="M20 4H58L78 24V86A6 6 0 0 1 72 92H20A6 6 0 0 1 14 86V10A6 6 0 0 1 20 4Z" fill="#F4F9FF" stroke="#8a9cb8" stroke-width="2"/><g transform="translate(22 34) scale(.5)">${svg("app-icon.svg").replace(/width="100%" height="100%"/, 'width="96" height="96"')}</g></svg>`, size);
   }
   save("document.ico", ico(page_));
 

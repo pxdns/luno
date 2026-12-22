@@ -9,13 +9,13 @@ REPO = "https://github.com/pxdns/luno"
 C = "chrome/browser/content/browser/"
 LICENCE_URLS = [f"{SITE}/legal.html", f"{SITE}/privacy.html", f"{SITE}/terms.html"]
 
-# The colours a new Space starts with, in turn. Zen's Spaces start grey.
+# The colours a new Space starts with, in turn: day, sunset, sea, dusk and night. The theme wheel changes them. Zen's Spaces start grey.
 SPACE_COLOURS = """[
-        [[244, 162, 89], [212, 98, 128]],
-        [[92, 138, 232], [146, 112, 214]],
-        [[104, 178, 126], [52, 138, 160]],
-        [[196, 104, 180], [240, 132, 110]],
-        [[120, 138, 170], [84, 100, 140]],
+        [[92, 172, 246], [176, 214, 250]],
+        [[246, 172, 140], [196, 148, 214]],
+        [[112, 200, 186], [122, 186, 236]],
+        [[158, 146, 236], [214, 170, 230]],
+        [[86, 112, 178], [138, 160, 214]],
       ]"""
 
 APP = {
@@ -59,6 +59,8 @@ APP = {
          "    throw new Error(`luno has no Mods store (${modId})`)"),
     ],
     C + "preferences/preferences.xhtml": [
+        # Zen's shop for themes: luno does not use its server.
+        ('id="category-zen-marketplace"', 'id="category-zen-marketplace" style="display: none"'),
         ("https://zen-browser.app/mods/", f"{REPO}"),
     ],
     C + "zen-components/windows/settings/ZenSettingsWindow.mjs": [
@@ -133,6 +135,9 @@ APP = {
 """, ""),
         ("""        video.pause();
 """, ""),
+        ("  async function animateInitialStage() {\n",
+         "  async function animateInitialStage() {\n"
+         '    await ChromeUtils.importESModule("resource:///modules/LunoIntro.sys.mjs").LunoIntro.play(window);\n'),
         # uBlock Origin is already part of luno.
         ("return _adBlocker === null;", "return true;"),
         ("installed[0] || !found[0]?.sourceURI ? null : found[0]", "null"),
@@ -319,7 +324,20 @@ PREFS = """
 pref("luno.updates.check", true);
 pref("luno.updates.last-check", 0);
 pref("luno.chrome-extensions.last-check", 0);
-pref("zen.theme.accent-color", "#d4622a");
+pref("zen.theme.accent-color", "#5cacf6");
+pref("zen.theme.content-element-separation", 10);
+pref("zen.theme.border-radius", 16);
+// Calm: nothing in the browser asks for attention by itself.
+pref("browser.promo.pin.enabled", false);
+pref("browser.promo.relay.enabled", false);
+pref("browser.promo.focus.enabled", false);
+pref("browser.preferences.defaultPerformanceSettings.promo", false);
+pref("browser.tabs.hoverPreview.enabled", false);
+pref("browser.contentblocking.report.monitor.enabled", false);
+pref("browser.contentblocking.report.vpn.enabled", false);
+pref("browser.contentblocking.report.proxy.enabled", false);
+pref("signon.firefoxRelay.feature", "disabled");
+pref("browser.newtabpage.activity-stream.default.sites", "https://www.youtube.com/,https://www.wikipedia.org/,https://github.com/,https://www.reddit.com/");
 pref("zen.updates.show-update-notification", false);
 pref("zen.live-folders.github.skip-new-pr-ui-check", true);
 // The on-device AI runtime is left out of the package.

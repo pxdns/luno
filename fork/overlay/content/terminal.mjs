@@ -8,12 +8,12 @@ const clipboard = Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIC
 const mac = navigator.platform.startsWith("Mac");
 
 const DARK = {
-  background: "#14161d", foreground: "#e6e3db", cursor: "#f4a259", cursorAccent: "#14161d", selectionBackground: "#3a4465",
+  background: "#131926", foreground: "#e6e3db", cursor: "#7db8ff", cursorAccent: "#131926", selectionBackground: "#3a4465",
   black: "#262a35", red: "#ef7d74", green: "#8fce8b", yellow: "#efc56f", blue: "#84aef5", magenta: "#c79bf2", cyan: "#73cdd0", white: "#d8d5cc",
   brightBlack: "#747b8d", brightRed: "#ff9e96", brightGreen: "#aee3aa", brightYellow: "#ffdb93", brightBlue: "#a9c7ff", brightMagenta: "#ddbcff", brightCyan: "#9be5e7", brightWhite: "#fffdf7",
 };
 const LIGHT = {
-  background: "#fbfaf7", foreground: "#23262f", cursor: "#b9591b", cursorAccent: "#fbfaf7", selectionBackground: "#d5dcf0",
+  background: "#f3f8fe", foreground: "#23262f", cursor: "#1c6fd6", cursorAccent: "#f3f8fe", selectionBackground: "#d5dcf0",
   black: "#23262f", red: "#b3302a", green: "#2c7a34", yellow: "#8a6100", blue: "#2558b8", magenta: "#8238a8", cyan: "#0f7377", white: "#6b7080",
   brightBlack: "#6b7080", brightRed: "#c9433c", brightGreen: "#2f8439", brightYellow: "#946900", brightBlue: "#2f66cf", brightMagenta: "#9447bd", brightCyan: "#147d81", brightWhite: "#23262f",
 };

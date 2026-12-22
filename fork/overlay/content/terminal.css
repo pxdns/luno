@@ -7,7 +7,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: light-dark(#fbfaf7, #14161d);
+  background: light-dark(#f3f8fe, #131926);
 }
 
 #terminal {

@@ -1,0 +1,15 @@
+
+/* ---- luno: its own look for built-in pages ---- */
+:root {
+  --color-accent-primary: light-dark(#1c6fd6, #7db8ff) !important;
+  --color-accent-primary-hover: light-dark(#165db6, #9ac8ff) !important;
+  --color-accent-primary-active: light-dark(#114c97, #b5d7ff) !important;
+  --background-color-canvas: light-dark(#f3f8fe, #131926) !important;
+  --in-content-page-background: light-dark(#f3f8fe, #131926) !important;
+  --background-color-box: light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.055)) !important;
+  --in-content-box-background: light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.055)) !important;
+  --border-radius-medium: 14px;
+  --border-radius-large: 22px;
+  --button-border-radius: 999px;
+  --focus-outline-color: light-dark(#1c6fd6, #7db8ff) !important;
+}

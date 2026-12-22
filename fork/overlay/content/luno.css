@@ -1,3 +1,262 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* The window is a quiet sky in the Space's own colour (the theme wheel sets it), and everything in it
+ * is a pane of glass floating there. Nothing moves unless you touch it. */
+
+:root {
+  --luno-glass: light-dark(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.075));
+  --luno-glass-hover: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12));
+  --luno-glass-solid: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.17));
+  --luno-edge: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.16));
+  --luno-rim: inset 0 1px 0 var(--luno-edge), inset 0 0 0 1px light-dark(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.07));
+  --luno-float: 0 1px 2px rgba(15, 35, 75, 0.07), 0 6px 16px rgba(15, 35, 75, 0.07);
+  --luno-lift: 0 2px 6px rgba(15, 35, 75, 0.08), 0 22px 56px rgba(15, 35, 75, 0.17);
+  --luno-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  --zen-big-shadow: var(--luno-lift) !important;
+  --zen-dialog-box-shadow: var(--luno-lift) !important;
+  --tab-border-radius: 12px !important;
+  --toolbarbutton-border-radius: 10px !important;
+  --arrowpanel-background: light-dark(
+    color-mix(in srgb, var(--zen-primary-color) 5%, #fbfdff),
+    color-mix(in srgb, var(--zen-primary-color) 9%, #191d27)
+  ) !important;
+  --arrowpanel-border-color: light-dark(rgba(20, 50, 100, 0.1), rgba(255, 255, 255, 0.12)) !important;
+  --arrowpanel-menuitem-border-radius: 9px !important;
+  --panel-border-radius: 16px !important;
+}
+
+/* Clouds, drawn in clear white so they take whatever colour is behind them. */
+.zen-browser-generic-background:not(.zen-toolbar-background) {
+  & > .luno-clouds {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: url("chrome://browser/content/luno/clouds.webp") center bottom / cover no-repeat;
+    opacity: 0.85;
+
+    :root[zen-should-be-dark-mode="true"] & {
+      opacity: 0.14;
+    }
+  }
+}
+
+/* The page is a pane with a bright edge. */
+:root:not([inDOMFullscreen="true"]):not([popup-window]) #tabbrowser-tabpanels .browserSidebarContainer:not(.zen-glance-overlay) {
+  --zen-transparent-browser-background: light-dark(rgba(255, 255, 255, 0.36), rgba(8, 16, 34, 0.3));
+  outline: 1px solid light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1));
+  outline-offset: -1px;
+}
+
+/* Tabs */
+.tabbrowser-tab {
+  & .tab-background {
+    transition:
+      background-color 0.22s var(--luno-ease),
+      box-shadow 0.22s var(--luno-ease) !important;
+  }
+
+  &:is([visuallyselected], [multiselected]) .tab-background {
+    background: var(--luno-glass-solid) !important;
+    box-shadow: var(--luno-rim), var(--luno-float) !important;
+  }
+
+  &:not([visuallyselected], [multiselected]):hover .tab-background {
+    background: var(--luno-glass) !important;
+    box-shadow: var(--luno-rim) !important;
+  }
+}
+
+.zen-essentials-container .tabbrowser-tab:not([visuallyselected]) .tab-background {
+  background: var(--luno-glass) !important;
+  box-shadow: var(--luno-rim) !important;
+}
+
+/* The address field, at rest in the sidebar and open in the middle of the page */
+#urlbar:not([breakout-extend]) .urlbar-background {
+  background: var(--luno-glass) !important;
+  box-shadow: var(--luno-rim), var(--luno-float) !important;
+  border-radius: 13px !important;
+}
+
+#urlbar:not([breakout-extend]):hover .urlbar-background {
+  background: var(--luno-glass-hover) !important;
+}
+
+#urlbar[breakout-extend][zen-floating-urlbar] {
+  &,
+  & .urlbar-background {
+    border-radius: 22px !important;
+  }
+
+  & .urlbar-background {
+    outline: none !important;
+    box-shadow: var(--luno-rim), var(--luno-lift) !important;
+
+    @media (not (prefers-reduced-transparency: reduce)) {
+      background: light-dark(rgba(250, 253, 255, 0.72), rgba(24, 29, 42, 0.68)) !important;
+      backdrop-filter: blur(36px) saturate(1.6) !important;
+    }
+  }
+
+  & .urlbarView-row[selected] {
+    background-color: light-dark(
+      color-mix(in srgb, var(--zen-primary-color) 22%, rgba(255, 255, 255, 0.8)),
+      color-mix(in srgb, var(--zen-primary-color) 30%, rgba(255, 255, 255, 0.1))
+    ) !important;
+
+    & *,
+    & .urlbarView-title-separator::before {
+      color: light-dark(#10203c, #f2f6ff) !important;
+    }
+  }
+
+  & .urlbarView-row,
+  & .urlbarView-row > .urlbarView-row-inner {
+    border-radius: 13px !important;
+  }
+}
+
+/* Buttons in the sidebar */
+#navigator-toolbox .toolbarbutton-1:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  background-color: var(--luno-glass) !important;
+}
+
+/* Menus: glass needs help from the system to blur what lies behind another window, so they are nearly solid. */
+menupopup,
+panel {
+  --panel-shadow: 0 2px 6px rgba(15, 35, 75, 0.1), 0 14px 34px rgba(15, 35, 75, 0.18) !important;
+}
+
+/* The animated icons of the Library button give way to luno's still ones. */
+#zen-library-button .zen-library-sprite::before {
+  animation: none !important;
+  background: url("chrome://browser/skin/zen-icons/library.svg") center / 18px no-repeat !important;
+}
+
+/* Quiet: no attention dots, no pulsing, no badges asking to be looked at. */
+#PanelUI-menu-button[badge-status] .toolbarbutton-badge {
+  display: none !important;
+}
+
+/* ---- The empty Space ---- */
+#luno-home {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  color: light-dark(rgba(16, 36, 72, 0.82), rgba(240, 246, 255, 0.9));
+  opacity: 0;
+  transition: opacity 0.35s var(--luno-ease);
+
+  :root[zen-has-empty-tab="true"] & {
+    opacity: 1;
+  }
+
+  & img {
+    width: min(250px, 30%);
+    margin-bottom: 10px;
+    filter: drop-shadow(0 22px 26px rgba(15, 35, 75, 0.2));
+  }
+
+  & time {
+    font-size: 64px;
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+
+  & p {
+    margin: 0;
+    font-size: 15px;
+    opacity: 0.72;
+  }
+}
+
+/* ---- First start ---- */
+#zen-welcome {
+  & .luno-film {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  & .luno-film-buttons {
+    position: absolute;
+    right: 22px;
+    bottom: 20px;
+    z-index: 4;
+    display: flex;
+    gap: 8px;
+
+    & button {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 9px 17px;
+      font: 500 13px system-ui;
+      color: #fff;
+      background: rgba(20, 45, 95, 0.32);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(18px);
+
+      &:hover {
+        background: rgba(20, 45, 95, 0.48);
+      }
+
+      &:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The seal rests in the middle of the picture, so the words go below it. */
+#zen-welcome-start {
+  justify-content: flex-end !important;
+  gap: 18px;
+  padding-bottom: 34px;
+
+  & #zen-welcome-title {
+    font-size: 42px !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.02em;
+    max-width: none !important;
+    transform: none !important;
+    text-shadow: 0 2px 22px rgba(8, 18, 46, 0.55);
+
+    & > span {
+      display: inline !important;
+
+      &:first-child::after {
+        content: " ";
+      }
+    }
+  }
+
+  & #zen-welcome-start-button {
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.2) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+    backdrop-filter: blur(18px);
+  }
+}
