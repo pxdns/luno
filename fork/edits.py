@@ -171,7 +171,10 @@ APP = {
          '<link rel="stylesheet" type="text/css" href="chrome://browser/content/luno/luno.css" />'),
         ('  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n',
          '  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n'
-         '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'),
+         '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'
+         '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'),
+        ('  <command id="cmd_zenCopyCurrentURL" />\n',
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n'),
         ('    <key id="key_sanitize" ',
          '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_sanitize" '),
     ],
@@ -179,7 +182,9 @@ APP = {
         ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",
          "    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),\n"
          "    cmd_lunoNewTerminal: () =>\n"
-         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openTerminal(window),'),
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openTerminal(window),\n'
+         "    cmd_lunoBreak: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openBreak(window),'),
     ],
     C + "ZenStartup.mjs": [
         ("      this.#initialized.resolve();\n",
@@ -193,6 +198,11 @@ APP = {
     l10nId: "luno-action-new-terminal",
     command: "cmd_lunoNewTerminal",
     icon: "chrome://browser/skin/zen-icons/console.svg",
+  },
+  {
+    l10nId: "luno-action-break",
+    command: "cmd_lunoBreak",
+    icon: "chrome://browser/skin/zen-icons/selectable/leaf.svg",
   },
   {
     l10nId: "zen-action-open-private-window",
@@ -356,5 +366,5 @@ BINARY = [
 
 # Not needed at run time, or belongs to a service luno does not use.
 REMOVE = ["updater", "updater.exe", "updater.ini", "updater.app", "update-settings.ini", "icons/updater.png", "pingsender",
-          "pingsender.exe", "precomplete", "removed-files", "libonnxruntime.so", "libonnxruntime.dylib",
+          "pingsender.exe", "precomplete", "removed-files", "libonnxruntime.so", "libonnxruntime.dylib", "libmozinference.so", "libmozinference.dylib", "mozinference.dll",
           "onnxruntime.dll", "application.ini"]

@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const url = process.argv[2], work = process.env.WORK || "/tmp";
-const TTF = path.join(__dirname, "../../site/assets/ArchivoBlack-Regular.ttf");
+const TTF = path.join(__dirname, "ArchivoBlack-Regular.ttf");
 let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
 
 function png(w, h, rgb) {

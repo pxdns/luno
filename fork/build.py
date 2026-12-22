@@ -13,6 +13,7 @@ import argparse
 import base64
 import concurrent.futures
 import hashlib
+import io
 import json
 import os
 import re
@@ -24,6 +25,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from PIL import Image  # pip: pillow
+
 import edits  # noqa: E402
 import omnijar  # noqa: E402
 
@@ -74,7 +77,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\n"
         if new != text:
             files[name] = new.encode()
 
@@ -83,6 +86,16 @@ def put_folder(files, source, target):
     for name in sorted(os.listdir(source)):
         with open(os.path.join(source, name), "rb") as f:
             files[target + name] = f.read()
+
+
+def shrink_pictures(files):
+    """Large PNGs as WebP under the same names: the engine looks at the content, not the name."""
+    for name, body in files.items():
+        if name.endswith(".png") and len(body) > 30_000 and body.startswith(b"\x89PNG"):
+            small = io.BytesIO()
+            Image.open(io.BytesIO(body)).convert("RGBA").save(small, "WEBP", quality=88, method=6)
+            if small.tell() < len(body) * .8:
+                files[name] = small.getvalue()
 
 
 def replace_art(files, where):
@@ -148,6 +161,7 @@ def change_app(files):
     put_folder(files, os.path.join(HERE, "brand", "app"), branding)
     files.pop(branding + "plain.svg")
     del files["chrome/browser/content/browser/zen-videos/welcome-background.mp4"]
+    shrink_pictures(files)
 
 
 def change_engine(files):

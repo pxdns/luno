@@ -1,22 +1,43 @@
-{
-  // Choosing a Space swaps the picture and gives the whole page that Space's colour.
-  const pick = document.getElementById("pick"), view = document.getElementById("view"), tabs = [...pick.children];
-  const go = (b, focus) => {
-    const s = b.dataset.s;
-    for (const t of tabs) { t.setAttribute("aria-selected", String(t === b)); t.tabIndex = t === b ? 0 : -1; }
-    for (const i of view.children) i.hidden = i.dataset.s !== s;
-    view.setAttribute("aria-labelledby", b.id); document.body.dataset.space = s;
-    if (focus) b.focus();
-  };
-  pick.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(b); });
-  pick.addEventListener("keydown", (e) => {
-    const i = tabs.indexOf(document.activeElement), n = tabs.length;
-    const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
-    if (to !== undefined) { e.preventDefault(); go(tabs[to], true); }
-  });
-  const said = document.getElementById("copied"), cmds = document.getElementById("cmds");
-  document.getElementById("copy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(cmds.textContent); said.textContent = "Copied."; }
-    catch { getSelection().selectAllChildren(cmds); said.textContent = "Couldn't copy, so the commands are selected for you."; }
-  });
+// Turns the scroll position into numbers the stylesheet animates with. Without this script the
+// page is simply a page: every picture and every word is there.
+const root = document.documentElement;
+const scenes = [...document.querySelectorAll("[data-scene]")];
+const late = document.querySelector(".late");
+const spaces = document.querySelector(".spaces");
+const pictures = [...spaces.querySelectorAll(".stack img")];
+const names = [...spaces.querySelectorAll(".names li")];
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ease = (v) => v * v * (3 - 2 * v);
+
+/** How far a scene has been scrolled: 0 when it reaches the top, 1 when its end reaches the bottom. */
+function progress(scene) {
+  const box = scene.getBoundingClientRect(), extra = box.height - innerHeight;
+  return extra > 40 ? clamp(-box.top / extra) : clamp((innerHeight - box.top) / (innerHeight + box.height));
 }
+
+let queued = false;
+function draw() {
+  queued = false;
+  for (const scene of scenes) {
+    const box = scene.getBoundingClientRect();
+    if (box.bottom > -innerHeight && box.top < innerHeight * 2) {
+      const p = scene.classList.contains("hero") ? clamp(-box.top / box.height) : progress(scene);
+      scene.style.setProperty("--p", p.toFixed(4));
+    }
+  }
+  const at = progress(spaces) * (pictures.length - 0.4);
+  pictures.forEach((picture, i) => picture.style.setProperty("--on", i ? ease(clamp((at - i + 0.35) / 0.45)).toFixed(4) : 1));
+  const now = Math.min(names.length - 1, Math.max(0, Math.floor(at + 0.13)));
+  names.forEach((name, i) => name.classList.toggle("now", i == now));
+
+  const night = ease(clamp((progress(late) - 0.22) / 0.5));
+  root.style.setProperty("--night", night.toFixed(4));
+  root.style.setProperty("--page", clamp(scrollY / (root.scrollHeight - innerHeight)).toFixed(4));
+  root.classList.toggle("night-now", night > 0.5);
+}
+
+const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+addEventListener("scroll", queue, { passive: true });
+addEventListener("resize", queue);
+draw();

@@ -200,6 +200,30 @@ class Luno(unittest.TestCase):
             size = self.js("const i = new Image(); i.src = 'chrome://browser/content/luno/' + args[0]; await i.decode(); return i.naturalWidth", picture)
             self.assertGreater(size, 100, picture)
 
+    def test_terminal_command(self):
+        self.js("document.getElementById('cmd_lunoNewTerminal').doCommand()")
+        self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:terminal'"))
+        self.js("gBrowser.removeTab(gBrowser.selectedTab)")
+
+    def test_break(self):
+        self.js("document.getElementById('cmd_lunoBreak').doCommand()")
+        inside = "const page = gBrowser.selectedBrowser.contentDocument; "
+        self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:break' && !!gBrowser.selectedBrowser.contentDocument?.querySelector('#sounds button')"))
+        self.assertEqual(self.js("return gURLBar.value"), "luno://break")
+        self.js(inside + "page.querySelector('#start').click()")
+        # Needs a sound output; a virtual one (pulseaudio with module-null-sink) is enough.
+        works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 800)); return c.state == 'running'")
+        if not works:
+            print("\nno sound output here: the break sounds were not checked")
+        for sound in ("music", "rain", "waves", "wind") if works else ():
+            with self.subTest(sound):
+                self.js(inside + "page.querySelector(`#sounds [data-value=${args[0]}]`).click()", sound)
+                self.assertTrue(self.until("return gBrowser.selectedTab.soundPlaying"))
+        self.assertEqual(self.js(inside + "return [page.querySelector('#start').textContent, /^\\d:\\d\\d$/.test(page.querySelector('#left').textContent)]"), ["Stop", True])
+        self.js(inside + "page.querySelector('#start').click()")
+        self.assertEqual(self.js(inside + "return page.querySelector('#say').textContent"), "Take a break")
+        self.js("gBrowser.removeTab(gBrowser.selectedTab)")
+
     def test_version(self):
         out = subprocess.run([LUNO, "--version"], capture_output=True, text=True, timeout=20).stdout
         self.assertIn("luno", out)

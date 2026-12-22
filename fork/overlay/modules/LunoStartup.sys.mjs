@@ -8,19 +8,27 @@ ChromeUtils.defineESModuleGetters(lazy, {
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
 
-const TERMINAL_PAGE = "chrome://browser/content/luno/terminal.xhtml";
+/** luno's own pages: luno://terminal and luno://break. */
+const PAGES = {
+  terminal: { file: "terminal.xhtml", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a01}" },
+  break: { file: "break.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a02}" },
+};
 
-/** luno://terminal. Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to it. */
-class TerminalPage {
+/** Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to these. */
+class Page {
+  constructor(file) {
+    this.address = "chrome://browser/content/luno/" + file;
+  }
+
   QueryInterface = ChromeUtils.generateQI(["nsIAboutModule"]);
   newChannel(_uri, loadInfo) {
-    return Services.io.newChannelFromURIWithLoadInfo(Services.io.newURI(TERMINAL_PAGE), loadInfo);
+    return Services.io.newChannelFromURIWithLoadInfo(Services.io.newURI(this.address), loadInfo);
   }
   getURIFlags() {
     return Ci.nsIAboutModule.ALLOW_SCRIPT | Ci.nsIAboutModule.IS_SECURE_CHROME_UI;
   }
   getChromeURI() {
-    return Services.io.newURI(TERMINAL_PAGE);
+    return Services.io.newURI(this.address);
   }
 }
 
@@ -33,12 +41,12 @@ export const LunoStartup = {
       return;
     }
     registered = true;
-    Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(
-      Components.ID("{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a01}"),
-      "luno terminal",
-      "@mozilla.org/network/protocol/about;1?what=terminal",
-      { createInstance: iid => new TerminalPage().QueryInterface(iid) }
-    );
+    const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
+    for (const [name, { file, id }] of Object.entries(PAGES)) {
+      registrar.registerFactory(Components.ID(id), `luno ${name}`, `@mozilla.org/network/protocol/about;1?what=${name}`, {
+        createInstance: iid => new Page(file).QueryInterface(iid),
+      });
+    }
   },
 
   /** Runs for every browser window once it is usable. */
@@ -59,9 +67,9 @@ export const LunoStartup = {
     const home = make("div", { id: "luno-home" });
     const clock = make("time");
     const day = make("p");
-    home.append(
-      clock, day, this.darkChoice(window, home, make)
-    );
+    const rest = make("button", { className: "luno-rest", textContent: "Take a break" });
+    rest.addEventListener("click", () => this.openBreak(window));
+    home.append(clock, day, rest, this.darkChoice(window, home, make));
     document.getElementById("tabbrowser-tabbox").append(home);
     const tick = () => {
       const now = new Date();
@@ -96,6 +104,11 @@ export const LunoStartup = {
     window.addEventListener("unload", () => Services.prefs.removeObserver(PREF, update), { once: true });
     update();
     return group;
+  },
+
+  /** One break is enough, so an open one is shown again. */
+  openBreak(window) {
+    window.switchToTabHavingURI("about:break", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
   },
 
   openTerminal(window) {

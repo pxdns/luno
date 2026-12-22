@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Privacy · luno</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="What luno keeps on your computer and every service it connects to.">
+<link rel="icon" href="assets/luno-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="front.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="sky" aria-hidden="true"><div class="day"></div></div>
+<header><a class="mark" href="index.html"><img src="assets/luno-mark.svg" alt="" width="32" height="32">luno</a><a class="btn small" href="index.html#get">Get luno</a></header>
+<main id="main" class="text">
+<h1>Privacy</h1>
+<p>luno has no accounts of its own and no servers that collect anything about you. Your history, bookmarks, passwords, tabs and settings are kept on your computer. This page lists every service the browser itself contacts.</p>
+<p>Last changed on 22 December 2026.</p>
+<h2>Off in luno</h2>
+<ul>
+<li>Usage statistics, studies and automatic crash reports</li>
+<li>Search suggestions while you type, until you turn them on in Settings</li>
+<li>Looking up your location over the network</li>
+<li>Google Safe Browsing. luno does not check sites against Google's list of dangerous pages, so take care with links you don't trust.</li>
+</ul>
+<h2>What luno connects to by itself</h2>
+<ul>
+<li><strong>GitHub</strong>, once a day, to see if there is a newer luno. The request carries no identifier. Turn it off with <code>luno.updates.check</code> in <code>luno://config</code>.</li>
+<li><strong>Mozilla</strong>, for security data such as blocked certificates and harmful extensions, for the parts that play protected or H.264 video (Cisco provides the second), for extension updates, and for web push messages if you allow a site to send them.</li>
+<li><strong>The Chrome Web Store</strong>, for updates, only if you have installed extensions from it.</li>
+<li><strong>The makers of uBlock Origin's filter lists</strong>, to keep blocking up to date.</li>
+</ul>
+<p>As with any connection, these services see your IP address. Their own privacy policies apply.</p>
+<h2>What happens when you use it</h2>
+<ul>
+<li>Websites you visit receive what any browser sends them.</li>
+<li>What you search for goes to the search engine you have chosen.</li>
+<li>If you sign in to sync, it uses a Mozilla account and Mozilla's servers, under Mozilla's privacy policy.</li>
+<li>Extensions can see what you allow them to see. Check the permissions before you add one.</li>
+<li>The terminal and the break page run on your computer and send nothing by themselves.</li>
+</ul>
+<h2>This website</h2>
+<p>These pages have no cookies, no analytics and nothing loaded from other companies. The site is hosted by Vercel, which handles visitors' IP addresses to deliver it. Downloads and source code are on GitHub.</p>
+<h2>Questions</h2>
+<p>Ask in the <a href="https://github.com/pxdns/luno/issues">luno project on GitHub</a>. Issues there are public, so leave out anything private.</p>
+</main>
+<footer>
+  <nav aria-label="Footer"><a href="legal.html">Licences</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/pxdns/luno">Source code</a></nav>
+  <p>luno is an independent browser, based on Zen Browser and Mozilla Firefox. It is not made, endorsed or supported by either project.</p>
+</footer>
+</body>
+</html>

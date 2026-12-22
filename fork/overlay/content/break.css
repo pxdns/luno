@@ -1,0 +1,183 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  font: 15px/1.4 system-ui;
+  color: #0f2347;
+  background: #a9d0f5;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: url("chrome://browser/content/luno/sky-day.jpg") 47.8% 35% / cover no-repeat;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    color: #f3f7ff;
+    background: #0a1226;
+
+    &::before {
+      background-image: url("chrome://browser/content/luno/sky-night.jpg");
+    }
+  }
+}
+
+/* The sky comes closer and moves away again, too slowly to notice. */
+@media (prefers-reduced-motion: no-preference) {
+  body.running::before {
+    animation: drift 90s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: scale(1.07);
+  }
+}
+
+main {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4vh;
+  padding-bottom: 28px;
+}
+
+#breath {
+  position: relative;
+  width: min(34vh, 300px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.24));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    0 0 70px rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(22px);
+  transform: scale(0.72);
+
+  @media (prefers-color-scheme: dark) {
+    background: radial-gradient(circle, rgba(120, 150, 220, 0.34), rgba(80, 110, 190, 0.18));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 0 80px rgba(150, 180, 255, 0.22);
+  }
+}
+
+.words {
+  position: relative;
+
+  & p {
+    margin: 0;
+  }
+}
+
+#say {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+#left {
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  color: #fff;
+  transition: opacity 0.8s;
+
+  .running & {
+    opacity: 0.45;
+
+    &:is(:hover, :focus-within) {
+      opacity: 1;
+    }
+  }
+}
+
+.set,
+.volume,
+#start {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 38px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(12, 28, 66, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px);
+}
+
+.volume {
+  gap: 10px;
+  padding-inline: 16px;
+  font-size: 13px;
+
+  & input {
+    width: 90px;
+    accent-color: #fff;
+  }
+}
+
+button {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: 500 13px system-ui;
+  color: inherit;
+  background: transparent;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  &[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+  }
+}
+
+#start {
+  padding: 9px 24px;
+  color: #0f2347;
+  background: rgba(255, 255, 255, 0.92);
+
+  &:hover {
+    background: #fff;
+  }
+}

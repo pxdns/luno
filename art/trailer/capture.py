@@ -70,18 +70,23 @@ threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 80), Pages
 
 def shot(name, wait=1.0):
     time.sleep(wait)
+    # The example pages have no certificate; the address field would say http:// before each name.
+    b.js("if (gURLBar.value.startsWith('http://') && !gURLBar.focused) gURLBar.inputField.value = gURLBar.value.replace(/^http:..|\\/$/g, '')")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "x11grab", "-draw_mouse", "0", "-video_size", "2880x1800", "-i", os.environ["DISPLAY"], "-frames:v", "1", os.path.join(out, name + ".png")], check=True)
     print(name, flush=True)
 
 
 def session(dark):
+    # A pleasant time of day on the clock: a little after ten, in the morning or at night.
+    ahead = ((22 if dark else 10) - time.gmtime().tm_hour + 12) % 24 - 12
+    os.environ["TZ"] = f"luno{-ahead:+d}"
     os.environ["HOME"] = tempfile.mkdtemp(prefix="luno-capture-")
     with open(os.path.join(os.environ["HOME"], ".bashrc"), "w") as f:
         f.write("PS1='~ \\$ '\n")
     b = Browser(os.path.join(ROOT, "fork", "out", "luno", "luno"), size=(1440, 900), prefs={
         "zen.welcome-screen.seen": True, "ui.systemUsesDarkTheme": dark, "layout.css.devPixelsPerPx": "2", "zen.view.grey-out-inactive-windows": False,
         "network.dns.localDomains": ",".join(p + ".example" for p in PAGES), "network.proxy.type": 0, "dom.security.https_first": False,
-        "browser.search.suggest.enabled": False})
+        "browser.search.suggest.enabled": False, "browser.urlbar.trimHttps": False})
     b.js("""gNavToolbox.setAttribute("width", "236"); gNavToolbox.style.width = "236px"; document.documentElement.style.setProperty("--zen-sidebar-width", "236px")""")
     # Automation shows a robot in the address field; people never see it.
     b.js("document.getElementById('remote-control-box').style.display = 'none'")
@@ -114,6 +119,14 @@ def spaces(b):
 b = session(0)
 try:
     shot("newtab-day", 2)
+    b.js("document.getElementById('cmd_lunoBreak').doCommand()")
+    time.sleep(1.5)
+    b.js("gBrowser.selectedBrowser.contentDocument.getElementById('start').click()")
+    shot("break", 3.4)
+    b.js("gBrowser.selectedBrowser.contentDocument.getElementById('start').click(); gBrowser.removeTab(gBrowser.selectedTab)")
+    b.js("PanelMultiView.openPopup(gZenThemePicker.panel, gZenThemePicker.toolbox, { position: 'topright topleft', x: -10, y: 0 })")
+    shot("colours", 1.5)
+    b.js("gZenThemePicker.panel.hidePopup()")
     ids = spaces(b)
     first = {name: tabs[0][1] for name, _, tabs in SPACES}
     for (name, _, _), i in zip(SPACES, ids):

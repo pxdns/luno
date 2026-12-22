@@ -2,157 +2,150 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>luno browser</title>
-<meta name="claude:search" content="Website for luno, an open-source desktop browser that keeps tabs in separate Spaces. Switch between four example Spaces to see the real interface change, read what the browser does with tabs, check measured start-up time and memory, and copy the commands to build it. Bold colour field that changes with each Space, white below.">
+<title>luno, the calm browser</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="luno is a simple, open-source browser that keeps your tabs in Spaces: one for work, one for home, one for anything else.">
-<meta property="og:title" content="luno browser">
-<meta property="og:description" content="A simple browser that keeps your tabs in Spaces.">
-<link rel="icon" href="assets/luno-mark-dark.svg" type="image/svg+xml">
+<meta name="description" content="luno is a calm, open-source browser with Spaces for your tabs, uBlock Origin built in, Chrome extensions and a terminal.">
+<meta property="og:title" content="luno, the calm browser">
+<meta property="og:description" content="Spaces for your tabs. Ads blocked from the start. A quiet place to browse.">
+<meta property="og:image" content="https://thebrowserluno.vercel.app/assets/app/newtab-day.webp">
+<meta name="theme-color" content="#5cacf6">
+<link rel="icon" href="assets/luno-mark.svg" type="image/svg+xml">
 <link rel="preload" href="assets/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/sky/sky-day.webp" as="image">
 <link rel="stylesheet" href="front.css">
+<script>document.documentElement.classList.add("js")</script>
 </head>
-<body data-space="home">
+<body>
 <a class="skip" href="#main">Skip to content</a>
 
-<div class="top">
-  <header class="wrap">
-    <a class="mark" href="#main"><img src="assets/luno-mark-dark.svg" alt="" width="34" height="34">luno</a>
-    <nav aria-label="Main"><a href="#spaces">Spaces</a><a href="#tabs">Tabs</a><a href="#efficient">Efficiency</a><a href="#today">What works</a></nav>
-    <a class="btn" href="#get">Get luno</a>
-  </header>
-
-  <main id="main" class="wrap hero">
-    <div class="pitch">
-      <h1>A simple browser that keeps your tabs in Spaces.</h1>
-      <div>
-        <p>Give work, home and everything else a Space of its own. Open one and you see only the tabs that belong there.</p>
-        <p class="early">Early version: websites open as text for now. <a class="nw" href="#today">What works today</a></p>
-      </div>
-    </div>
-    <div class="pick" role="tablist" aria-label="Try a Space" id="pick">
-      <button type="button" role="tab" id="t-home" data-s="home" aria-controls="view" aria-selected="true">Home</button>
-      <button type="button" role="tab" id="t-work" data-s="work" aria-controls="view" aria-selected="false" tabindex="-1">Work</button>
-      <button type="button" role="tab" id="t-study" data-s="study" aria-controls="view" aria-selected="false" tabindex="-1">Study</button>
-      <button type="button" role="tab" id="t-play" data-s="play" aria-controls="view" aria-selected="false" tabindex="-1">Play</button>
-    </div>
-  </main>
-  <div class="wrap view" id="view" role="tabpanel" aria-labelledby="t-home">
-    <img data-s="home" src="assets/front/space-home.jpg" width="2000" height="1250" alt="luno with the Home Space open: recipes in a folder, a few tabs, and a frozen waterfall as wallpaper" fetchpriority="high">
-    <img data-s="work" src="assets/front/space-work.jpg" width="2000" height="1250" alt="luno with the Work Space open: specs in a folder, plans and policies as tabs, and a red cabin by a fjord as wallpaper" hidden>
-    <img data-s="study" src="assets/front/space-study.jpg" width="2000" height="1250" alt="luno with the Study Space open: essay sources in a folder, lecture tabs, and a mountain lake as wallpaper" hidden>
-    <img data-s="play" src="assets/front/space-play.jpg" width="2000" height="1250" alt="luno with the Play Space open: films in a folder, hobby tabs, and a stony lake shore as wallpaper" hidden>
-  </div>
+<div class="sky" aria-hidden="true">
+  <div class="day"></div>
+  <div class="dusk"></div>
+  <div class="night"></div>
 </div>
 
-<section id="spaces" class="wrap">
-  <div class="head">
-    <h2>One Space for each part of your day</h2>
-    <p>Every tab lives in exactly one Space. Switch Space and the whole sidebar changes with it, so thirty open tabs never sit in one long row.</p>
-  </div>
-  <div class="sides" tabindex="0" role="group" aria-label="The sidebar in four Spaces">
-    <figure class="home"><img src="assets/front/side-home.jpg" width="568" height="848" loading="lazy" alt="Home sidebar: pinned shopping list and calendar, a Recipes folder, three tabs"></figure>
-    <figure class="work"><img src="assets/front/side-work.jpg" width="568" height="848" loading="lazy" alt="Work sidebar: pinned team notes and release checklist, a Specs folder, three tabs"></figure>
-    <figure class="study"><img src="assets/front/side-study.jpg" width="568" height="848" loading="lazy" alt="Study sidebar: pinned course outline, an Essay sources folder, four tabs"></figure>
-    <figure class="play"><img src="assets/front/side-play.jpg" width="568" height="848" loading="lazy" alt="Play sidebar: pinned puzzle, a Films to watch folder, three tabs"></figure>
-  </div>
-  <dl class="facts">
-    <div><dt>Recognise it at a glance</dt><dd>Each Space has its own name, colour, icon and wallpaper.</dd></div>
-    <div><dt>Pick up where you left off</dt><dd>luno saves after every change and brings every Space back when you open it again.</dd></div>
-    <div><dt>Put one away</dt><dd>Archive a Space when a project ends. Restore it later with its tabs still in it.</dd></div>
-  </dl>
-</section>
+<header>
+  <a class="mark" href="#main"><img src="assets/luno-mark.svg" alt="" width="32" height="32">luno</a>
+  <nav aria-label="Main"><a href="#spaces">Spaces</a><a href="#quiet">Ad blocking</a><a href="#break">Take a break</a><a href="#features">Everything in it</a></nav>
+  <a class="btn small" href="#get">Get luno</a>
+</header>
 
-<section id="tabs" class="wrap">
-  <div class="head">
-    <h2>Less time looking for tabs</h2>
-    <p>Tabs run down the side, where there is room to read their names. The rest is a handful of tools that behave the way you expect.</p>
-  </div>
-  <div class="duo">
-    <figure>
-      <div class="shot"><img src="assets/front/split.jpg" width="2000" height="1163" loading="lazy" alt="Two pages side by side in the Work Space"></div>
-      <figcaption><h3>Two pages, side by side</h3><p>Split the window with one button. Good for writing in one page while reading another.</p></figcaption>
-    </figure>
-    <figure>
-      <div class="shot"><img src="assets/front/search.jpg" width="1360" height="960" loading="lazy" alt="Search box listing matching tabs from several Spaces, and commands"></div>
-      <figcaption><h3>Find anything from one box</h3><p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> and type a few letters. It looks through open tabs in every Space, your history and luno's own commands.</p></figcaption>
-    </figure>
-  </div>
-  <dl class="facts four">
-    <div><dt>Pin</dt><dd>Keep the pages you open daily at the top of a Space.</dd></div>
-    <div><dt>Folder</dt><dd>Drag related tabs together, then close the folder.</dd></div>
-    <div><dt>Sleep</dt><dd>Set aside one tab, or all the others, without closing them.</dd></div>
-    <div><dt>Reopen</dt><dd>Closed the wrong one? One button brings it back.</dd></div>
-  </dl>
-</section>
-
-<section id="efficient" class="fill">
-  <div class="wrap">
-    <div class="head">
-      <h2>Small, and quick to start</h2>
-      <p>luno's core is written in Rust and does its work in a single small process. No account, and no luno server to talk to.</p>
+<main id="main">
+  <section class="hero" data-scene>
+    <div class="swim">
+      <img class="seal" src="assets/sky/seal-day.webp" width="1300" height="1300" alt="luno's white seal swimming through the clouds" fetchpriority="high">
+      <img class="cloud a" src="assets/sky/cloud.webp" alt=""><img class="cloud b" src="assets/sky/cloud.webp" alt=""><img class="cloud c" src="assets/sky/cloud.webp" alt="">
     </div>
-    <dl class="nums">
-      <div><dt>for the core to start</dt><dd>2 ms</dd></div>
-      <div><dt>of memory for the core at rest</dt><dd>3.6 MB</dd></div>
-      <div><dt>to download, wallpapers included</dt><dd>15 MB</dd></div>
+    <div class="words">
+      <h1>The calm browser.</h1>
+      <p>Your tabs in Spaces. Ads gone from the start. Nothing asking for your attention.</p>
+      <a class="btn" href="#get">Get luno</a>
+    </div>
+  </section>
+
+  <section class="rise" data-scene>
+    <div class="pin">
+      <h2>Every new tab opens on the sky.</h2>
+      <div class="window"><img src="assets/app/newtab-day.webp" width="2000" height="1250" alt="A new tab in luno: the seal among white clouds, with the time, the date and a button to take a break"></div>
+    </div>
+  </section>
+
+  <section class="spaces" id="spaces" data-scene>
+    <div class="pin">
+      <h2>Every part of life. Its own Space.</h2>
+      <div class="window stack">
+        <img src="assets/app/space-home.webp" width="2000" height="1250" loading="lazy" alt="The Home Space, in sky blue">
+        <img src="assets/app/space-travel.webp" width="2000" height="1250" loading="lazy" alt="The Travel Space, in sunset orange, with its own tabs">
+        <img src="assets/app/space-study.webp" width="2000" height="1250" loading="lazy" alt="The Study Space, in sea green, with its own tabs">
+        <img src="assets/app/space-weekend.webp" width="2000" height="1250" loading="lazy" alt="The Weekend Space, in violet, with its own tabs">
+      </div>
+      <ol class="names" aria-hidden="true"><li>Home</li><li>Travel</li><li>Study</li><li>Weekend</li></ol>
+      <p>Each one has its own tabs and its own colour. Pick any colour you like on the wheel.</p>
+    </div>
+  </section>
+
+  <section class="close" data-scene>
+    <h2>Type. You're there.</h2>
+    <p>One box finds your open tabs, your history and the web.</p>
+    <div class="window crop"><img src="assets/app/search.webp" width="2000" height="1250" loading="lazy" alt="Typing “lakes” into luno's floating search box, which offers a web search and an open tab"></div>
+  </section>
+
+  <section class="plain" id="quiet" data-scene>
+    <h2>Ads, stopped at the door.</h2>
+    <p>uBlock Origin is already inside, unchanged and switched on the first time you open luno.</p>
+  </section>
+
+  <section class="pair">
+    <article data-scene>
+      <div class="window"><img src="assets/app/terminal.webp" width="2000" height="1250" loading="lazy" alt="A terminal open as a tab in luno's sidebar, at luno://terminal"></div>
+      <h3>A terminal, in a tab.</h3>
+      <p>A real shell, right beside your pages. Press <kbd>Ctrl</kbd> <kbd>`</kbd>.</p>
+    </article>
+    <article data-scene>
+      <div class="window wheel"><img src="assets/app/colours.webp" width="2000" height="1250" loading="lazy" alt="luno's colour wheel open over a new tab"></div>
+      <h3>Any colour you want.</h3>
+      <p>Turn the wheel and the whole window follows, glass and all.</p>
+    </article>
+  </section>
+
+  <section class="breath" id="break" data-scene>
+    <div class="ring" aria-hidden="true"></div>
+    <div class="words">
+      <h2>Take a break.</h2>
+      <p>Soft music, rain, waves or wind, and a slow breath to follow. It lives at <code>luno://break</code>.</p>
+    </div>
+  </section>
+
+  <section class="late" data-scene>
+    <div class="pin">
+      <h2>When it gets late, the sky knows.</h2>
+      <div class="window stack">
+        <img src="assets/app/newtab-day.webp" width="2000" height="1250" loading="lazy" alt="">
+        <img src="assets/app/newtab-night.webp" width="2000" height="1250" loading="lazy" alt="The same new tab in dark mode: a starry sky, and the seal curled around the moon">
+      </div>
+      <p>In dark mode, keep the sky bright, dim it, or let the stars out.</p>
+    </div>
+  </section>
+
+  <section class="extensions" data-scene>
+    <h2>Bring your extensions.</h2>
+    <p>Install from the Chrome Web Store or from Firefox Add-ons. Most Chrome extensions work. Some that lean on Google's own services may not.</p>
+  </section>
+
+  <section class="all" id="features" data-scene>
+    <h2>All of this is already in it.</h2>
+    <dl>
+      <div><dt>Spaces</dt><dd>Tabs, folders and pins, sorted by part of your life.</dd></div>
+      <div><dt>Split view</dt><dd>Two or more pages side by side.</dd></div>
+      <div><dt>Glance</dt><dd>Open a link in a floating window, then keep it or let it go.</dd></div>
+      <div><dt>Compact mode</dt><dd>Hide the sidebar. It slides back when you need it.</dd></div>
+      <div><dt>Ad blocking</dt><dd>uBlock Origin, switched on from the start.</dd></div>
+      <div><dt>Chrome extensions</dt><dd>Added from the Chrome Web Store.</dd></div>
+      <div><dt>Terminal</dt><dd>A real shell in a tab.</dd></div>
+      <div><dt>Take a break</dt><dd>Music, rain, waves and a slow breath.</dd></div>
+      <div><dt>Living sky</dt><dd>Bright, dimmed or full of stars.</dd></div>
+      <div><dt>Colour wheel</dt><dd>A colour for every Space.</dd></div>
+      <div><dt>Music controls</dt><dd>Play, pause and skip from the sidebar, whichever tab is playing.</dd></div>
+      <div><dt>Picture in picture</dt><dd>Keep a video on top while you do something else.</dd></div>
+      <div><dt>Reader view</dt><dd>Just the words, without the clutter.</dd></div>
+      <div><dt>PDF tools</dt><dd>Read, sign and write on PDFs.</dd></div>
+      <div><dt>Passwords</dt><dd>Saved on your computer and filled in for you.</dd></div>
+      <div><dt>Private windows</dt><dd>Forget everything when you close them.</dd></div>
     </dl>
-    <p class="how">Measured on 64-bit Linux with a release build and an empty profile; start-up is the middle of 20 runs. The window is drawn by your system's own web view, which takes extra time and memory that these figures leave out.</p>
-    <h3>Hands on the keyboard</h3>
-    <ul class="keys">
-      <li><span><kbd>Ctrl</kbd> <kbd>1</kbd> to <kbd>9</kbd></span>Go to a Space</li>
-      <li><span><kbd>Ctrl</kbd> <kbd>K</kbd></span>Search everything</li>
-      <li><span><kbd>Ctrl</kbd> <kbd>T</kbd></span>New tab</li>
-      <li><span><kbd>Ctrl</kbd> <kbd>W</kbd></span>Close tab</li>
-      <li><span><kbd>Ctrl</kbd> <kbd>B</kbd></span>Hide the sidebar</li>
-      <li><span><kbd>Ctrl</kbd> <kbd>D</kbd></span>Bookmark a page</li>
-    </ul>
-    <p class="how">On a Mac, use <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>.</p>
-  </div>
-</section>
+  </section>
 
-<section id="today" class="wrap">
-  <div class="head">
-    <h2>What works today</h2>
-    <p>luno is not ready to replace your browser yet. It has its own web engine rather than a copy of Chrome's, and that engine is still being written.</p>
-  </div>
-  <div class="state">
-    <div><h3>Ready to try</h3><ul>
-      <li>Spaces, folders, pins, split view and search</li>
-      <li>Themes, wallpapers and your own fonts</li>
-      <li>Downloads you can pause, kept separately for each Space</li>
-      <li>Bookmarks imported from Chrome, Edge or Brave</li>
-      <li>Web pages and local files, shown as text</li></ul></div>
-    <div><h3>Still to come</h3><ul>
-      <li>Full websites, with images, styling and JavaScript</li>
-      <li>Ad and tracker blocking on live pages</li>
-      <li>Memory given back by sleeping tabs</li>
-      <li>Extensions and sync</li>
-      <li>Signed installers for Mac and Windows</li></ul></div>
-  </div>
-  <p class="more"><a href="details.html">Read the technical details</a></p>
-</section>
+  <section class="get" id="get" data-scene>
+    <img class="seal" src="assets/sky/seal-night.webp" width="1300" height="1300" loading="lazy" alt="The seal asleep around the moon">
+    <h2>Free, and open source.</h2>
+    <p>luno runs on Linux today, and you can build it yourself from the source. Ready-made downloads for Linux, Mac and Windows are on the way.</p>
+    <a class="btn" href="https://github.com/pxdns/luno">See luno on GitHub</a>
+  </section>
+</main>
 
-<section id="get" class="fill">
-  <div class="wrap get">
-    <div>
-      <h2>Get luno</h2>
-      <p>There is no installer to download yet. You can build luno from its source, which is free and open under the MIT licence.</p>
-      <p>The build is tested on Linux, Mac and Windows. The app's own windows have so far only been tried on Linux, where you also need the <code>libwebkit2gtk-4.1-dev</code> package.</p>
-      <a class="btn" href="https://github.com/pxdns/luno">See the source on GitHub</a>
-    </div>
-    <div class="code">
-      <div><span>Terminal</span><button type="button" id="copy">Copy</button></div>
-      <pre id="cmds" tabindex="0">git clone https://github.com/pxdns/luno
-cd luno
-./scripts/setup
-./scripts/run-desktop</pre>
-      <p id="copied" role="status"></p>
-    </div>
-  </div>
-</section>
-
-<footer class="wrap"><span class="mark"><img src="assets/luno-mark-dark.svg" alt="" width="28" height="28">luno</span><nav aria-label="Footer"><a href="details.html">Technical details</a><a href="https://github.com/pxdns/luno">GitHub</a><a href="https://github.com/pxdns/luno/blob/main/SECURITY.md">Report a security problem</a></nav><p>The Spaces and pages in the pictures are examples. The browser in them is luno itself.</p></footer>
+<footer>
+  <nav aria-label="Footer"><a href="legal.html">Licences</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/pxdns/luno">Source code</a></nav>
+  <p>luno is an independent browser, based on Zen Browser and Mozilla Firefox. It is not made, endorsed or supported by either project. The pages in the pictures are examples; the browser is luno itself.</p>
+</footer>
 <script src="front.js"></script>
 </body>
 </html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Take a break</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/selectable/leaf.svg">
+  <link rel="stylesheet" href="chrome://browser/content/luno/break.css">
+  <script type="module" src="chrome://browser/content/luno/break.mjs"></script>
+</head>
+<body>
+  <main>
+    <div id="breath">
+      <div class="ring" aria-hidden="true"></div>
+      <div class="words"><p id="say" aria-live="polite">Take a break</p><p id="left"></p></div>
+    </div>
+    <div class="bar">
+      <div class="set" role="group" aria-label="Sound" id="sounds"></div>
+      <div class="set" role="group" aria-label="How long" id="minutes"></div>
+      <label class="volume">Volume <input type="range" id="volume" min="0" max="100"></label>
+      <button type="button" id="start">Start</button>
+    </div>
+  </main>
+</body>
+</html>

@@ -196,6 +196,32 @@ panel {
     text-shadow: 0 0 16px rgba(255, 255, 255, 0.8);
   }
 
+  & .luno-rest {
+    appearance: none;
+    margin-top: 16px;
+    border: none;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font: 500 13px system-ui;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.42);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.3), var(--luno-float);
+    backdrop-filter: blur(20px) saturate(1.4);
+
+    :root[zen-has-empty-tab="true"] & {
+      pointer-events: auto;
+    }
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+  }
+
   /* In dark mode the same sky is left bright, dimmed, or exchanged for the night. */
   :root[zen-should-be-dark-mode="true"] & {
     & .luno-dark-choice {
@@ -242,6 +268,15 @@ panel {
 
     &:not([sky="bright"]) {
       color: #f3f7ff;
+
+      & .luno-rest {
+        background: rgba(130, 155, 215, 0.24);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+
+        &:hover {
+          background: rgba(150, 175, 230, 0.36);
+        }
+      }
 
       & time,
       & p {

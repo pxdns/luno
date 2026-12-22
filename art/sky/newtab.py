@@ -5,6 +5,7 @@
 and puts the seal (stills.cjs) in them.
 
 usage: newtab.py OUT_DIR        writes sky-day.jpg and sky-night.jpg
+       newtab.py OUT_DIR empty  writes the same skies without the seal, for the website
 """
 import os
 import sys
@@ -14,6 +15,7 @@ from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 2560, 1850
+EMPTY = len(sys.argv) > 2
 photo = Image.open(os.path.join(HERE, "clouds-photo.jpg")).convert("RGB").resize((W, H), Image.LANCZOS)
 photo = np.asarray(photo.filter(ImageFilter.UnsharpMask(2.2, 90, 1)), np.float32) / 255
 y, x = np.mgrid[:H, :W].astype(np.float32) / H
@@ -76,6 +78,9 @@ def place(picture, colour, cover, front, cloud_colour, wrap, haze):
 
 
 def save(name, picture, quality):
+    if EMPTY:
+        Image.fromarray((np.clip(picture, 0, 1) * 255 + .5).astype("uint8")).save(os.path.join(sys.argv[1], name.replace("jpg", "webp")), quality=quality - 8, method=6)
+        return
     noise = np.random.default_rng(3).normal(0, .0028, (H, W, 1))  # keeps the smooth sky from showing bands
     Image.fromarray((np.clip(picture + noise, 0, 1) * 255 + .5).astype("uint8")).save(os.path.join(sys.argv[1], name), quality=quality, optimize=True, progressive=True)
 
@@ -85,10 +90,15 @@ sky = mix(np.float32([.22, .52, .90]), [.56, .79, .98], smooth(-.1, 1.15, y)[...
 tone = np.clip((light - .27) / .60, 0, 1.03)[..., None] ** .85
 white = mix(np.float32([.55, .66, .81]), [1., .998, .99], tone)
 day = mix(sky, white, cloud ** .85)
+if EMPTY:  # one loose cloud, for the website to drift in front of its seal
+    amount, source = wisp(.56, .66, .92, .97, .3, .3, 1)
+    loose = np.concatenate([mix(np.float32([.62, .73, .88]), [1., .998, .99], source), amount], 2)
+    loose = loose[int(.3 * H):int(.61 * H), int(.3 * W):int(.66 * W)]
+    Image.fromarray((np.clip(loose, 0, 1) * 255).astype("uint8"), "RGBA").save(os.path.join(sys.argv[1], "cloud.webp"), quality=82, method=6)
 colour, cover = seal("day", 1180, .478, .315, 4)
 behind = (cloud ** .8) * smooth(.452, .385, x * H / W)[..., None]  # the tail is still inside the cloud on the left
 front = [(behind, tone), wisp(.60, .70, .86, .92, .405, .325, .92), wisp(.20, .52, .36, .70, .50, .345, .55)]
-save("sky-day.jpg", place(day, colour, cover, front, lambda t: mix(np.float32([.55, .66, .81]), [1., .998, .99], t), .42, .05), 86)
+save("sky-day.jpg", day if EMPTY else place(day, colour, cover, front, lambda t: mix(np.float32([.55, .66, .81]), [1., .998, .99], t), .42, .05), 86)
 
 # Night: stars, a faint band of the Milky Way, and the same clouds with only the moon on them.
 rng = np.random.default_rng(11)
@@ -117,7 +127,8 @@ size, cx, cy = 1240, .478, .33
 colour, cover = seal("night", size, cx, cy)
 far = np.hypot(x - (cx * W + (.4667 - .5) * size) / H, y - (cy * H + (.401 - .5) * size) / H)[..., None]  # from the moon
 glow = np.exp(-far * 5.2) * .30 + np.exp(-far * 17) * .34
-night = night + glow * np.float32([.50, .60, .86]) * (.55 + 1.5 * cloud * tone)
+if not EMPTY:
+    night = night + glow * np.float32([.50, .60, .86]) * (.55 + 1.5 * cloud * tone)
 lit = 1 + 2.6 * np.exp(-far * 5)
 front = [wisp(.60, .70, .86, .92, .36, .37, .85), wisp(.20, .52, .36, .70, .50, .40, .5)]
-save("sky-night.jpg", place(night, colour, cover, front, lambda t: mix(np.float32([.026, .042, .092]), [.235, .285, .415], t) * lit, .35, .06), 88)
+save("sky-night.jpg", night if EMPTY else place(night, colour, cover, front, lambda t: mix(np.float32([.026, .042, .092]), [.235, .285, .415], t) * lit, .35, .06), 88)
