@@ -117,11 +117,42 @@ APP = {
             <html:div class="zen-settings-card">
               <html:div class="zen-settings-row zen-settings-toggle-row">
                 <html:label class="zen-settings-row-text" for="luno-island">
-                  <html:span>Now playing at the top of the screen</html:span>
-                  <html:span class="zen-settings-row-description">Shows what any app is playing, and your downloads, over whatever you are doing.</html:span>
+                  <html:span>The island at the top of the screen</html:span>
+                  <html:span class="zen-settings-row-description">What any app is playing, a timer, your calendar, downloads and more, over whatever you are doing. Open it from the menu at any time.</html:span>
                 </html:label>
                 <html:moz-toggle id="luno-island" class="zen-settings-toggle" data-pref="luno.island.enabled"/>
               </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-island-volume">
+                  <html:span>Volume and brightness in the island</html:span>
+                  <html:span class="zen-settings-row-description">Shows for a moment when they change.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-island-volume" class="zen-settings-toggle" data-pref="luno.island.show.volume"/>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-island-battery">
+                  <html:span>Battery in the island</html:span>
+                  <html:span class="zen-settings-row-description">Shows when you plug in or unplug, and when it runs low.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-island-battery" class="zen-settings-toggle" data-pref="luno.island.show.battery"/>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-island-privacy">
+                  <html:span>Camera, microphone and screen in the island</html:span>
+                  <html:span class="zen-settings-row-description">Shows a small light while one of them is in use.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-island-privacy" class="zen-settings-toggle" data-pref="luno.island.show.privacy"/>
+              </html:div>
+              <html:div class="zen-settings-row">
+                <html:label class="zen-settings-row-text" for="luno-calendar">
+                  <html:span>Your calendar in the island</html:span>
+                  <html:span id="luno-calendar-status" class="zen-settings-row-description" role="status">Paste the private address in iCal format from Google Calendar, iCloud or Outlook, or choose an .ics file.</html:span>
+                </html:label>
+                <html:input id="luno-calendar" type="url" placeholder="https://…/basic.ics"/>
+                <html:button id="luno-calendar-add" class="zen-settings-button">Add</html:button>
+                <html:button id="luno-calendar-file" class="zen-settings-button">Choose file…</html:button>
+              </html:div>
+              <html:div id="luno-calendar-list" class="zen-settings-row" hidden="hidden"/>
               <html:div class="zen-settings-row zen-settings-toggle-row">
                 <html:label class="zen-settings-row-text" for="luno-downloads-by-space">
                   <html:span>A download folder for each Space</html:span>
@@ -324,14 +355,15 @@ APP = {
          '  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n'
          '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'
          '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'
-         '  <menuitem label="Clipboard History" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'),
+         '  <menuitem label="Clipboard History" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'
+         '  <menuitem label="Island" command="cmd_lunoIsland" key="key_lunoIsland" image="chrome://browser/skin/zen-icons/timer.svg" />\n'),
         ('  <command id="cmd_zenCopyCurrentURL" />\n',
-         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n  <command id="cmd_lunoAI" />\n'),
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoIsland" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n  <command id="cmd_lunoAI" />\n'),
         ('  <menuitem id="context_zenDeleteWorkspace" ',
          '  <menuitem label="Save a Copy" command="cmd_lunoSaveSpace"/>\n  <menuitem label="Archive" command="cmd_lunoArchiveSpace"/>\n'
          '  <menuitem label="Saved Spaces" command="cmd_lunoSavedSpaces"/>\n  <menuitem id="context_zenDeleteWorkspace" '),
         ('    <key id="key_sanitize" ',
-         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="v" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
+         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="v" modifiers="accel,alt"/>\n    <key id="key_lunoIsland" command="cmd_lunoIsland" key="n" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
     ],
     C + "zen-sets.js": [
         ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",
@@ -344,6 +376,8 @@ APP = {
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "galaxy"),\n'
          "    cmd_lunoClipboard: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(window),\n'
+         "    cmd_lunoIsland: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs").LunoIsland.toggle(),\n'
          "    cmd_lunoTour: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoTour.sys.mjs").LunoTour.start(window),\n'
          "    cmd_lunoSavedSpaces: () =>\n"
@@ -382,6 +416,11 @@ APP = {
     l10nId: "luno-action-clipboard",
     command: "cmd_lunoClipboard",
     icon: "chrome://browser/skin/zen-icons/edit-paste.svg",
+  },
+  {
+    l10nId: "luno-action-island",
+    command: "cmd_lunoIsland",
+    icon: "chrome://browser/skin/zen-icons/timer.svg",
   },
   {
     l10nId: "luno-action-saved-spaces",
@@ -604,13 +643,17 @@ pref("luno.chrome-extensions.last-check", 0);
 pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
-// How soft the sky behind luno is, in pixels.
-// What is playing, at the top of the screen.
+// The island at the top of the screen, and what it may show.
 pref("luno.island.enabled", true);
+pref("luno.island.show.volume", true);
+pref("luno.island.show.battery", true);
+pref("luno.island.show.privacy", true);
+pref("luno.calendar.addresses", "[]");
 pref("luno.downloads.by-space", false);
 pref("luno.ai.enabled", false);
 // Clipboard history: luno://clipboard.
 pref("luno.clipboard.enabled", false);
+// How soft the sky behind luno is, in pixels.
 pref("luno.newtab.blur", 6);
 // Separate people, or separate lives: each profile has its own history, passwords and Spaces.
 pref("browser.profiles.enabled", true);

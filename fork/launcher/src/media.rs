@@ -6,7 +6,7 @@
 //!
 //! Writes a line of JSON whenever something changes: `{"track":{…}}`, `{"track":null}` or, while
 //! asked for, `{"levels":[0-100, …]}`. Reads one command a line: `play-pause`, `next`, `previous`,
-//! `seek SECONDS`, `levels on` and `levels off`. Ends when its input closes.
+//! `seek SECONDS`, `levels on|off` and `stats on|off`. Ends when its input closes. `computer.rs` says more.
 
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
@@ -34,6 +34,7 @@ pub enum Command {
     Previous,
     Seek(f64),
     Levels(bool),
+    Stats(bool),
 }
 
 fn parse(line: &str) -> Option<Command> {
@@ -43,6 +44,8 @@ fn parse(line: &str) -> Option<Command> {
         "previous" => Command::Previous,
         "levels on" => Command::Levels(true),
         "levels off" => Command::Levels(false),
+        "stats on" => Command::Stats(true),
+        "stats off" => Command::Stats(false),
         other => {
             let seconds: f64 = other.strip_prefix("seek ")?.parse().ok()?;
             Command::Seek((0.0..1e6).contains(&seconds).then_some(seconds)?)
@@ -78,7 +81,7 @@ fn json(track: Option<&Track>) -> String {
     )
 }
 
-fn say(line: &str) -> bool {
+pub fn say(line: &str) -> bool {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
 }
@@ -93,10 +96,14 @@ pub fn serve() -> Result<ExitCode, String> {
         } // luno has closed: `send` is dropped, which ends the loop below
     });
     let listening = Arc::new(AtomicBool::new(false));
-    let mut player = system::Player::new()?;
+    let measuring = Arc::new(AtomicBool::new(false));
+    crate::computer::watch();
+    let mut player = system::Player::new()
+        .map_err(|e| eprintln!("luno: {e}"))
+        .ok();
     let mut last = None;
     loop {
-        let now = player.current();
+        let now = player.as_mut().and_then(system::Player::current);
         let line = json(now.as_ref());
         if last.as_ref() != Some(&line) {
             if !say(&line) {
@@ -112,13 +119,23 @@ pub fn serve() -> Result<ExitCode, String> {
                     listening.store(false, Ordering::Relaxed);
                 }
             }
+            Ok(Command::Stats(on)) => {
+                if on && !measuring.swap(true, Ordering::Relaxed) {
+                    crate::computer::stats(Arc::clone(&measuring));
+                } else if !on {
+                    measuring.store(false, Ordering::Relaxed);
+                }
+            }
             Ok(command) => {
-                player.send(command);
+                if let Some(player) = player.as_mut() {
+                    player.send(command);
+                }
                 std::thread::sleep(Duration::from_millis(120)); // give the player time to change
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
                 listening.store(false, Ordering::Relaxed);
+                measuring.store(false, Ordering::Relaxed);
                 return Ok(ExitCode::SUCCESS);
             }
         }
@@ -143,13 +160,16 @@ mod levels {
             return;
         }
         std::thread::spawn(move || {
+            // The sound server can move this to a microphone that is plugged in: computer.rs moves
+            // it back at once, and knows it by this name.
             let child = Command::new("parec")
+                .arg("--device=@DEFAULT_MONITOR@")
+                .args(["--format=s16le", "--channels=1"])
                 .args([
-                    "--device=@DEFAULT_MONITOR@",
-                    "--format=s16le",
-                    "--channels=1",
+                    "--rate=16000",
+                    "--latency-msec=30",
+                    "--client-name=luno-bars",
                 ])
-                .args(["--rate=16000", "--latency-msec=30", "--client-name=luno"])
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -218,6 +238,72 @@ mod levels {
         }
         out
     }
+}
+
+/// The picture of the song, in the person's own temporary folder, until the next song.
+#[cfg(any(windows, target_os = "macos"))]
+#[derive(Default)]
+struct Cover {
+    song: String,
+    asked: u8,
+    file: Option<std::path::PathBuf>,
+    count: u32,
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl Cover {
+    /// How often to ask: players often name the picture a little after the title.
+    const TRIES: u8 = 6;
+
+    /// Its address, or nothing. `fetch` writes the picture to a file and says whether it did.
+    fn of(&mut self, song: String, fetch: impl FnOnce(&std::path::Path) -> bool) -> String {
+        if song != self.song {
+            self.forget();
+            self.song = song;
+            self.asked = 0;
+        }
+        if self.file.is_none() && self.asked < Self::TRIES {
+            self.asked += 1;
+            self.count += 1; // a new name each time, or the last song's picture would be shown again
+            let name = format!("luno-cover-{}-{}", std::process::id(), self.count);
+            let file = std::env::temp_dir().join(name);
+            if fetch(&file) {
+                self.file = Some(file);
+            }
+        }
+        self.file.as_deref().map_or(String::new(), address)
+    }
+
+    fn forget(&mut self) {
+        if let Some(file) = self.file.take() {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl Drop for Cover {
+    fn drop(&mut self) {
+        self.forget();
+    }
+}
+
+#[cfg(any(test, windows, target_os = "macos"))]
+fn address(file: &std::path::Path) -> String {
+    let path = file.to_string_lossy().replace('\\', "/");
+    let mut out = String::from(if path.starts_with('/') {
+        "file://"
+    } else {
+        "file:///"
+    });
+    for b in path.bytes() {
+        if b.is_ascii_alphanumeric() || b"/:-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 /// Any player with MPRIS, which nearly every Linux player and browser has.
@@ -325,7 +411,7 @@ mod system {
                 Command::Next => player.call_method("Next", &()).map(drop),
                 Command::Previous => player.call_method("Previous", &()).map(drop),
                 Command::Seek(seconds) => self.seek(&player, seconds),
-                Command::Levels(_) => Ok(()),
+                Command::Levels(_) | Command::Stats(_) => Ok(()),
             };
         }
 
@@ -347,14 +433,28 @@ mod system {
 /// What Windows shows beside its volume slider: any app that takes part in the media controls.
 #[cfg(windows)]
 mod system {
-    use super::{Command, Track};
+    use super::{Command, Cover, Track};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession as Session,
         GlobalSystemMediaTransportControlsSessionManager as Manager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
     };
+    use windows::Storage::Streams::DataReader;
 
-    pub struct Player(Manager);
+    pub struct Player(Manager, Cover);
+
+    fn save_cover(session: &Session, file: &std::path::Path) -> windows::core::Result<bool> {
+        let about = session.TryGetMediaPropertiesAsync()?.join()?;
+        let picture = about.Thumbnail()?.OpenReadAsync()?.join()?;
+        let size = u32::try_from(picture.Size()?).unwrap_or(u32::MAX);
+        if size == 0 || size > 10_000_000 {
+            return Ok(false);
+        }
+        let reader = DataReader::CreateDataReader(&picture.GetInputStreamAt(0)?)?;
+        let mut bytes = vec![0; reader.LoadAsync(size)?.join()? as usize];
+        reader.ReadBytes(&mut bytes)?;
+        Ok(std::fs::write(file, bytes).is_ok())
+    }
 
     fn track(session: &Session) -> windows::core::Result<Track> {
         let about = session.TryGetMediaPropertiesAsync()?.join()?;
@@ -376,12 +476,18 @@ mod system {
         pub fn new() -> Result<Self, String> {
             Manager::RequestAsync()
                 .and_then(|r| r.join())
-                .map(Self)
+                .map(|manager| Self(manager, Cover::default()))
                 .map_err(|e| format!("no media controls: {e}"))
         }
 
         pub fn current(&mut self) -> Option<Track> {
-            let track = track(&self.0.GetCurrentSession().ok()?).ok()?;
+            let session = self.0.GetCurrentSession().ok()?;
+            let mut track = track(&session).ok()?;
+            let song = format!("{}\t{}\t{}", track.source, track.title, track.artist);
+            if !track.title.is_empty() {
+                let save = |file: &std::path::Path| save_cover(&session, file).unwrap_or(false);
+                track.art = self.1.of(song, save);
+            }
             (!track.title.is_empty()).then_some(track)
         }
 
@@ -396,7 +502,7 @@ mod system {
                 Command::Seek(seconds) => {
                     session.TryChangePlaybackPositionAsync((seconds * 1e7) as i64)
                 }
-                Command::Levels(_) => return,
+                Command::Levels(_) | Command::Stats(_) => return,
             }
             .and_then(|done| done.join());
         }
@@ -409,8 +515,7 @@ pub use system::script;
 /// macOS keeps "now playing" in a framework that only its own programs may ask, `osascript` among them.
 #[cfg(target_os = "macos")]
 mod system {
-    use super::{Command, Track};
-    use std::path::PathBuf;
+    use super::{Command, Cover, Track};
     use std::process::{Command as Run, Stdio};
 
     const ASK: &str = r"ObjC.import('Foundation');
@@ -437,23 +542,8 @@ function run() {
   if (picture.isNil() && !item.artwork.isNil()) picture = item.artwork.imageData;
   return !picture.isNil() && picture.writeToFileAtomically(args[0], true) ? 'yes' : 'no';
 }";
-    /// How often to ask for a song's picture: players often name it a little after the title.
-    const TRIES: u8 = 6;
-
     #[derive(Default)]
-    pub struct Player {
-        song: String,
-        asked: u8,
-        /// The picture of this song, in the person's own temporary folder, until the next song.
-        cover: Option<PathBuf>,
-        count: u32,
-    }
-
-    impl Drop for Player {
-        fn drop(&mut self) {
-            self.forget();
-        }
-    }
+    pub struct Player(Cover);
 
     pub fn script(source: &str, args: &[&str]) -> Option<String> {
         let out = Run::new("/usr/bin/osascript")
@@ -475,31 +565,6 @@ function run() {
             Ok(Self::default())
         }
 
-        fn forget(&mut self) {
-            if let Some(file) = self.cover.take() {
-                let _ = std::fs::remove_file(file);
-            }
-        }
-
-        fn cover(&mut self, song: String) -> String {
-            if song != self.song {
-                self.forget();
-                self.song = song;
-                self.asked = 0;
-            }
-            if self.cover.is_none() && self.asked < TRIES {
-                self.asked += 1;
-                self.count += 1; // a new name each time, or the last song's picture would be shown again
-                let name = format!("luno-cover-{}-{}", std::process::id(), self.count);
-                let file = std::env::temp_dir().join(name);
-                if script(COVER, &[&file.to_string_lossy()]).as_deref() == Some("yes") {
-                    self.cover = Some(file);
-                }
-            }
-            let file = self.cover.as_ref();
-            file.map_or(String::new(), |f| format!("file://{}", f.display()))
-        }
-
         pub fn current(&mut self) -> Option<Track> {
             let answer = script(ASK, &[])?;
             let part: Vec<&str> = answer.split('\t').collect();
@@ -510,7 +575,9 @@ function run() {
                 source: source.into(),
                 title: title.into(),
                 artist: artist.into(),
-                art: self.cover(format!("{source}\t{title}\t{artist}")),
+                art: self.0.of(format!("{source}\t{title}\t{artist}"), |file| {
+                    script(COVER, &[&file.to_string_lossy()]).as_deref() == Some("yes")
+                }),
                 playing: playing == "true",
                 position: position.parse().unwrap_or(0.0),
                 length: length.parse().unwrap_or(0.0),
@@ -523,7 +590,7 @@ function run() {
                 Command::Next => script(SEND, &["4"]),
                 Command::Previous => script(SEND, &["5"]),
                 Command::Seek(seconds) => script(SEND, &["seek", &seconds.to_string()]),
-                Command::Levels(_) => None,
+                Command::Levels(_) | Command::Stats(_) => None,
             };
         }
     }
@@ -550,6 +617,13 @@ mod tests {
         };
         assert!(json(Some(&track)).contains(r#""title":"a \"b\" \\ \u000a""#));
         assert_eq!(json(None), r#"{"track":null}"#);
+    }
+
+    #[test]
+    fn addresses_of_covers() {
+        let of = |p: &str| address(std::path::Path::new(p));
+        assert_eq!(of("/tmp/a b"), "file:///tmp/a%20b");
+        assert_eq!(of("C:\\Users\\Zoë\\x"), "file:///C:/Users/Zo%C3%AB/x");
     }
 
     #[test]

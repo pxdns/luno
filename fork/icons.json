@@ -27,6 +27,9 @@
     "trash": "trash", "u-turn-to-left": "arrow-u-up-left", "unpin": "push-pin-slash", "urlbar-arrow": "arrow-square-right:fill", "video-blocked-fill": "video-camera-slash:fill", "video-fill": "video-camera:fill",
     "video": "video-camera", "wand-sparkle": "magic-wand", "window": "app-window", "xr-blocked": "virtual-reality", "xr-fill": "virtual-reality:fill", "xr": "virtual-reality", "zoom-out": "magnifying-glass-minus"
   },
+  "island": {
+    "calendar": "calendar-blank", "timer": "timer", "cpu": "cpu", "battery": "battery-high", "battery-charging": "battery-charging", "music": "music-notes", "volume": "speaker-high", "brightness": "sun", "screen-shared": "monitor-arrow-up"
+  },
   "spaces": {
     "airplane": "airplane-tilt", "american-football": "football", "baseball": "baseball", "basket": "basket", "bed": "bed", "bell": "bell", "book": "book-open", "bookmark": "bookmark-simple", "briefcase": "briefcase",
     "brush": "paint-brush", "bug": "bug", "build": "wrench", "cafe": "coffee", "call": "phone", "card": "credit-card", "chat": "chat-circle", "checkbox": "check-square", "circle": "circle", "cloud": "cloud",

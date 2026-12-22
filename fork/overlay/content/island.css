@@ -31,15 +31,17 @@
   initial-value: 10px;
 }
 
-/* A Mac's notch, on every screen: the same black, round below, and with a small curve out to the edge
+/* Around a Mac's camera the picture is on its left, the rest on its right, and nothing behind it.
+   A Mac's notch, on every screen: the same black, round below, and with a small curve out to the edge
    of the screen at each side (--ear). Painted in parts, as no border can curve outwards. */
 #island {
   --ear: 6px;
   --solid: linear-gradient(#000, #000);
   --inner: calc(var(--ear) + var(--round));
   --edge: calc(var(--round) + 0.5px);
-  width: 262px;
-  height: 34px;
+  position: relative;
+  width: var(--small-width, 262px);
+  height: var(--small-height, 34px);
   padding: 0 var(--ear);
   margin: 0 auto;
   overflow: hidden;
@@ -57,12 +59,6 @@
     width: var(--wide);
     height: var(--height);
     --round: 24px;
-  }
-
-  /* Around a Mac's camera: the picture on its left, the sound on its right, and nothing behind it. */
-  &[data-notch="true"]:not([data-open="true"]) {
-    width: var(--notch-width);
-    height: var(--notch-height);
   }
 }
 
@@ -88,6 +84,20 @@
     height: calc(var(--notch-height) + 58px);
     padding: calc(var(--notch-height) + 6px) 18px 0;
   }
+
+  [data-tiny="true"]:not([data-notch="true"]) & {
+    justify-content: center;
+  }
+
+  [data-idle="true"] & {
+    visibility: hidden;
+  }
+
+  [data-open="true"]:not([data-view="music"]) & {
+    height: var(--notch-height);
+    padding-block: 0;
+    visibility: hidden;
+  }
 }
 
 #art {
@@ -112,6 +122,10 @@
 
   [data-notch="true"]:not([data-open="true"]) & {
     visibility: hidden;
+  }
+
+  [data-tiny="true"]:not([data-notch="true"]) & {
+    display: none;
   }
 
   & > * {
@@ -140,6 +154,57 @@
   [data-notch="true"]:not([data-open="true"]) & {
     width: 40px;
     height: 20px;
+  }
+}
+
+#value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #8fc3ff;
+
+  [data-alert="true"] & {
+    color: #ffb27a;
+  }
+}
+
+[data-notch="true"]:not([data-open="true"]) #art {
+  order: -2;
+}
+
+[data-alert="true"] #art {
+  fill: #ffb27a;
+}
+
+#dots {
+  display: flex;
+  gap: 4px;
+
+  &:empty {
+    display: none;
+  }
+
+  /* Around the camera there is only room beside the picture, one under the other. */
+  [data-notch="true"]:not([data-tiny="true"], [data-open="true"]) & {
+    order: -1;
+    flex-direction: column;
+    gap: 3px;
+    margin-inline-start: -2px;
+  }
+
+  & i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3ddc6b;
+  }
+
+  & [data-what="microphone"] {
+    background: #ff9f2e;
+  }
+
+  & [data-what="screen"] {
+    background: #b48cff;
   }
 }
 
@@ -189,8 +254,228 @@
   }
 }
 
+[data-open="true"]:not([data-view="music"]) #more {
+  display: none;
+}
+
+#views {
+  display: none;
+  padding: 10px 18px 6px;
+
+  [data-open="true"]:not([data-view="music"]) & {
+    display: block;
+  }
+
+  & section {
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+
+  & ul,
+  & dl,
+  & p {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & p {
+    flex: 1;
+    color: #a9b9da;
+  }
+
+  & button {
+    background-color: rgb(255 255 255 / 0.12);
+
+    &:hover {
+      background-color: rgb(255 255 255 / 0.22);
+    }
+  }
+}
+
+[data-view="timer"] #view-timer,
+[data-view="calendar"] #view-calendar,
+[data-view="clipboard"] #view-clipboard,
+[data-view="system"] #view-system {
+  display: flex;
+}
+
+#view-timer {
+  height: 46px;
+}
+
+#left {
+  flex: 1;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+#minutes {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+
+  & button {
+    flex: 1;
+    padding: 0;
+  }
+}
+
+#events {
+  flex: 1;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 38px;
+
+    & + li {
+      border-top: 1px solid rgb(255 255 255 / 0.1);
+    }
+  }
+
+  & span {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+
+  & time {
+    color: #a9b9da;
+  }
+}
+
+#copied {
+  flex: 1;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  & li {
+    height: 32px;
+  }
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 28px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-align: start;
+
+    &[data-copied]::after {
+      content: "Copied";
+      margin-inline-start: auto;
+      padding-inline-start: 8px;
+      color: #8fc3ff;
+    }
+  }
+
+  & img {
+    width: 30px;
+    height: 20px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+}
+
+#view-clipboard,
+#view-calendar {
+  min-height: 38px;
+}
+
+#meters {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 22px;
+
+  & div {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+
+  & dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    color: #a9b9da;
+  }
+
+  & meter {
+    grid-column: 1 / -1;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.2);
+
+    &::-moz-meter-bar {
+      border-radius: 3px;
+      background: #8fc3ff;
+    }
+  }
+}
+
+#tabs {
+  position: absolute;
+  inset: auto calc(var(--ear) + 12px) 8px;
+  display: none;
+  gap: 2px;
+
+  [data-open="true"] & {
+    display: flex;
+  }
+
+  & [data-view] {
+    fill: #a9b9da;
+    background-size: 16px;
+
+    &[aria-pressed="true"] {
+      fill: #fff;
+      background-color: rgb(255 255 255 / 0.16);
+    }
+  }
+
+  & [data-view="music"] {
+    background-image: url("chrome://browser/skin/zen-icons/music.svg");
+  }
+
+  & [data-view="timer"] {
+    background-image: url("chrome://browser/skin/zen-icons/timer.svg");
+  }
+
+  & [data-view="calendar"] {
+    background-image: url("chrome://browser/skin/zen-icons/calendar.svg");
+  }
+
+  & [data-view="clipboard"] {
+    background-image: url("chrome://browser/skin/zen-icons/clipboard.svg");
+  }
+
+  & [data-view="system"] {
+    background-image: url("chrome://browser/skin/zen-icons/cpu.svg");
+  }
+}
+
 #buttons {
-  position: relative;
   display: flex;
   justify-content: center;
   gap: 14px;
@@ -235,8 +520,7 @@ button {
 }
 
 #hide {
-  position: absolute;
-  inset-inline-end: 0;
+  margin-inline-start: auto;
   font-size: 12px;
   color: #a9b9da;
 }

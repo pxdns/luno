@@ -3,8 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * The island: a small black shape at the top edge of the screen, over every app, that shows what is
- * playing on this computer and how far downloads are. `luno --media` says what is playing. On a Mac with
+ * The island: a small black shape at the top edge of the screen, over every app. It shows what is
+ * playing on this computer, a timer, the next thing in the calendar, downloads, changes of the volume,
+ * the brightness and the battery, and whether the camera or the microphone is on. `luno --media` says
+ * what the computer does. On a Mac with
  * a camera in the screen it wraps around that: `luno --notch` says where it is.
  */
 
@@ -13,12 +15,19 @@ import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   Downloads: "resource://gre/modules/Downloads.sys.mjs",
+  LunoCalendar: "resource:///modules/LunoCalendar.sys.mjs",
   Subprocess: "resource://gre/modules/Subprocess.sys.mjs",
+  clearInterval: "resource://gre/modules/Timer.sys.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
+  setInterval: "resource://gre/modules/Timer.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
+  webrtcUI: "resource:///modules/webrtcUI.sys.mjs",
 });
 
 const ENABLED = "luno.island.enabled";
+const PART = "luno.island.show."; // + volume, battery, privacy
+const SOON = 10 * 60_000; // how long before it starts an event is shown
+const RINGS_FOR = 60_000;
 const PAUSED_FOR = 60_000; // a paused song goes away after a minute
 export const CHANGED = "luno-island-changed";
 export const LEVELS = "luno-island-levels";
@@ -31,9 +40,21 @@ let holder = null; // the window that holds the panel; opened once, so that a ne
 let shown = false;
 let hidden = null; // the song that was put away
 let notch = null;
+let ticking = null;
+let computer = null; // volume, muted, brightness, camera, microphone: see fork/launcher/src/computer.rs
+let stats = null;
+let battery = null;
+let notice = null; // something that is shown for a moment: a new volume, or the charger
+let noticeEnds = null;
+let timer = null; // { ends, minutes }, and `rang` once it has ended
+let timerEnds = null;
+let sharing = false; // a tab of luno shows the screen to others
+let summoned = false; // the person opened it
+const putAway = new Set(); // events whose reminder was hidden
 let leaving = null;
 const downloads = new Set();
 
+let lastActivity;
 const songOf = t => t && `${t.source}\n${t.title}\n${t.artist}`;
 
 /** The small program next to the browser's own. */
@@ -91,6 +112,127 @@ export const LunoIsland = {
     }
   },
 
+  /** What the island is about just now, the most pressing first; null for nothing. */
+  get activity() {
+    if (timer?.rang) {
+      return { kind: "ring" };
+    }
+    if (notice) {
+      return notice;
+    }
+    if (track && songOf(track) != hidden && (track.playing || (shown && leaving))) {
+      return { kind: "music" };
+    }
+    if (timer) {
+      return { kind: "timer" };
+    }
+    if (this.soon) {
+      return { kind: "event" };
+    }
+    if (downloads.size) {
+      return { kind: "download" };
+    }
+    if (this.privacy.length) {
+      return { kind: "privacy" };
+    }
+    return null;
+  },
+
+  get computer() {
+    return computer;
+  },
+
+  get stats() {
+    return stats;
+  },
+
+  get battery() {
+    return battery;
+  },
+
+  get timer() {
+    return timer;
+  },
+
+  get summoned() {
+    return summoned;
+  },
+
+  set summoned(on) {
+    summoned = on;
+    this.changed();
+  },
+
+  /** What is on: any of "camera", "microphone" and "screen". */
+  get privacy() {
+    if (!Services.prefs.getBoolPref(PART + "privacy", true)) {
+      return [];
+    }
+    return [computer?.camera && "camera", computer?.microphone && "microphone", sharing && "screen"].filter(Boolean);
+  },
+
+  /** The event that starts in the next minutes, or has just begun. */
+  get soon() {
+    const now = Date.now();
+    return lazy.LunoCalendar.events.find(e => !e.day && e.start - now < SOON && now - e.start < 60_000 && !putAway.has(e.title + e.start)) ?? null;
+  },
+
+  /** Shows something for a moment. */
+  tell(what, time = 1600) {
+    if (!this.enabled) {
+      return;
+    }
+    notice = what;
+    lazy.clearTimeout(noticeEnds);
+    noticeEnds = lazy.setTimeout(() => {
+      notice = null;
+      this.changed();
+    }, time);
+    this.changed();
+  },
+
+  /** What the battery does; its first word only says how things are. `null` where there is none. */
+  power(now) {
+    const before = battery;
+    battery = now;
+    if (before && now && Services.prefs.getBoolPref(PART + "battery", true)) {
+      const low = [0.2, 0.1, 0.05].some(level => before.level > level && now.level <= level);
+      if (before.charging != now.charging || (low && !now.charging)) {
+        this.tell({ kind: "battery", low }, 4000);
+        return;
+      }
+    }
+    this.changed();
+  },
+
+  startTimer(minutes) {
+    this.stopTimer();
+    timer = { minutes, ends: Date.now() + minutes * 60_000 };
+    timerEnds = lazy.setTimeout(() => {
+      timer = { ...timer, rang: true };
+      timerEnds = lazy.setTimeout(() => this.stopTimer(), RINGS_FOR);
+      this.changed();
+    }, minutes * 60_000);
+    this.changed();
+  },
+
+  stopTimer() {
+    lazy.clearTimeout(timerEnds);
+    timer = null;
+    this.changed();
+  },
+
+  /** Opened by its key or its menu, when nothing is going on. */
+  toggle() {
+    if (!this.possible) {
+      return;
+    }
+    if (!this.enabled) {
+      Services.prefs.setBoolPref(ENABLED, true);
+    }
+    this.summoned = !summoned;
+  },
+
   get levels() {
     return levels;
   },
@@ -110,6 +252,8 @@ export const LunoIsland = {
         // Without this the engine keeps every panel below the menu bar, and the camera is in it.
         Services.prefs.getDefaultBranch("").setIntPref("ui.menusCanOverlapOSBar", 1);
       }
+      lazy.LunoCalendar.start();
+      Services.obs.addObserver(() => this.changed(), "luno-calendar-changed");
       Services.prefs.addObserver(ENABLED, () => (this.enabled ? this.start() : this.stop()));
       Services.obs.addObserver(() => this.stop(), "quit-application");
       Services.ww.registerNotification((_window, topic) => {
@@ -141,6 +285,7 @@ export const LunoIsland = {
     }
     if (this.enabled && this.possible && !helper) {
       this.measure();
+      ticking ??= lazy.setInterval(() => this.tick(), 2000);
       this.open();
       await this.listen();
     }
@@ -169,7 +314,40 @@ export const LunoIsland = {
     }
   },
 
+  /** What no one tells: that an event comes near, and that a tab shows the screen. */
+  tick() {
+    const now = !!lazy.webrtcUI.showScreenSharingIndicator;
+    const is = this.activity?.kind;
+    if (now != sharing || is != lastActivity) {
+      sharing = now;
+      this.changed();
+    }
+  },
+
   hear(news) {
+    if (news.computer) {
+      const before = computer;
+      ({ computer } = news);
+      if (before && Services.prefs.getBoolPref(PART + "volume", true)) {
+        // Screens that follow the light in the room change a little at a time: that is no news.
+        const moved = (a, b, least) => a !== null && b !== null && Math.abs(a - b) >= least;
+        if (before.volume !== null && (moved(before.volume, computer.volume, 1) || before.muted != computer.muted)) {
+          this.tell({ kind: "volume" });
+          return;
+        }
+        if (moved(before.brightness, computer.brightness, 4)) {
+          this.tell({ kind: "brightness" });
+          return;
+        }
+      }
+      this.changed();
+      return;
+    }
+    if (news.stats) {
+      ({ stats } = news);
+      Services.obs.notifyObservers(null, LEVELS);
+      return;
+    }
     if (news.levels) {
       ({ levels } = news);
       Services.obs.notifyObservers(null, LEVELS);
@@ -188,15 +366,22 @@ export const LunoIsland = {
     this.changed();
   },
 
-  /** `play-pause`, `next`, `previous`, `seek SECONDS`, `levels on` or `levels off`. */
+  /** `play-pause`, `next`, `previous`, `seek SECONDS`, `levels on|off` or `stats on|off`. */
   async send(command) {
     await (await helper)?.stdin.write(command + "\n").catch(() => {});
   },
 
-  /** Puts the island away until another song starts. */
+  /** Puts away what is shown now: a song until another one starts, a reminder for good. */
   hide() {
-    hidden = songOf(track);
-    this.changed();
+    const { activity, soon } = this;
+    if (activity?.kind == "ring") {
+      this.stopTimer();
+    } else if (activity?.kind == "event") {
+      putAway.add(soon.title + soon.start);
+    } else {
+      hidden = songOf(track);
+    }
+    this.summoned = false;
   },
 
   changed() {
@@ -209,9 +394,10 @@ export const LunoIsland = {
       const left = track.at + PAUSED_FOR - Date.now();
       leaving = left > 0 ? lazy.setTimeout(() => this.changed(), left + 20) : null;
     }
-    const song = track && songOf(track) != hidden && (track.playing || (shown && leaving));
     const before = shown;
-    shown = !!(song || downloads.size);
+    const { activity } = this;
+    lastActivity = activity?.kind;
+    shown = !!activity || summoned || !!notch; // with nothing to show, exactly the camera's black: a place to point at
     if (shown && !before) {
       this.measure();
     }
@@ -229,12 +415,16 @@ export const LunoIsland = {
 
   stop() {
     lazy.clearTimeout(leaving);
+    lazy.clearInterval(ticking);
+    ticking = null;
     holder?.close();
     holder = null;
     shown = false;
     const old = helper;
     helper = null;
     track = null;
+    computer = null;
+    summoned = false;
     old?.then(process => process.stdin.close()).catch(() => {}); // it ends by itself then
   },
 };

@@ -84,7 +84,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\nluno-action-galaxy = Galaxy Toy\nluno-action-clipboard = Clipboard History\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-ai = AI Control\nluno-action-tour = Tour of luno\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\nluno-action-galaxy = Galaxy Toy\nluno-action-clipboard = Clipboard History\nluno-action-island = Island\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-ai = AI Control\nluno-action-tour = Tour of luno\n"
         if name.endswith("/zen-migration.ftl"):
             new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
@@ -180,6 +180,7 @@ def change_app(files):
            and n not in known and not n.endswith("/blank.svg")]
     if new:
         sys.exit(f"icons without a luno version: {new}")
+    put_folder(files, os.path.join(HERE, "icons", "island"), icons)  # luno's own additions
     branding = "chrome/browser/content/branding/"
     mine = set(os.listdir(os.path.join(HERE, "brand", "app")))
     theirs = {n[len(branding):] for n in files if n.startswith(branding)} - {"aboutDialog.css"}

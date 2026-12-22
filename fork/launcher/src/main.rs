@@ -9,6 +9,7 @@
 //! (`LunoIsland.sys.mjs`), and `luno --mcp FILE`
 //! joins an assistant to the browser (`LunoAgent.sys.mjs`).
 
+mod computer;
 mod mcp;
 mod media;
 mod notch;

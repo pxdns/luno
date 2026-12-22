@@ -5,15 +5,17 @@
 <!-- The window itself is one point, off the screen: it holds the panel, which can be see-through and
      stands above other apps and the Mac's menu bar. -->
 <window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul" xmlns:html="http://www.w3.org/1999/xhtml"
-        windowtype="luno:island" title="Now playing">
+        windowtype="luno:island" title="Island">
   <html:link rel="stylesheet" href="chrome://browser/content/luno/island.css"/>
   <html:script type="module" src="chrome://browser/content/luno/island.mjs"/>
   <panel id="panel" level="top" noautohide="true" noautofocus="true" consumeoutsideclicks="false" animate="false">
-  <html:main id="island" aria-label="Now playing">
+  <html:main id="island" aria-label="Island">
     <html:div id="top">
       <html:img id="art" alt=""/>
       <html:div id="words"><html:strong id="title"></html:strong><html:span id="artist"></html:span></html:div>
+      <html:span id="value"></html:span>
       <html:canvas id="bars" width="88" height="44" aria-hidden="true"></html:canvas>
+      <html:span id="dots"></html:span>
     </html:div>
     <html:div id="more" inert="inert">
       <html:div id="time"><html:span id="gone"></html:span><html:input type="range" id="seek" min="0" step="1" aria-label="Position"/><html:span id="length"></html:span></html:div>
@@ -21,10 +23,27 @@
         <html:button type="button" id="previous" aria-label="Previous"></html:button>
         <html:button type="button" id="play" aria-label="Pause"></html:button>
         <html:button type="button" id="next" aria-label="Next"></html:button>
-        <html:button type="button" id="hide">Hide</html:button>
       </html:div>
     </html:div>
+    <html:div id="views" inert="inert">
+      <html:section id="view-timer">
+        <html:strong id="left" role="timer"></html:strong>
+        <html:button type="button" id="stop">Stop</html:button>
+        <html:div id="minutes"></html:div>
+      </html:section>
+      <html:section id="view-calendar"><html:ul id="events"></html:ul><html:p id="no-events"></html:p><html:button type="button" id="add-calendar">Add a calendar</html:button></html:section>
+      <html:section id="view-clipboard"><html:ul id="copied"></html:ul><html:p id="no-copies"></html:p><html:button type="button" id="keep-copies">Turn it on</html:button></html:section>
+      <html:section id="view-system"><html:dl id="meters"></html:dl></html:section>
+    </html:div>
     <html:ul id="downloads" aria-label="Downloads"></html:ul>
+    <html:nav id="tabs" inert="inert">
+      <html:button type="button" data-view="music" aria-label="Now playing"></html:button>
+      <html:button type="button" data-view="timer" aria-label="Timer"></html:button>
+      <html:button type="button" data-view="calendar" aria-label="Calendar"></html:button>
+      <html:button type="button" data-view="clipboard" aria-label="Clipboard"></html:button>
+      <html:button type="button" data-view="system" aria-label="This computer"></html:button>
+      <html:button type="button" id="hide">Hide</html:button>
+    </html:nav>
   </html:main>
   </panel>
 </window>

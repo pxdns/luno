@@ -4,6 +4,7 @@
 """
 import base64
 import contextlib
+import datetime
 import hashlib
 import http.server
 import io
@@ -459,6 +460,7 @@ class Luno(unittest.TestCase):
                 # 440 Hz lies in the lower half of the bands.
                 self.assertTrue(self.until(module + "const l = L.levels; return !!l && Math.max(...l) > 20 && l.indexOf(Math.max(...l)) < 9"))
             self.around_a_camera(module, island)
+            self.volume_changes(module, island)
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter')); d.getElementById('play').click()")
             self.assertTrue(self.until(module + "return L.track?.playing === false"))
             self.js(island + "d.getElementById('play').click()")
@@ -477,7 +479,7 @@ class Luno(unittest.TestCase):
         boxes = island + """
           await new Promise(r => setTimeout(r, 700)); // the island takes a moment to change its shape
           const o = d.getElementById("panel").getOuterScreenRect(), seen = {};
-          for (const id of ["island", "art", "bars", "title", "play"]) {
+          for (const id of ["island", "art", "bars", "title", "play", "dots"]) {
             const e = d.getElementById(id), b = e.getBoundingClientRect(), r = d.getElementById("island").getBoundingClientRect();
             seen[id] = w.getComputedStyle(e).visibility == "hidden" ? null : [o.left - w.screen.left + b.left - r.left, b.top - r.top, b.width, b.height].map(Math.round);
           }
@@ -490,11 +492,112 @@ class Luno(unittest.TestCase):
             self.assertIsNone(closed["title"])
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter'))")
             opened = self.js(boxes)
+            # What is on while something plays, and by itself: never behind the camera either.
+            self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
+            self.js(module + "L.hear({ computer: { ...L.computer, camera: true, microphone: true } })")
+            lights = self.js(boxes)["dots"]
+            self.assertGreaterEqual(lights[0], closed["art"][0] + closed["art"][2])
+            self.assertLessEqual(lights[0] + lights[2], left)
+            self.js(module + "L.hear({ computer: { ...L.computer, camera: false, microphone: false } })")
             for part in ("art", "bars", "title", "play"):
                 self.assertGreaterEqual(opened[part][1], height, part)
         finally:
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
             self.js(module + "L.notch = null")
+
+    def volume_changes(self, module, island):
+        """The computer's own volume, changed by another program, and an app that uses the microphone."""
+        if not shutil.which("pactl"):
+            return
+        text = island + "return [d.getElementById('title').textContent, d.getElementById('dots').children.length]"
+        self.assertTrue(self.until(module + "return L.computer?.volume !== undefined && L.computer.volume !== null"))
+        subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "30%"], check=True)
+        self.assertTrue(self.until(module + "return L.computer.volume == 30 && L.activity.kind == 'volume'", seconds=5))
+        self.assertEqual(self.js(text), ["Volume", 0])
+        self.assertTrue(self.until(module + "return L.activity.kind == 'music'", seconds=5))
+        subprocess.run(["pactl", "load-module", "module-null-source", "source_name=mouth"], check=True, stdout=subprocess.DEVNULL)
+        # The sound server moves luno's own bars to a microphone that is new: they must not stay there.
+        kept = lambda: "\tmouth\t" not in subprocess.run("""for n in $(LC_ALL=C pactl list source-outputs | sed -n 's/^\tSource: //p'); do pactl list short sources | grep "^$n\t"; done""",
+                                                          shell=True, capture_output=True, text=True, check=False).stdout
+        until = time.time() + 5
+        while not kept() and time.time() < until:
+            time.sleep(0.1)
+        self.assertTrue(kept())
+        self.assertFalse(self.js(module + "return L.computer.microphone"))
+        with subprocess.Popen(["parec", "-d", "mouth"], stdout=subprocess.DEVNULL) as records:
+            try:
+                self.assertTrue(self.until(module + "return L.privacy.join() == 'microphone'", seconds=5))
+                self.assertEqual(self.js(text)[1], 1)
+            finally:
+                records.terminate()
+        self.assertTrue(self.until(module + "return !L.privacy.length", seconds=5))
+
+    def test_island_tools(self):
+        """The timer, the calendar, the clipboard, the battery and the computer, in the island."""
+        module = 'const { LunoIsland: L } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs"); '
+        island = module + "const w = Services.wm.getMostRecentWindow('luno:island'), d = w?.document, $ = i => d.getElementById(i), look = v => d.querySelector(`[data-view=${v}]`).click(); "
+        calendar = 'const { LunoCalendar: C } = ChromeUtils.importESModule("resource:///modules/LunoCalendar.sys.mjs"); '
+        now = datetime.datetime.now(datetime.UTC)
+        moment = lambda minutes: (now + datetime.timedelta(minutes=minutes)).strftime("%Y%m%dT%H%M%SZ")
+        text = f"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Tea\\, with\r\n  Ada\r\nDTSTART:{moment(5)}\r\nDURATION:PT1H\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".ics", newline="") as file:
+            file.write(text)
+            file.flush()
+            try:
+                self.assertTrue(self.until(island + "return !!d && !!L.battery && !L.shown"))
+                self.js("document.getElementById('cmd_lunoIsland').doCommand()")
+                self.assertTrue(self.until(island + "return $('panel').state == 'open' && $('island').dataset.open == 'true'"))
+                self.assertTrue(self.until(island + "look('system'); return L.stats?.total > 0.2 && $('meters').textContent.includes(' GB')"))
+                self.assertTrue(self.js(island + "return L.stats.cpu >= 0 && L.stats.cpu <= 100 && L.stats.used < L.stats.total"))
+                self.js(island + "look('timer'); d.querySelector('[data-minutes=\"5\"]').click()")
+                self.assertRegex(self.js(island + "return $('left').textContent"), "^(5:00|4:5\\d)$")
+                self.js(island + "$('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
+                self.assertTrue(self.until(island + "return !L.summoned && $('island').dataset.open == 'false' && /^4:/.test($('value').textContent)"))
+                self.js(island + "L.startTimer(0.005)")
+                self.assertTrue(self.until(island + "return L.activity?.kind == 'ring' && $('title').textContent == 'Time is up'"))
+                self.js(island + "L.hide()")
+                self.assertTrue(self.until(island + "return !L.shown && $('panel').state == 'closed'"))
+                # It comes by itself, a few minutes before.
+                self.js(calendar + "await C.add('file://' + args[0])", file.name)
+                self.assertTrue(self.until(island + "return $('title').textContent == 'Tea, with Ada' && /^[45] min$/.test($('value').textContent)"))
+                self.js(island + "L.hide()")
+                self.assertTrue(self.until(island + "return !L.shown"))
+                self.js(island + "L.power({ level: 0.21, charging: false }); L.power({ level: 0.2, charging: false })")
+                self.assertEqual(self.js(island + "return [$('title').textContent, $('value').textContent]"), ["Battery is low", "20%"])
+                self.js(island + "L.toggle()")
+                self.js(island + "look('clipboard'); $('keep-copies').click()")
+                self.assertTrue(self.until(island + "return $('keep-copies').hidden"))
+                copy = "Cc['@mozilla.org/widget/clipboardhelper;1'].getService(Ci.nsIClipboardHelper).copyString(args[0])"
+                for word in ("first", "second"):
+                    self.js(copy, word)
+                    self.assertTrue(self.until(island + "return $('copied').textContent.startsWith(args[0])", word))
+                self.js(island + "[...$('copied').querySelectorAll('button')].find(b => b.textContent == 'first').click()")
+                self.assertEqual(self.js("return navigator.clipboard.readText()"), "first")
+                with self.assertRaisesRegex(Exception, "https address"):
+                    self.js(calendar + "await C.add('ftp://news.test/a.ics')")
+            finally:
+                self.js(island + calendar + """L.stopTimer(); L.summoned = false; for (const a of C.addresses) C.remove(a);
+                  const { LunoClipboard: P } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs"); await P.enable(false); P.clear()""")
+
+    def test_calendar(self):
+        """Repeated events, time zones and changes to single days, as Google and Outlook write them."""
+        events = lambda body, start, end: self.js("""const { eventsOf } = ChromeUtils.importESModule("resource:///modules/LunoCalendar.sys.mjs");
+          return eventsOf(args[0], Date.parse(args[1]), Date.parse(args[2]), "Europe/Berlin").map(e => `${new Date(e.start).toISOString().slice(0, 16)} ${(e.end - e.start) / 60000} ${e.title}`)""",
+          "\n".join(["BEGIN:VEVENT", *body, "END:VEVENT"]), start + "T00:00Z", end + "T00:00Z")
+        weekly = ["UID:a", "SUMMARY:Run", "DTSTART;TZID=America/New_York:20261026T090000", "DTEND;TZID=America/New_York:20261026T100000", "RRULE:FREQ=WEEKLY;BYDAY=MO,TH"]
+        # New York leaves summer time on 1 November.
+        self.assertEqual(events(weekly, "2026-10-25", "2026-11-03"), ["2026-10-26T13:00 60 Run", "2026-10-29T13:00 60 Run", "2026-11-02T14:00 60 Run"])
+        self.assertEqual(events([*weekly, "EXDATE;TZID=America/New_York:20261029T090000", "END:VEVENT", "BEGIN:VEVENT", "UID:a", "SUMMARY:Run late",
+                                 "RECURRENCE-ID;TZID=America/New_York:20261102T090000", "DTSTART;TZID=America/New_York:20261102T120000"], "2026-10-25", "2026-11-03"),
+                         ["2026-10-26T13:00 60 Run", "2026-11-02T17:00 0 Run late"])
+        start = ["SUMMARY:X", 'DTSTART;TZID="W. Europe Standard Time":20260131T080000', "DURATION:PT30M"]
+        for rule, end, days in (
+                ("FREQ=MONTHLY", "2026-06-02", ["2026-01-31", "2026-03-31", "2026-05-31"]), ("FREQ=MONTHLY;BYDAY=-1FR", "2026-04-01", ["2026-02-27", "2026-03-27"]),
+                ("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "2026-04-01", ["2026-02-27", "2026-03-31"]), ("FREQ=DAILY;INTERVAL=2;COUNT=3", "2026-04-01", ["2026-01-31", "2026-02-02", "2026-02-04"]),
+                ("FREQ=WEEKLY;INTERVAL=2;UNTIL=20260228T235959Z", "2026-04-01", ["2026-01-31", "2026-02-14", "2026-02-28"]), ("FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "2027-04-01", ["2026-03-08", "2027-03-14"])):
+            self.assertEqual([e[:10] for e in events([*start, "RRULE:" + rule], "2026-01-01", end)], days, rule)
+        self.assertEqual(events(["DTSTART;VALUE=DATE:20260510", "DTEND;VALUE=DATE:20260512"], "2026-05-01", "2026-06-01"), ["2026-05-09T22:00 2880 Busy"])
+        self.assertEqual(events([*start, "STATUS:CANCELLED"], "2026-01-01", "2027-01-01"), [])
 
     def lock_or_unlock(self, *answers):
         """Uses the Space's own command, and answers the prompts it opens; None cancels one."""

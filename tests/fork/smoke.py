@@ -162,10 +162,43 @@ def island(b, folder):
     return "at the top of the screen"
 
 
-KNOWN = """function run() {
+def computer(b, _):
+    """What this computer says about itself; which of it there is depends on the machine."""
+    module = "const { LunoIsland: L } = ChromeUtils.importESModule('resource:///modules/LunoIsland.sys.mjs'); "
+    if not b.js(module + "return L.possible;"):
+        return "no island on this system"
+    b.js(module + "L.send('stats on');")
+    until = time.time() + 30
+    while time.time() < until and not b.js(module + "return L.stats && L.computer;"):
+        time.sleep(.5)
+    seen = b.js(module + "L.send('stats off'); return { computer: L.computer, stats: L.stats, battery: L.battery };")
+    print("     ", json.dumps(seen))
+    assert seen["computer"], "nothing about the volume and the brightness"
+    assert seen["stats"] and seen["stats"]["total"] > 1 and 0 <= seen["stats"]["cpu"] <= 100, "no numbers for the processor and the memory"
+    if sys.platform == "darwin" and seen["computer"]["volume"] is not None:
+        old = seen["computer"]["volume"]
+        new = 60 if old < 50 else 30
+        subprocess.run(["osascript", "-e", f"set volume output volume {new}"], check=True)
+        until = time.time() + 10
+        while (now := b.js(module + "return [L.computer.volume, L.activity?.kind];")) != [new, "volume"]:
+            assert time.time() < until, f"the new volume did not show: {now}"
+            time.sleep(.2)
+        subprocess.run(["osascript", "-e", f"set volume output volume {old}"], check=True)
+        return f"volume {old} to {new}, and the island shows it"
+    return ", ".join(k for k, v in seen["computer"].items() if v is not None)
+
+
+KNOWN = """ObjC.import('Foundation');
+function run() {
   $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
-  const item = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem;
-  return ObjC.deepUnwrap(item.nowPlayingInfo.allKeys).join(' ') + ' | artwork: ' + (item.artwork.isNil() ? 'nil' : item.artwork.description.js);
+  const said = [], ask = (name, f) => { try { said.push(name + ': ' + f()); } catch (e) { said.push(name + ' failed: ' + e); } };
+  const R = $.NSClassFromString('MRNowPlayingRequest'), item = R.localNowPlayingItem;
+  ask('keys', () => ObjC.deepUnwrap(item.nowPlayingInfo.allKeys).join(' '));
+  ask('identifier', () => item.nowPlayingInfo.objectForKey('kMRMediaRemoteNowPlayingInfoArtworkIdentifier').description.js);
+  ask('metadata', () => item.metadata.description.js.slice(0, 900));
+  for (const key of ['artworkData', 'artworkDataURL', 'artworkURL', 'artworkIdentifier', 'hasArtworkData', 'availableArtworkFormats', 'remoteArtworks'])
+    ask(key, () => { const v = item.valueForKey(key); return v.isNil() ? 'nil' : v.description.js.slice(0, 200); });
+  return said.join('\\n');
 }"""
 
 
@@ -211,7 +244,7 @@ def main():
     b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
     print(f"ok   started in {time.time() - started:.1f} s")
     failed = 0
-    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (now_playing, url)):
+    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (computer, None), (now_playing, url)):
         try:
             print("ok  ", check.__name__, check(b, value))
         except Exception:

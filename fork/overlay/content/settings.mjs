@@ -71,6 +71,40 @@ $("luno-picture-remove").addEventListener("click", () => attempt($("luno-picture
   return "The sky is back.";
 }));
 
+// ---- Appearance: calendars ----
+
+const { LunoCalendar, CHANGED: CALENDAR } = ChromeUtils.importESModule("resource:///modules/LunoCalendar.sys.mjs");
+
+function showCalendars() {
+  const { addresses } = LunoCalendar;
+  $("luno-calendar-list").hidden = !addresses.length;
+  $("luno-calendar-list").replaceChildren(...addresses.map(address => {
+    // Such an address is as good as a password: only where it is from is shown.
+    const url = new URL(address), name = url.protocol == "file:" ? decodeURIComponent(url.pathname.split("/").at(-1)) : url.hostname;
+    const remove = html("button", { className: "zen-settings-button", textContent: `Remove ${name}` });
+    remove.addEventListener("click", () => LunoCalendar.remove(address));
+    return remove;
+  }));
+}
+
+const addCalendar = address => attempt($("luno-calendar-status"), async () => {
+  if (!address) {
+    return null;
+  }
+  $("luno-calendar-status").textContent = "Reading the calendar…";
+  await LunoCalendar.add(address);
+  $("luno-calendar").value = "";
+  return "Your calendar is in the island.";
+});
+$("luno-calendar-add").addEventListener("click", () => addCalendar($("luno-calendar").value));
+$("luno-calendar-file").addEventListener("click", async () => {
+  const path = await choose("Choose a calendar", "Calendars", "*.ics");
+  await addCalendar(path && PathUtils.toFileURI(path));
+});
+Services.obs.addObserver(showCalendars, CALENDAR);
+window.addEventListener("unload", () => Services.obs.removeObserver(showCalendars, CALENDAR), { once: true });
+showCalendars();
+
 // ---- Appearance: fonts ----
 
 const KNOWN = ["Atkinson Hyperlegible", "DM Sans", "Figtree", "Fira Code", "Fira Sans", "IBM Plex Mono", "IBM Plex Sans", "Inter", "JetBrains Mono", "Karla", "Lato", "Lexend", "Lora", "Manrope", "Merriweather", "Montserrat", "Noto Sans", "Nunito", "Open Sans", "Outfit", "Poppins", "Public Sans", "Quicksand", "Roboto", "Roboto Mono", "Rubik", "Source Code Pro", "Source Sans 3", "Space Grotesk", "Space Mono", "Work Sans"];

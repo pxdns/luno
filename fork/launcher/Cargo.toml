@@ -26,7 +26,7 @@ portable-pty = "0.9"
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus = "5"
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Foundation", "Media_Control"] }
+windows = { version = "0.62", features = ["Foundation", "Media_Control", "Storage_Streams"] }
 [profile.release]
 opt-level = "s"
 lto = true
