@@ -9,7 +9,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: |
-          pip install -q dmgbuild==2.0.0
+          pip install -q dmgbuild==2.0.0 pillow==13.0.0
           mkdir -p fork/out/luno.app/Contents/MacOS shots
           cp /bin/echo fork/out/luno.app/Contents/MacOS/luno
           mkdir fork/out/luno.app/Contents/Resources; cp fork/brand/luno.icns fork/out/luno.app/Contents/Resources/
@@ -29,6 +29,7 @@ jobs:
         with: { python-version: "3.13" }
       - shell: bash
         run: |
+          pip install -q pillow==13.0.0
           mkdir -p fork/out/luno shots; cp /c/Windows/System32/notepad.exe fork/out/luno/luno.exe; cp LICENSE* fork/out/luno/ || echo x > fork/out/luno/x.txt
           dotnet tool install --global wix --version 5.0.2; export PATH="$PATH:$USERPROFILE/.dotnet/tools"
           wix extension add -g WixToolset.UI.wixext/5.0.2
