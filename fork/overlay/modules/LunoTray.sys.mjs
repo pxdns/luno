@@ -96,6 +96,8 @@ export const LunoTray = {
     holder = mine;
     mine.addEventListener("load", async () => {
       before?.focus();
+      // Or it would be one more window of luno in the taskbar.
+      mine.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).visibility = false;
       await lazy.LunoClipboard.load();
       if (holder != mine) {
         return; // switched off meanwhile

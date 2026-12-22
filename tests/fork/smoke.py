@@ -224,6 +224,30 @@ def screen_picture(folder, name):
         subprocess.run(["screencapture", "-x", os.path.join(folder, name + "-screen.png")], check=False)
 
 
+# luno gives up an administrator's rights when it starts. GitHub's desktop keeps them, and a taskbar with more
+# rights than an app takes no icon from it. On a usual computer both have the usual ones.
+START = ["--no-deelevate"] if sys.platform == "win32" else []
+
+
+def in_the_taskbar():
+    """The names of luno's windows that Windows shows in the taskbar."""
+    import ctypes
+    from ctypes import wintypes
+    user, found = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(window, _):
+        kind, title = ctypes.create_unicode_buffer(99), ctypes.create_unicode_buffer(99)
+        user.GetClassNameW(window, kind, 99)
+        user.GetWindowTextW(window, title, 99)
+        tool = user.GetWindowLongW(window, -20) & 0x80
+        if kind.value in ("MozillaWindowClass", "MozillaDialogClass") and user.IsWindowVisible(window) and not user.GetWindow(window, 4) and not tool:
+            found.append(title.value)
+        return True
+    user.EnumWindows(each, 0)
+    return found
+
+
 TRAY = r"""Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -Namespace Luno -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.IntPtr e);'
 $root = [Windows.Automation.AutomationElement]::RootElement
@@ -261,6 +285,9 @@ def tray(b, folder):
         b.js(clipboard + put + "L.check();", text)
     icon = os.path.join(os.path.abspath(folder), "tray-icon.png")
     if sys.platform == "win32":
+        names = in_the_taskbar()
+        print("      in the taskbar:", names)
+        assert len(names) == 1, names
         with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False) as f:
             f.write(TRAY)
         done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name, os.path.join(os.path.abspath(folder), "tray-screen.png"), icon], capture_output=True, text=True, timeout=120, check=False)
@@ -304,7 +331,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/"
     started = time.time()
-    b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
+    b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800), args=START)
     print(f"ok   started in {time.time() - started:.1f} s")
     failed = 0
     for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (computer, None), (now_playing, url), (tray, folder)):

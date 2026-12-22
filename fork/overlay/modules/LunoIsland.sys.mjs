@@ -440,7 +440,13 @@ export const LunoIsland = {
       const before = Services.focus.activeWindow;
       const features = "chrome,dialog=yes,popup=yes,titlebar=no,suppressanimation,width=1,height=1,left=-100,top=-100";
       holder = Services.ww.openWindow(null, "chrome://browser/content/luno/island.xhtml", "_blank", features, null);
-      holder.addEventListener("load", () => before?.focus(), { once: true });
+      const mine = holder;
+      mine.addEventListener("load", () => {
+        before?.focus();
+        if (lazy.AppConstants.platform == "win") { // or it would be one more window of luno in the taskbar
+          mine.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).visibility = false;
+        }
+      }, { once: true });
     }
   },
 
