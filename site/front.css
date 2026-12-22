@@ -618,7 +618,7 @@ html:not(.js) :is(.spaces, .late) .stack {
 
   /* As large as it is on the screen in the picture (--notch: its width of the screen), and the lens in it. */
   & .notch {
-    --size: calc(var(--notch, 12.2) * 1cqi);
+    --size: calc(var(--notch, 11.56) * 1cqi);
     position: absolute;
     top: 0;
     left: 50%;

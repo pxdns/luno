@@ -24,6 +24,7 @@ const Trailer = (() => {
   const LUNO = { x: 1666 / 2880, y: 550 / 1800, r: 220 / 2880 }; // the logo in the picture of a new tab
   const SPACES = [["Home.", "space-home", "#2f86e6"], ["Travel.", "space-travel", "#e0703f"], ["Study.", "space-study", "#1f9c86"], ["Weekend.", "space-weekend", "#7a62dc"]];
   const COLOURS = [["colours", "#5fb0ff"], ["colours-1", "#f08fb8"], ["colours-3", "#f25e6b"], ["colours-4", "#ff8558"], ["colours-5", "#f8d558"], ["colours-6", "#34e895"], ["colours-7", "#5fc3d8"]];
+  const NOTCH = .1156; // how much of the width of the Mac's screen its notch is
   const WORDMARK = "M4 2V34 M16 14V24A10 10 0 0 0 36 24V14 M48 34V24A10 10 0 0 1 68 24V34 M80 24A10 10 0 1 0 100 24A10 10 0 1 0 80 24";
 
   function create(c, logo, pictures, drawings) {
@@ -96,7 +97,7 @@ const Trailer = (() => {
     /** A picture of the browser: the point (fx, fy) of it stands at (x, y), and it is `wide` across. */
     function screen(name, { x = 960, y = 540, wide = 1300, fx = .5, fy = .5, alpha = 1, lit = "#4aa3ff", shine = 0, frame = true, over = false } = {}) {
       if (alpha <= 0) return;
-      const W = wide * u, H = W * .625, l = x * u - fx * W, top = y * u - fy * H;
+      const picture = pictures(name), W = wide * u, H = W * (picture ? picture.height / picture.width : .625), l = x * u - fx * W, top = y * u - fy * H;
       if (l > w || l + W < 0 || top > h || top + H < 0) return;
       c.save();
       c.globalAlpha = alpha;
@@ -112,7 +113,6 @@ const Trailer = (() => {
       c.save();
       c.clip();
       c.imageSmoothingQuality = "high";
-      const picture = pictures(name);
       if (picture) c.drawImage(picture, l, top, W, H);
       if (shine > 0 && shine < 1) { // light passes over the glass
         const s = l + mix(-.4, 1.4, shine) * W, g = c.createLinearGradient(s - .16 * W, top, s + .16 * W, top + .12 * W);
@@ -300,36 +300,75 @@ const Trailer = (() => {
       });
     }
 
-    // ---- 39: the terminal ----
-    function terminal() {
-      const n = Math.min(19, Math.max(0, Math.floor((t - 39.4) / .1)));
-      fill(INK);
-      screen("terminal-" + String(n).padStart(2, "0"), { wide: mix(4300, 4120, out(39, 42, t)), x: 120, y: 26, fx: .1665, fy: .012, frame: false });
-      say("A real terminal.", 120, 850, 132, 39.2, 42.4, { align: "left", colour: "#0b1a38", weight: 700, step: .1 });
-      say("In a tab.", 120, 985, 132, 39.8, 42.4, { align: "left", colour: "#1c6fd6", weight: 700, step: .1 });
-    }
-
-    // ---- 42: the island, at the top of the screen ----
-    function island() {
-      const wide = mix(2880, 3000, at(42, 45, t)), size = wide / 2880, open = out(42.5, 43.5, t);
-      const [W, H] = [mix(502, 760, open) * size, mix(68, 256, open) * size]; // as large as it is, closed and open
-      fill(INK);
-      screen("newtab-day", { wide, y: 0, fy: 0, frame: false });
+    // ---- 39: the island, at the top of the screen ----
+    // The screens are photographs of real desktops (desktop.py). The laptop and its notch are drawn.
+    const LID = 14 / 1600, TALL = 9 / 16;
+    function laptop(x, y, wide, open) {
+      const W = wide * u, H = W * TALL, l = x * u - W / 2, top = y * u - H / 2, b = W * LID;
       c.save();
+      c.shadowColor = "rgba(74,163,255,.30)";
+      c.shadowBlur = 130 * u;
+      c.fillStyle = "#0a0b0e";
       c.beginPath();
-      c.roundRect((960 - W / 2) * u, -1, W * u, H * u, [0, 0, mix(28, 52, open) * size * u, mix(28, 52, open) * size * u]);
-      c.shadowColor = "rgba(0,10,40,.45)";
-      c.shadowBlur = 60 * u;
-      c.fillStyle = "#000";
+      c.roundRect(l - b, top - b, W + 2 * b, H + 2.2 * b, [b * 1.9, b * 1.9, 0, 0]);
       c.fill();
       c.shadowColor = "transparent";
-      c.clip();
-      screen("island", { wide, y: 0, fy: 0, frame: false, alpha: 1 - smooth(.1, .5, open) });
-      screen("island-open-" + Math.floor(t * 6) % 8, { wide, y: 0, fy: 0, frame: false, alpha: smooth(.3, .9, open) });
+      c.lineWidth = W * .0016;
+      c.strokeStyle = "#8d949f";
+      c.stroke();
       c.restore();
+      screen("mac-music", { x, y, wide, frame: false });
+      screen("mac-open", { x, y, wide, frame: false, alpha: open });
+      // the notch: glass-black, with the lens of the camera in it
+      const nw = W * NOTCH, nh = nw * .173, r = nw * .054;
+      c.save();
+      c.fillStyle = "#000";
+      c.beginPath();
+      c.roundRect(x * u - nw / 2, top - b * .5, nw, nh + b * .5, [0, 0, r, r]);
+      c.fill();
+      const lens = nh * .16, ly = top + nh * .46;
+      for (const [size, colour] of [[1, "#0d1017"], [.72, "#141c33"], [.4, "#070a12"]]) {
+        c.fillStyle = colour;
+        c.beginPath();
+        c.arc(x * u, ly, lens * size, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = "rgba(150,185,255,.55)";
+      c.beginPath();
+      c.arc(x * u - lens * .3, ly - lens * .3, lens * .16, 0, 7);
+      c.fill();
+      // the lower half of the laptop, seen from the front
+      const dw = W * 1.17, dh = W * .017, dy = top + H + b * 1.2, metal = c.createLinearGradient(0, dy, 0, dy + dh);
+      for (const [at, colour] of [[0, "#f0f2f5"], [.22, "#c3c8d0"], [.55, "#a3a9b3"], [1, "#6d737e"]]) metal.addColorStop(at, colour);
+      c.fillStyle = metal;
+      c.beginPath();
+      c.roundRect(x * u - dw / 2, dy, dw, dh, [dh * .15, dh * .15, dh * .8, dh * .8]);
+      c.fill();
+      c.fillStyle = "rgba(60,66,78,.5)";
+      c.beginPath();
+      c.roundRect(x * u - W * .07, dy, W * .14, dh * .42, [0, 0, dh * .4, dh * .4]);
+      c.fill();
+      c.restore();
+    }
+
+    function island() {
+      const near = mix(1840, 1900, at(39, 42, t));
+      dark("#2f86e6", .3, .5);
+      laptop(960, 44 + near * TALL / 2, near, smooth(40.3, 40.7, t));
       stage();
-      say("Now playing.", 120, 890, 132, 42.3, 45.4, { align: "left", weight: 700, step: .1 });
-      say("From any app, at the top of your screen.", 124, 972, 50, 42.8, 45.4, { align: "left", weight: 500, colour: "#c5d3ee", step: .06 });
+      say("Now playing.", 120, 890, 132, 39.3, 42.1, { align: "left", weight: 700, step: .1 });
+      say("From any app, in the notch.", 124, 972, 50, 39.8, 42.1, { align: "left", weight: 500, colour: "#c5d3ee", step: .06 });
+    }
+
+    // ---- 42: on every computer ----
+    function computers() {
+      const back = out(41.9, 43.6, t), aside = n => out(42.3 + n * .25, 43.9 + n * .25, t), drift = 1 + .015 * at(43, 45, t);
+      dark("#2f86e6", .42, .45);
+      screen("windows-open", { x: mix(-420, 400, aside(0)), y: 440, wide: 760 * drift, alpha: aside(0) });
+      screen("linux-open", { x: mix(2340, 1520, aside(1)), y: 440, wide: 760 * drift, alpha: aside(1) });
+      const wide = mix(1900, 900, back) * drift;
+      laptop(960, mix(44 + 1900 * TALL / 2, 480, back), wide, 1);
+      say("On Mac, Windows and Linux.", 960, 930, 96, 42.6, 45.3, { weight: 700, step: .12 });
     }
 
     // ---- 45: everything at once ----
@@ -426,7 +465,7 @@ const Trailer = (() => {
       say("Free and open source   ·   thebrowserluno.vercel.app", 960, 946, 28, 53, 99, { weight: 450, colour: "#9fb2d6", step: .04 });
     }
 
-    const SCENES = [[0, promise], [6, reveal], [14, typing], [18, rest], [21, spaces], [33, ads], [36, colour], [39, terminal], [42, island], [45, everything], [51, name]];
+    const SCENES = [[0, promise], [6, reveal], [14, typing], [18, rest], [21, spaces], [33, ads], [36, colour], [39, island], [42, computers], [45, everything], [51, name]];
     return (seconds, width, height) => {
       [t, w, h, u] = [seconds / BEAT, width, height, height / 1080];
       c.globalAlpha = 1;

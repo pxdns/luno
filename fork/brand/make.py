@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Draws luno's app icons and marks as SVG, from logo.svg. fork/brand/render.cjs turns them into PNG, ICO and ICNS."""
 import os
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -16,17 +17,19 @@ def save(name, body, box="0 0 96 96"):
                 f'aria-label="luno">\n  <title>luno</title>\n  {body}\n</svg>\n')
 
 
-def tile(top, bottom, logo, scale=.72):
-    """The app icon: the logo on one quiet colour."""
-    at = 48 - 50 * scale
-    return (f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs>'
-            f'<rect x="4" y="4" width="88" height="88" rx="21" fill="url(#sky)"/><rect x="4.4" y="4.4" width="87.2" height="87.2" rx="20.6" fill="none" stroke="#16245c" stroke-opacity=".10" stroke-width=".8"/>'
-            f'<g transform="translate({at} {at}) scale({scale})">{shapes(logo)}</g>')
+def tile(sky, moon, logo, scale):
+    """The app icon: the logo as a full moon in the night, one that is easy to find among blue and white icons."""
+    at, shape = 48 - 50 * scale, re.search(r' d="([^"]+)"', shapes(logo))[1]
+    return (f'<defs><linearGradient id="sky" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="{sky[0]}"/><stop offset="1" stop-color="{sky[1]}"/></linearGradient>'
+            f'<linearGradient id="moon" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="{moon[0]}"/><stop offset="1" stop-color="{moon[1]}"/></linearGradient></defs>'
+            f'<rect x="4" y="4" width="88" height="88" rx="21" fill="url(#sky)"/>'
+            f'<path transform="translate({at:.2f} {at:.2f}) scale({scale})" fill="url(#moon)" fill-rule="evenodd" d="{shape}"/>')
 
 
-save("app-icon.svg", tile("#ffffff", "#dcebfb", "logo.svg"))
-save("app-icon-small.svg", tile("#ffffff", "#dcebfb", "logo-small.svg", .86))
-save("app-icon-private.svg", tile("#1d2a55", "#0b1230", "logo-dark.svg"))
+NIGHT, MOON = ("#1f3a86", "#070d2a"), ("#fff6e3", "#ffd59a")
+save("app-icon.svg", tile(NIGHT, MOON, "logo.svg", .75))
+save("app-icon-small.svg", tile(NIGHT, MOON, "logo-small.svg", .86))
+save("app-icon-private.svg", tile(("#5b3a9e", "#1c0f3d"), ("#f4ecff", "#c9b0ff"), "logo.svg", .75))
 for name, logo, line in (("luno-day.svg", "logo.svg", "#fff"), ("luno-night.svg", "logo-dark.svg", "#16245c")):
     # On the sky of a new tab the line keeps its own colour, whatever cloud is behind it.
     for folder in ("overlay/content", "../site/assets/sky"):
