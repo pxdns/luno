@@ -24,27 +24,44 @@
   cursor: default;
 }
 
-/* The same black as a notch, with its corners at the bottom only. */
+@property --round {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 10px;
+}
+
+/* A Mac's notch, on every screen: the same black, round below, and with a small curve out to the edge
+   of the screen at each side (--ear). Painted in parts, as no border can curve outwards. */
 #island {
-  width: 250px;
+  --ear: 6px;
+  --solid: linear-gradient(#000, #000);
+  --inner: calc(var(--ear) + var(--round));
+  --edge: calc(var(--round) + 0.5px);
+  width: 262px;
   height: 34px;
+  padding: 0 var(--ear);
   margin: 0 auto;
   overflow: hidden;
-  border-radius: 0 0 14px 14px;
-  background: #000;
-  transition: width 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), height 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), border-radius 0.25s;
+  background:
+    radial-gradient(circle at 0 100%, transparent var(--ear), #000 calc(var(--ear) + 0.5px)) 0 0 / var(--ear) var(--ear),
+    radial-gradient(circle at 100% 100%, transparent var(--ear), #000 calc(var(--ear) + 0.5px)) 100% 0 / var(--ear) var(--ear),
+    radial-gradient(circle at 100% 0, #000 var(--round), transparent var(--edge)) var(--ear) 100% / var(--round) var(--round),
+    radial-gradient(circle at 0 0, #000 var(--round), transparent var(--edge)) calc(100% - var(--ear)) 100% / var(--round) var(--round),
+    var(--solid) 50% 0 / calc(100% - 2 * var(--ear)) calc(100% - var(--round) + 0.5px),
+    var(--solid) 50% 0 / calc(100% - 2 * var(--inner) + 1px) 100%;
+  background-repeat: no-repeat;
+  transition: width 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), height 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), --round 0.25s;
 
   &[data-open="true"] {
     width: var(--wide);
     height: var(--height);
-    border-radius: 0 0 26px 26px;
+    --round: 24px;
   }
 
   /* Around a Mac's camera: the picture on its left, the sound on its right, and nothing behind it. */
   &[data-notch="true"]:not([data-open="true"]) {
     width: var(--notch-width);
     height: var(--notch-height);
-    border-radius: 0 0 11px 11px;
   }
 }
 
@@ -63,7 +80,7 @@
 
   [data-notch="true"] & {
     height: var(--notch-height);
-    padding: 0 8px 0 12px;
+    padding: 0 10px;
   }
 
   [data-notch="true"][data-open="true"] & {
@@ -120,8 +137,8 @@
   height: 22px;
 
   [data-notch="true"]:not([data-open="true"]) & {
-    width: 34px;
-    height: 17px;
+    width: 40px;
+    height: 20px;
   }
 }
 

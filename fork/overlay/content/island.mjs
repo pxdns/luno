@@ -7,8 +7,8 @@
 const { CHANGED, LEVELS, LunoIsland } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs");
 
 const $ = id => document.getElementById(id);
-const WIDTH = { small: 250, open: 380 };
-const WING = 48; // what stands out on each side of a Mac's camera
+const WIDTH = { small: 262, open: 392 }; // with the curves at its sides
+const WING = 64; // what stands out on each side of a Mac's camera
 const make = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let bars = null; // made when first drawn: it takes a tenth of a second, which every start would wait for
@@ -32,7 +32,7 @@ function place(grow) {
   }
 }
 
-const openWidth = () => Math.max(WIDTH.open, (LunoIsland.notch?.width ?? 0) + 4 * WING);
+const openWidth = () => Math.max(WIDTH.open, (LunoIsland.notch?.width ?? 0) + 3 * WING);
 const height = () => (LunoIsland.notch?.height ?? 0) + (LunoIsland.track ? 128 : 66) + LunoIsland.downloads.length * 40;
 
 function measure() {
@@ -77,19 +77,22 @@ function time() {
   $("length").textContent = clock(track.length);
 }
 
-/** How far the song or the download is, from 0 to 1. */
+/** How far the download is, from 0 to 1. */
 function done() {
-  const { track, downloads } = LunoIsland;
-  return track ? position(track) / track.length || 0 : (downloads[0]?.progress ?? 0) / 100;
+  return (LunoIsland.downloads[0]?.progress ?? 0) / 100;
 }
 
-/** The sound itself where it can be heard (Linux). Elsewhere a ring that fills: it never pretends. */
+/**
+ * The sound itself where it can be heard (Linux). macOS and Windows do not let luno hear other apps, so
+ * there the bars only say that something is playing: they move by themselves, and rest when it is paused.
+ * A download has a ring that fills.
+ */
 function draw() {
   bars ??= $("bars").getContext("2d");
   const { width, height } = $("bars");
-  const { levels } = LunoIsland;
+  const { levels, track } = LunoIsland;
   bars.clearRect(0, 0, width, height);
-  if (!levels) {
+  if (!track) {
     const x = width - height / 2, radius = height / 2 - 6;
     bars.lineWidth = 5;
     for (const [colour, part] of [["rgb(255 255 255 / 0.22)", 1], ["#8fc3ff", done()]]) {
@@ -103,7 +106,13 @@ function draw() {
   bars.fillStyle = "#8fc3ff";
   const count = 8, step = width / count;
   for (let i = 0; i < count; i++) {
-    const level = Math.max(levels[i * 2] ?? 0, levels[i * 2 + 1] ?? 0) / 100;
+    let level = 0;
+    if (levels) {
+      level = Math.max(levels[i * 2] ?? 0, levels[i * 2 + 1] ?? 0) / 100;
+    } else if (track.playing) {
+      const now = calm.matches ? 0 : performance.now() / 1000;
+      level = 0.5 + 0.24 * Math.sin(now * 5.1 + i * 1.7) + 0.2 * Math.sin(now * 8.3 + i * 2.9);
+    }
     const size = Math.max(5, level * height);
     bars.beginPath();
     bars.roundRect(i * step + 2, (height - size) / 2, step - 5, size, 3);
@@ -175,16 +184,8 @@ window.addEventListener("unload", () => {
   Services.obs.removeObserver(draw, LEVELS);
   LunoIsland.send("levels off");
 }, { once: true });
-setInterval(() => {
-  if (LunoIsland.shown) {
-    if (!LunoIsland.levels) {
-      draw();
-    }
-    if (open) {
-      time();
-    }
-  }
-}, 500);
+setInterval(() => open && time(), 500);
+setInterval(() => LunoIsland.shown && LunoIsland.track?.playing && !LunoIsland.levels && !calm.matches && draw(), 50);
 if (document.readyState != "complete") {
   await new Promise(done => window.addEventListener("load", done, { once: true }));
 }

@@ -484,7 +484,7 @@ class Luno(unittest.TestCase):
           return seen;"""
         try:
             closed = self.js(boxes)
-            self.assertEqual(closed["island"], [left - 48, 0, width + 96, height])
+            self.assertEqual(closed["island"], [left - 64, 0, width + 128, height])
             self.assertLessEqual(closed["art"][0] + closed["art"][2], left)
             self.assertGreaterEqual(closed["bars"][0], left + width)
             self.assertIsNone(closed["title"])
