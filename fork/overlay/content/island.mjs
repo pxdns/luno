@@ -9,10 +9,11 @@ const { LunoCalendar } = ChromeUtils.importESModule("resource:///modules/LunoCal
 const { LunoClipboard, CHANGED: COPIED } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");
 
 const $ = id => document.getElementById(id);
-const WIDTH = { small: 262, tiny: 96, open: 392 }; // with the curves at its sides
+const WIDTH = { small: 262, tiny: 96, open: 420 }; // with the curves at its sides
 const ICONS = "chrome://browser/skin/zen-icons/";
 const EAR = 6; // see island.css
-const WING = 64; // what stands out on each side of a Mac's camera
+const WING = 84; // what stands out on each side of a Mac's camera
+const BELOW = 10; // the space kept free under the camera while it is open
 const make = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let bars = null; // made when first drawn: it takes a tenth of a second, which every start would wait for
@@ -68,10 +69,10 @@ function musicFace() {
 const small = () => {
   const { notch } = LunoIsland, { idle, tiny } = face();
   return notch
-    ? { width: notch.width + 2 * (idle ? EAR : WING), height: notch.height }
+    ? { width: notch.width + 2 * (idle ? EAR : WING), height: notch.height + (idle ? 0 : 4) }
     : { width: tiny ? WIDTH.tiny : WIDTH.small, height: 34 };
 };
-const openWidth = () => Math.max(WIDTH.open, (LunoIsland.notch?.width ?? 0) + 3 * WING);
+const openWidth = () => Math.max(WIDTH.open, (LunoIsland.notch?.width ?? 0) + 260);
 const inside = () => ({
   music: LunoIsland.track ? 122 : 66,
   timer: 62,
@@ -79,7 +80,8 @@ const inside = () => ({
   clipboard: 16 + Math.max(1, $("copied").children.length) * 32,
   system: 88,
 })[view];
-const height = () => (LunoIsland.notch?.height ?? 0) + inside() + LunoIsland.downloads.length * 40 + 42;
+const clear = () => (LunoIsland.notch ? LunoIsland.notch.height + BELOW : 0);
+const height = () => clear() + inside() + LunoIsland.downloads.length * 40 + 42;
 
 /** Centred on the top edge of the screen. The window grows before the island does, and shrinks after it. */
 function place(grow) {
@@ -108,7 +110,7 @@ function measure() {
   style.setProperty("--wide", `${openWidth()}px`);
   style.setProperty("--small-width", `${size.width}px`);
   style.setProperty("--small-height", `${size.height}px`);
-  style.setProperty("--notch-height", `${notch?.height ?? 0}px`);
+  style.setProperty("--clear", `${clear()}px`);
   $("island").dataset.notch = !!notch;
   $("island").dataset.open = open;
   $("island").dataset.view = view;
@@ -447,9 +449,7 @@ for (const tab of $("tabs").querySelectorAll("[data-view]")) {
 $("stop").addEventListener("click", () => LunoIsland.stopTimer());
 $("keep-copies").addEventListener("click", () => LunoClipboard.enable(true).then(show));
 $("add-calendar").addEventListener("click", () => {
-  const browser = Services.wm.getMostRecentWindow("navigator:browser");
-  browser?.openPreferences("appearance");
-  browser?.focus();
+  ChromeUtils.importESModule("resource:///modules/zen/settings/ZenSettings.sys.mjs").ZenSettings.open("appearance");
   leave();
 });
 document.addEventListener("focusin", () => setOpen(true));

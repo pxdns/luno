@@ -76,13 +76,13 @@
   }
 
   [data-notch="true"] & {
-    height: var(--notch-height);
-    padding: 0 10px;
+    height: var(--small-height);
+    padding: 2px 14px 0;
   }
 
   [data-notch="true"][data-open="true"] & {
-    height: calc(var(--notch-height) + 58px);
-    padding: calc(var(--notch-height) + 6px) 18px 0;
+    height: calc(var(--clear) + 58px);
+    padding: calc(var(--clear) + 6px) 18px 0;
   }
 
   [data-tiny="true"]:not([data-notch="true"]) & {
@@ -94,7 +94,7 @@
   }
 
   [data-open="true"]:not([data-view="music"]) & {
-    height: var(--notch-height);
+    height: var(--clear);
     padding-block: 0;
     visibility: hidden;
   }

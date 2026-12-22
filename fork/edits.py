@@ -363,7 +363,7 @@ APP = {
          '  <menuitem label="Save a Copy" command="cmd_lunoSaveSpace"/>\n  <menuitem label="Archive" command="cmd_lunoArchiveSpace"/>\n'
          '  <menuitem label="Saved Spaces" command="cmd_lunoSavedSpaces"/>\n  <menuitem id="context_zenDeleteWorkspace" '),
         ('    <key id="key_sanitize" ',
-         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="v" modifiers="accel,alt"/>\n    <key id="key_lunoIsland" command="cmd_lunoIsland" key="n" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
+         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="p" modifiers="accel,alt"/>\n    <key id="key_lunoIsland" command="cmd_lunoIsland" key="n" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
     ],
     C + "zen-sets.js": [
         ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",

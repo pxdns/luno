@@ -46,8 +46,6 @@ def run(*args):
 def main():
     program, out = os.path.abspath(sys.argv[1]), sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    run("defaults", "write", "com.apple.dock", "autohide", "-bool", "true")
-    run("killall", "Dock")
     with tempfile.TemporaryDirectory() as folder:
         script = os.path.join(folder, "screen.swift")
         with open(script, "w") as f:
@@ -68,8 +66,9 @@ def main():
 
 
 def show(b, out, pages):
-    b.js("""document.getElementById("remote-control-box").style.display = "none"; window.moveTo(screen.availLeft, screen.availTop);
-      window.resizeTo(screen.availWidth, screen.availHeight); window.focus();
+    b.js("""document.getElementById("remote-control-box").style.display = "none"; // The desktop shows around the window, as on anyone's Mac.
+      const wide = Math.round(screen.width * 0.8), high = Math.round(screen.height * 0.74);
+      window.resizeTo(wide, high); window.moveTo(Math.round((screen.width - wide) / 2), Math.round(screen.height * 0.095)); window.focus();
       const space = gZenWorkspaces.getActiveWorkspaceFromCache();
       gZenWorkspaces.saveWorkspace(Object.assign(space, { name: "Weekend", icon: "chrome://browser/skin/zen-icons/selectable/leaf.svg" }));
       for (const page of args[0]) gBrowser.addTrustedTab(page);""", pages)

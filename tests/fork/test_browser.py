@@ -486,7 +486,7 @@ class Luno(unittest.TestCase):
           return seen;"""
         try:
             closed = self.js(boxes)
-            self.assertEqual(closed["island"], [left - 64, 0, width + 128, height])
+            self.assertEqual(closed["island"], [left - 84, 0, width + 168, height + 4])
             self.assertLessEqual(closed["art"][0] + closed["art"][2], left)
             self.assertGreaterEqual(closed["bars"][0], left + width)
             self.assertIsNone(closed["title"])
@@ -500,7 +500,7 @@ class Luno(unittest.TestCase):
             self.assertLessEqual(lights[0] + lights[2], left)
             self.js(module + "L.hear({ computer: { ...L.computer, camera: false, microphone: false } })")
             for part in ("art", "bars", "title", "play"):
-                self.assertGreaterEqual(opened[part][1], height, part)
+                self.assertGreaterEqual(opened[part][1], height + 10, part)
         finally:
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
             self.js(module + "L.notch = null")
@@ -549,6 +549,16 @@ class Luno(unittest.TestCase):
                 self.assertTrue(self.until(island + "return $('panel').state == 'open' && $('island').dataset.open == 'true'"))
                 self.assertTrue(self.until(island + "look('system'); return L.stats?.total > 0.2 && $('meters').textContent.includes(' GB')"))
                 self.assertTrue(self.js(island + "return L.stats.cpu >= 0 && L.stats.cpu <= 100 && L.stats.used < L.stats.total"))
+                self.js(island + "look('calendar'); $('add-calendar').click()")
+                settings = "const s = Services.wm.getMostRecentWindow('Zen:Settings')?.document; "
+                self.assertTrue(self.until(settings + "return s?.getElementById('luno-calendar')?.getClientRects().length > 0"))
+                self.js(settings + "s.getElementById('luno-calendar').value = 'https://127.0.0.1:1/x.ics'; s.getElementById('luno-calendar-add').click()")
+                self.assertTrue(self.until(settings + "return s.getElementById('luno-calendar-status').textContent == 'That address could not be reached.'"))
+                self.js(settings + "s.defaultView.close()")
+                # Its key is no one else's.
+                keys = self.js("return [...document.querySelectorAll('key[key]')].map(k => [k.getAttribute('key').toLowerCase(), k.getAttribute('modifiers') ?? ''].join())")
+                self.assertEqual([keys.count(k) for k in ("n,accel,alt", "p,accel,alt")], [1, 1])
+                self.js("document.getElementById('cmd_lunoIsland').doCommand()")
                 self.js(island + "look('timer'); d.querySelector('[data-minutes=\"5\"]').click()")
                 self.assertRegex(self.js(island + "return $('left').textContent"), "^(5:00|4:5\\d)$")
                 self.js(island + "$('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")

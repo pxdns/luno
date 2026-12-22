@@ -10,6 +10,7 @@ import os
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -157,7 +158,7 @@ def island(b, folder):
     x, top, wide, _, screen = seen["plain"]
     assert top == 0 and abs(x + wide / 2 - screen / 2) <= 1, "not at the top, in the middle"
     x, top, wide, high, _ = seen["around a camera"]
-    assert top == 0 and high == height and x < left - 30 and x + wide > left + width + 30, "not around the camera"
+    assert top == 0 and height <= high <= height + 4 and x < left - 30 and x + wide > left + width + 30, "not around the camera"
     assert seen["open"][1] == 0 and seen["open"][3] > 150, "it does not open"
     return "at the top of the screen"
 
@@ -175,6 +176,16 @@ def computer(b, _):
     print("     ", json.dumps(seen))
     assert seen["computer"], "nothing about the volume and the brightness"
     assert seen["stats"] and seen["stats"]["total"] > 1 and 0 <= seen["stats"]["cpu"] <= 100, "no numbers for the processor and the memory"
+    if sys.platform == "win32" and seen["computer"]["volume"] is None:
+        # Either there is no sound output here, or the question itself is wrong: Windows tells which.
+        with open(os.path.join(os.path.dirname(__file__), "..", "..", "fork", "launcher", "src", "computer.rs"), encoding="utf-8") as f:
+            script = f.read().split('const WATCH: &str = r#"$ErrorActionPreference = \'SilentlyContinue\'')[1].split("$consent")[0]
+        script += "\n'answer: ' + [Speakers]::Now()\n" + "(Get-Service AudioSrv).Status\n(Get-CimInstance Win32_SoundDevice).Name"
+        with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False) as f:
+            f.write(script)
+        said = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name], capture_output=True, text=True, check=False)
+        print("      about the sound:", said.stdout, said.stderr[-1500:])
+        assert "answer: - 0" in said.stdout, "the question about the volume is wrong"
     if sys.platform == "darwin" and seen["computer"]["volume"] is not None:
         old = seen["computer"]["volume"]
         new = 60 if old < 50 else 30
