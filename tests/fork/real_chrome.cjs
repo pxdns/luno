@@ -30,7 +30,18 @@ function confirm() {
           end try
         end repeat
       end repeat
-      return "no such button among " & (count of windows) & " windows: " & seen
+      -- Not told of its name: the question is in the middle of the browser window, and the button always in the same place of it.
+      set most to 0
+      repeat with w in windows
+        set {wide, high} to size of w
+        if wide * high > most then
+          set most to wide * high
+          set {x, y} to position of w
+          set there to {x + wide div 2 + 142, y + high div 2 + 59}
+        end if
+      end repeat
+      click at there
+      return "pressed by its place, as Chrome only showed: " & seen
     end tell`);
   }
   if (process.platform == "win32") {
