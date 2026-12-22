@@ -181,8 +181,8 @@ def window(dmgbuild, app, fix, out):
         "symlinks": {"Applications": "/Applications"},
         "icon": os.path.join(FORK, "brand", "luno.icns"),
         "background": os.path.join(HERE, "background.png"),
-        "window_rect": ((200, 80), (640, 688)),
-        "icon_locations": {"luno.app": (170, 180), "Applications": (470, 180), "INSTALL.md": (170, 556), "fix": (470, 556)},
+        "window_rect": ((200, 80), (640, 694)),
+        "icon_locations": {"luno.app": (170, 180), "Applications": (470, 180), "INSTALL.md": (170, 544), "fix": (470, 544)},
         "icon_size": 104,
         "text_size": 13,
         # Shown before the disk opens. macOS has room for one page: what to do next is written in the disk's window.

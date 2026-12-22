@@ -20,7 +20,8 @@ look() {
   blue='' green='' red='' gold='' grey='' bold='' plain=''
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
     e=$(printf '\033')
-    blue="${e}[38;5;75m" green="${e}[38;5;78m" red="${e}[38;5;203m" gold="${e}[38;5;222m" grey="${e}[38;5;247m" bold="${e}[1m" plain="${e}[0m"
+    # Each of these can be read on a white window and on a black one.
+    blue="${e}[38;5;33m" green="${e}[38;5;35m" red="${e}[38;5;167m" gold="${e}[38;5;172m" grey="${e}[38;5;244m" bold="${e}[1m" plain="${e}[0m"
   fi
 }
 

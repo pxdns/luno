@@ -47,7 +47,7 @@ def parts():
     return found
 
 
-def text(width=78):
+def text(width=74):
     return "\n\n".join(textwrap.fill(t.upper() if kind != "p" else t, width, break_long_words=False, break_on_hyphens=False) for kind, t in parts()) + "\n"
 
 

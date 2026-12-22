@@ -17,20 +17,31 @@ jobs:
           python fork/package/make.py macos-x64
           printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-macos-x64.dmg >/dev/null; open /Volumes/luno; sleep 8; screencapture -x shots/2.png
           osascript -e 'tell application "Finder" to close every window' || true
-          (cd site && python -m http.server 8123 >/dev/null 2>&1 &) ; sleep 2
-          printf 'export LUNO_SITE=http://127.0.0.1:8123\ncd; clear\ncurl -fsSL $LUNO_SITE/install.sh | sh\n' > $HOME/run.command; chmod +x $HOME/run.command
-          open -a Terminal $HOME/run.command; sleep 8
-          osascript -e 'tell application "Terminal" to set bounds of front window to {60, 40, 1000, 1040}' || true
-          osascript -e 'tell application "Terminal" to set current settings of front window to settings set "Pro"' || true
-          sleep 1; screencapture -x shots/3.png
-          osascript -e 'tell application "Terminal" to do script "y" in front window' || true
-          sleep 2; screencapture -x shots/4.png
-          sleep 40; screencapture -x shots/5.png; ls -d /Applications/luno.app
+          (cd site && python -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 2
+          defaults write com.apple.Terminal "Default Window Settings" -string Basic; defaults write com.apple.Terminal "Startup Window Settings" -string Basic
+          cat > $HOME/run.exp <<'E'
+          log_user 1
+          set timeout 100
+          spawn -noecho sh -c "curl -fsSL http://127.0.0.1:8123/install.sh | sh"
+          expect "agree to these terms" { sleep 1; send "y\r" }
+          expect eof
+          E
+          printf 'printf "\\033[8;%s;92t"; cd; clear; export LUNO_SITE=http://127.0.0.1:8123; echo "$ curl -fsSL https://thebrowserluno.vercel.app/%s | sh"; expect run.exp; sleep 100\n' 78 install.sh > $HOME/run.command; chmod +x $HOME/run.command
+          open -a Terminal $HOME/run.command; sleep 45; screencapture -x shots/3.png; ls -d /Applications/luno.app
+          pkill -x Terminal; sleep 3; rm -rf /Applications/luno.app
+          defaults write com.apple.Terminal "Default Window Settings" -string Pro; defaults write com.apple.Terminal "Startup Window Settings" -string Pro
+          open -a Terminal $HOME/run.command; sleep 45; screencapture -x shots/4.png; ls -d /Applications/luno.app
+          pkill -x Terminal; sleep 3
           xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/luno.app
-          printf 'cd; clear\ncurl -fsSL http://127.0.0.1:8123/fix/fix.sh | sh\n' > $HOME/fix.command; chmod +x $HOME/fix.command
-          open -a Terminal $HOME/fix.command; sleep 12
-          osascript -e 'tell application "Terminal" to do script "y" in front window' || true
-          sleep 12; screencapture -x shots/6.png; xattr -r /Applications/luno.app | grep -c quarantine || true
+          cat > $HOME/fix.exp <<'E'
+          log_user 1
+          set timeout 100
+          spawn -noecho sh -c "curl -fsSL http://127.0.0.1:8123/fix/fix.sh | sh"
+          expect "Do that?" { sleep 1; send "y\r" }
+          expect eof
+          E
+          printf 'printf "\\033[8;%s;92t"; cd; clear; export LUNO_SITE=http://127.0.0.1:8123; echo "$ curl -fsSL https://thebrowserluno.vercel.app/%s | sh"; expect fix.exp; sleep 100\n' 24 fix/fix.sh > $HOME/fix.command; chmod +x $HOME/fix.command
+          open -a Terminal $HOME/fix.command; sleep 25; screencapture -x shots/5.png; xattr -r /Applications/luno.app | grep -c quarantine || true
       - { uses: actions/upload-artifact@v4, if: always(), with: { name: shots-mac, path: shots } }
   windows:
     runs-on: windows-2022
