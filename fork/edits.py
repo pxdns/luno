@@ -103,6 +103,18 @@ APP = {
         ("""        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
 """, """        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
           <html:div class="zen-settings-group">
+            <html:h2>Around the browser</html:h2>
+            <html:div class="zen-settings-card">
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-island">
+                  <html:span>Now playing at the top of the screen</html:span>
+                  <html:span class="zen-settings-row-description">Shows what any app is playing, and your downloads, over whatever you are doing.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-island" class="zen-settings-toggle" data-pref="luno.island.enabled"/>
+              </html:div>
+            </html:div>
+          </html:div>
+          <html:div class="zen-settings-group">
             <html:h2>New tab</html:h2>
             <html:div class="zen-settings-card">
               <html:div class="zen-settings-row">
@@ -450,6 +462,8 @@ pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
 // How soft the sky behind luno is, in pixels.
+// What is playing, at the top of the screen.
+pref("luno.island.enabled", true);
 // Clipboard history: luno://clipboard.
 pref("luno.clipboard.enabled", false);
 pref("luno.newtab.blur", 6);

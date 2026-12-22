@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- The window itself is one point, off the screen: it holds the panel, which can be see-through and
+     stands above other apps and the Mac's menu bar. -->
+<window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul" xmlns:html="http://www.w3.org/1999/xhtml"
+        windowtype="luno:island" title="Now playing">
+  <html:link rel="stylesheet" href="chrome://browser/content/luno/island.css"/>
+  <html:script type="module" src="chrome://browser/content/luno/island.mjs"/>
+  <panel id="panel" level="top" noautohide="true" noautofocus="true" consumeoutsideclicks="false" animate="false">
+  <html:main id="island" aria-label="Now playing">
+    <html:div id="top">
+      <html:img id="art" alt=""/>
+      <html:div id="words"><html:strong id="title"></html:strong><html:span id="artist"></html:span></html:div>
+      <html:canvas id="bars" width="88" height="44" aria-hidden="true"></html:canvas>
+    </html:div>
+    <html:div id="more" inert="inert">
+      <html:div id="time"><html:span id="gone"></html:span><html:input type="range" id="seek" min="0" step="1" aria-label="Position"/><html:span id="length"></html:span></html:div>
+      <html:div id="buttons">
+        <html:button type="button" id="previous" aria-label="Previous"></html:button>
+        <html:button type="button" id="play" aria-label="Pause"></html:button>
+        <html:button type="button" id="next" aria-label="Next"></html:button>
+        <html:button type="button" id="hide">Hide</html:button>
+      </html:div>
+    </html:div>
+    <html:ul id="downloads" aria-label="Downloads"></html:ul>
+  </html:main>
+  </panel>
+</window>

@@ -6,6 +6,7 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   LunoChromeExtensions: "resource:///modules/LunoChromeExtensions.sys.mjs",
   LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
+  LunoIsland: "resource:///modules/LunoIsland.sys.mjs",
   LunoClipboard: "resource:///modules/LunoClipboard.sys.mjs",
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
@@ -64,6 +65,7 @@ export const LunoStartup = {
     if (Services.prefs.getBoolPref("luno.clipboard.enabled", false)) {
       lazy.LunoClipboard.start().catch(console.error);
     }
+    lazy.LunoIsland.start().catch(console.error);
     if (lazy.LunoChromeSync.linked) {
       lazy.LunoChromeSync.start();
       window.setTimeout(() => lazy.LunoChromeSync.sync().catch(console.error), 8000); // after the tabs

@@ -90,7 +90,13 @@ let saving = Promise.resolve();
 function changed() {
   Services.obs.notifyObservers(null, CHANGED);
   const data = { items };
-  saving = saving.then(() => IOUtils.writeJSON(file(), data, { tmpPath: file() + ".tmp" })).then(() => IOUtils.setPermissions(file(), 0o600)).catch(console.error);
+  const fresh = file() + ".tmp";
+  saving = saving.then(async () => {
+    await IOUtils.write(fresh, new Uint8Array()); // no one else may read it, not even while it is written
+    await IOUtils.setPermissions(fresh, 0o600);
+    await IOUtils.writeJSON(fresh, data);
+    await IOUtils.move(fresh, file());
+  }).catch(console.error);
 }
 
 export const LunoClipboard = {

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Runs the tests of the built browser (tests/fork) in parallel, each part on a screen of its own.
+
+usage: scripts/test-fork [PARTS]      needs Xvfb; openbox and pulseaudio make more of them possible
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TESTS = os.path.join(ROOT, "tests", "fork")
+sys.path.insert(0, TESTS)
+
+
+def names(suite):
+    for item in suite:
+        yield from names(item) if isinstance(item, unittest.TestSuite) else [item.id()]
+
+
+def main():
+    parts = int(sys.argv[1]) if len(sys.argv) > 1 else min(4, max(1, (os.cpu_count() or 2) // 2))
+    every = sorted(names(unittest.defaultTestLoader.discover(TESTS)))
+    started, runs, failed = [], [], False
+    with tempfile.TemporaryDirectory(prefix="luno-tests-") as folder:
+        def helper(command, **more):
+            if shutil.which(command[0]):
+                started.append(subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **more))
+        try:
+            for part in range(parts):
+                read, write = os.pipe()
+                started.append(subprocess.Popen(["Xvfb", "-displayfd", str(write), "-screen", "0", "1440x900x24"], pass_fds=[write], stderr=subprocess.DEVNULL))
+                os.close(write)
+                with os.fdopen(read) as f:
+                    display = f.readline().strip()
+                sound = os.path.join(folder, f"sound{part}")
+                home = os.path.join(folder, f"home{part}")
+                os.mkdir(home, 0o700)
+                env = {**os.environ, "DISPLAY": f":{display}", "PULSE_SERVER": f"unix:{sound}"}
+                helper(["openbox"], env=env)
+                helper(["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", f"--load=module-native-protocol-unix socket={sound} auth-anonymous=1",
+                        "--load=module-null-sink sink_name=out"], env={**env, "HOME": home, "XDG_RUNTIME_DIR": home, "PULSE_RUNTIME_PATH": home})
+                log = open(os.path.join(folder, f"log{part}"), "w+")
+                runs.append((subprocess.Popen([sys.executable, "-m", "unittest", "-v", *every[part::parts]], cwd=TESTS, env=env, stdout=log, stderr=log), log))
+            begin = time.time()
+            for run, log in runs:
+                failed |= run.wait() != 0
+                log.seek(0)
+                print(log.read())
+            print(f"{'FAILED' if failed else 'OK'}: {len(every)} tests in {parts} parts, {time.time() - begin:.0f} s")
+        finally:
+            for process in reversed(started):
+                process.terminate()
+            for process in started:
+                process.wait()
+    return failed
+
+
+sys.exit(main())

@@ -6,6 +6,7 @@ import base64
 import http.server
 import io
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -28,6 +29,17 @@ PIXEL = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRA
 
 # Names that the test browser finds on this computer instead of the internet.
 SITES = ["news.test", "pictures.test", "ad.doubleclick.net"]
+RADIO = b"""<!doctype html><title>Radio</title><audio src="tone.wav" autoplay loop></audio>
+<script>navigator.mediaSession.metadata = new MediaMetadata({ title: "Above the clouds", artist: "The \\"Quiet\\" Band" });</script>"""
+
+
+def tone(seconds=20, rate=8000, pitch=440):
+    """A WAV file with one steady note."""
+    samples = b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * pitch * n / rate))) for n in range(seconds * rate))
+    return b"RIFF" + struct.pack("<I", 36 + len(samples)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(samples)) + samples
+
+
+TONE = tone()
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -39,7 +51,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         port = self.server.server_port
         page = (f'<!doctype html><title>News</title><h1>News</h1><img id="picture" src="http://pictures.test:{port}/photo.gif">'
                 f'<img id="advert" src="http://ad.doubleclick.net:{port}/banner.gif">').encode()
-        body, kind = (page, "text/html") if self.path == "/" else (PIXEL, "image/gif")
+        body, kind = {"/": (page, "text/html"), "/radio": (RADIO, "text/html"), "/tone.wav": (TONE, "audio/wav")}.get(self.path, (PIXEL, "image/gif"))
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -114,6 +126,11 @@ class Luno(unittest.TestCase):
         cls.home = tempfile.TemporaryDirectory(prefix="luno-home-")
         cls.old_home = os.environ["HOME"]
         os.environ["HOME"] = cls.home.name
+        cls.bus = None
+        if shutil.which("dbus-daemon"):  # an own session bus, so that no real player joins in
+            cls.old_bus = os.environ.get("DBUS_SESSION_BUS_ADDRESS")
+            cls.bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = cls.bus.stdout.readline().strip()
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.browser = Browser(LUNO, prefs={"zen.welcome-screen.seen": True, "network.dns.localDomains": ",".join(SITES),
@@ -123,6 +140,13 @@ class Luno(unittest.TestCase):
     def tearDownClass(cls):
         cls.browser.close()
         cls.server.shutdown()
+        if cls.bus:
+            cls.bus.terminate()
+            cls.bus.wait()
+            cls.bus.stdout.close()
+            os.environ.pop("DBUS_SESSION_BUS_ADDRESS")
+            if cls.old_bus:
+                os.environ["DBUS_SESSION_BUS_ADDRESS"] = cls.old_bus
         os.environ["HOME"] = cls.old_home
 
     def js(self, code, *args):
@@ -352,9 +376,41 @@ class Luno(unittest.TestCase):
         self.js(popup + "const s = d.querySelector('#list select'); s.value = 'Clean link'; s.dispatchEvent(new w.Event('change'))")
         self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:clipboard')"))
         self.assertEqual(self.js(kept)[0], ["link", "https://a.example/?id=1"])
-        mode = os.stat(os.path.join(self.browser.profile, "luno-clipboard.json")).st_mode & 0o777
+        saved = os.path.join(self.browser.profile, "luno-clipboard.json")
+        self.assertTrue(self.until("return IOUtils.exists(args[0])", saved))
+        mode = os.stat(saved).st_mode & 0o777
         self.assertEqual(mode, 0o600)
         self.assertEqual(self.js(module + "L.clear(); await L.enable(false); return [L.items.length, L.enabled]"), [0, False])
+
+    def test_island(self):
+        """What a tab plays goes to the system's own "now playing", and from there to the island, as any app's would."""
+        works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 1500)); return c.state == 'running'")
+        if not works or not self.bus:
+            print("\nno sound output or session bus here: the island was not checked")
+            return
+        module = 'const { LunoIsland: L } = ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs"); '
+        island = "const d = Services.wm.getMostRecentWindow('luno:island')?.document, w = d?.defaultView; "
+        self.js("Services.prefs.setIntPref('media.autoplay.default', 0)")
+        try:
+            self.open(f"http://news.test:{self.server.server_port}/radio")
+            self.assertTrue(self.until(island + "return d?.getElementById('panel')?.state == 'open' && d.getElementById('title').textContent == 'Above the clouds'"))
+            self.assertEqual(self.js(island + "return d.getElementById('artist').textContent"), 'The "Quiet" Band, luno')
+            self.assertTrue(self.js("return Services.focus.activeWindow == window"))
+            where = self.js(island + "const r = d.getElementById('panel').getOuterScreenRect(); return [r.top - w.screen.top, Math.abs(r.left + r.width / 2 - w.screen.left - w.screen.width / 2) < 2]")
+            self.assertEqual(where, [0, True])
+            if shutil.which("parec"):
+                # 440 Hz lies in the lower half of the bands.
+                self.assertTrue(self.until(module + "const l = L.levels; return !!l && Math.max(...l) > 20 && l.indexOf(Math.max(...l)) < 9"))
+            self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter')); d.getElementById('play').click()")
+            self.assertTrue(self.until(module + "return L.track?.playing === false"))
+            self.js(island + "d.getElementById('play').click()")
+            self.assertTrue(self.until(module + "return L.track?.playing === true"))
+            self.js(island + "d.getElementById('hide').click()")
+            self.assertTrue(self.until(island + "return d.getElementById('panel').state == 'closed'"))
+            self.js("Services.prefs.setBoolPref('luno.island.enabled', false)")
+            self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:island')"))
+        finally:
+            self.js("Services.prefs.clearUserPref('luno.island.enabled'); Services.prefs.clearUserPref('media.autoplay.default'); gBrowser.removeCurrentTab()")
 
     def test_galaxy(self):
         self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")

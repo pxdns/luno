@@ -4,8 +4,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 //! `luno [arguments]` starts the browser. `luno --pty COLUMNS ROWS` runs the user's shell in a
-//! terminal device, for `luno://terminal` (see `fork/overlay/modules/LunoTerminal.sys.mjs`).
+//! terminal device, for `luno://terminal` (see `fork/overlay/modules/LunoTerminal.sys.mjs`),
+//! and `luno --media` tells the island what is playing (`LunoIsland.sys.mjs`).
 
+mod media;
 mod pty;
 
 use std::path::{Path, PathBuf};
@@ -69,6 +71,8 @@ fn main() -> ExitCode {
         .collect();
     let result = if args.first().is_some_and(|a| a == "--pty") {
         pty::serve(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--media") {
+        media::serve()
     } else {
         start_browser()
     };

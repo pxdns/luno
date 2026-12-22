@@ -21,6 +21,12 @@ if ! diff -u scripts/third-party-desktop.txt <(printf '%s\n' "$dfound") >&2; the
   echo "policy: desktop/Cargo.lock third-party crates differ from scripts/third-party-desktop.txt" >&2
   fail=1
 fi
+# The browser's own launcher (fork/launcher), same rule.
+lfound=$(grep '^name = ' fork/launcher/Cargo.lock | sed 's/name = "\(.*\)"/\1/' | grep -v '^luno' | sort)
+if ! diff -u scripts/third-party-launcher.txt <(printf '%s\n' "$lfound") >&2; then
+  echo "policy: fork/launcher/Cargo.lock third-party crates differ from scripts/third-party-launcher.txt" >&2
+  fail=1
+fi
 extern=$(printf '%s\n' "$found" | grep -c . || true)
 if grep -rn --include='*.rs' -E '\bunsafe([[:space:]]+(fn|impl|trait|extern)\b|[[:space:]]*\{)' --exclude-dir=target . | grep -v '^\./target' | grep -vE '^\S+:[0-9]+:\s*(//|\*)' | grep -v 'unsafe_code'; then
   echo "policy: 'unsafe' found; workspace lint forbids it" >&2
@@ -29,5 +35,5 @@ fi
 tc=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
 rv=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' Cargo.toml)
 case "$tc" in "$rv"*) ;; *) echo "policy: toolchain $tc does not match rust-version $rv" >&2; fail=1;; esac
-[ $fail = 0 ] && echo "policy: ok ($members workspace crates, $extern reviewed third-party crates, $(printf '%s\n' "$dfound" | grep -c .) for the desktop app, toolchain $tc)"
+[ $fail = 0 ] && echo "policy: ok ($members workspace crates, $extern reviewed third-party crates, $(printf '%s\n' "$dfound" | grep -c .) for the desktop app, $(printf '%s\n' "$lfound" | grep -c .) for the launcher, toolchain $tc)"
 exit $fail
