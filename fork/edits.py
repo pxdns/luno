@@ -144,6 +144,13 @@ APP = {
                 </html:label>
                 <html:moz-toggle id="luno-island-privacy" class="zen-settings-toggle" data-pref="luno.island.show.privacy"/>
               </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-tray">
+                  <html:span>Keepsake in the menu bar or tray</html:span>
+                  <html:span class="zen-settings-row-description">An icon that opens what you copied, over whatever you are doing.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-tray" class="zen-settings-toggle" data-pref="luno.tray.enabled"/>
+              </html:div>
               <html:div class="zen-settings-row">
                 <html:label class="zen-settings-row-text" for="luno-calendar">
                   <html:span>Your calendar in Halo</html:span>
@@ -385,7 +392,7 @@ APP = {
          "    cmd_lunoGalaxy: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "galaxy"),\n'
          "    cmd_lunoClipboard: () =>\n"
-         '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(window),\n'
+         '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(),\n'
          "    cmd_lunoIsland: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoIsland.sys.mjs").LunoIsland.toggle(),\n'
          "    cmd_lunoTour: () =>\n"
@@ -719,6 +726,7 @@ pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
 // The island at the top of the screen, and what it may show.
 pref("luno.island.enabled", true);
+pref("luno.tray.enabled", true);
 pref("luno.island.show.volume", true);
 pref("luno.emoji.tint", true);
 pref("luno.island.show.battery", true);

@@ -64,6 +64,19 @@ with open(os.path.join(HERE, "app", "document_pdf.svg"), "w") as f:
             '<rect x="24" y="140" width="164" height="68" rx="14" fill="#B3402A"/>'
             '<path d="M50 192V156H63A11 11 0 0 1 63 178H50 M92 156V192H100A18 18 0 0 0 100 156Z M138 192V156H160 M138 174H155" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>\n')
 plain("plain.svg", "context-fill")
+# Keepsake's icon. A black one is tinted by the Mac itself, to suit the menu bar.
+with open(os.path.join(HERE, "../overlay/content/tray-mac.svg"), "w") as f:
+    f.write('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="4 4 92 92" fill="#000">' + shapes("logo-plain.svg").replace(' fill="currentColor"', "") + "</svg>\n")
+with open(os.path.join(HERE, "app-icon-small.svg")) as source, open(os.path.join(HERE, "../overlay/content/tray.svg"), "w") as f:
+    f.write(source.read().replace('width="1024" height="1024"', 'width="32" height="32"'))
+try:
+    from PIL import Image
+except ImportError:
+    print("tray.argb was not made anew: that needs Pillow, and app/icon64.png from render.cjs")
+else:  # as Linux wants it
+    points = Image.open(os.path.join(HERE, "app", "icon64.png")).convert("RGBA").tobytes()
+    with open(os.path.join(HERE, "../launcher/src/tray.argb"), "wb") as f:
+        f.write(b"".join(points[i + 3:i + 4] + points[i:i + 3] for i in range(0, len(points), 4)))
 
 
 def shield(name, mark):

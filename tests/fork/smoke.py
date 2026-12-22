@@ -223,6 +223,51 @@ def screen_picture(folder, name):
         subprocess.run(["screencapture", "-x", os.path.join(folder, name + "-screen.png")], check=False)
 
 
+TRAY = r"""Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -Namespace Luno -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.IntPtr e);'
+$root = [Windows.Automation.AutomationElement]::RootElement
+function Named($part) { $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like $part -and $_.Current.ClassName -notlike 'Mozilla*' } | Select-Object -First 1 }
+function Press($e) { $r = $e.Current.BoundingRectangle; [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($r.X + $r.Width / 2)), ([int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 400; [Luno.Mouse]::mouse_event(2, 0, 0, 0, 0); [Luno.Mouse]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2 }
+$icon = Named '*luno Keepsake*'
+if (-not $icon -or $icon.Current.BoundingRectangle.Width -lt 1) { $more = Named '*hidden icons*'; if ($more) { Press $more; $icon = Named '*luno Keepsake*' } }
+if ($icon) { "found: $($icon.Current.Name)"; Press $icon } else { 'no icon' }
+$s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+$b = New-Object Drawing.Bitmap $s.Width, $s.Height
+[Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [Drawing.Point]::Empty, $s.Size)
+$b.Save($args[0])
+$line = Named 'Kept by luno'
+if ($line) { Press $line; 'pressed the line' } else { 'no such line in the menu' }
+"""
+
+
+def tray(b, folder):
+    """Keepsake's icon, found and pressed on the screen as a person would, and what was copied copied again from its menu."""
+    if sys.platform not in ("darwin", "win32"):
+        return "tried in test_browser.py on Linux"
+    clipboard = 'const { LunoClipboard: L } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");'
+    put = "Cc['@mozilla.org/widget/clipboardhelper;1'].getService(Ci.nsIClipboardHelper).copyString(args[0]);"
+    b.js(clipboard + "await L.enable(true);")
+    for text in ("Kept by luno", "Copied later"):
+        b.js(clipboard + put + "L.check();", text)
+    if sys.platform == "win32":
+        with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False) as f:
+            f.write(TRAY)
+        done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name, os.path.join(os.path.abspath(folder), "tray-screen.png")], capture_output=True, text=True, timeout=120, check=False)
+        said = (done.stdout + done.stderr[-1500:]).strip()
+    else:
+        item = f'menu bar item 1 of menu bar 2 of (first process whose unix id is {b.js("return Services.appinfo.processID;")})'
+        events = lambda what: ["osascript", "-e", f'tell application "System Events" to {what}']
+        opening = subprocess.Popen(events(f"click {item}"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(3)
+        screen_picture(folder, "tray")
+        chosen = subprocess.run(events(f'click menu item "Kept by luno" of menu 1 of {item}'), capture_output=True, text=True, timeout=60, check=False)
+        said = f"{opening.communicate(timeout=30)[0]} {chosen.stdout} {chosen.stderr}".strip()
+    print("      the system says:", said)
+    now = b.js(clipboard + "const now = L.look()?.text; await L.enable(false); L.clear(); return now;")
+    assert now == "Kept by luno", f"the menu did not copy: {now}"
+    return "found, opened, and used to copy"
+
+
 def sandbox(b, _):
     level = b.js("return [Services.prefs.getIntPref('security.sandbox.content.level', -1), Services.appinfo.QueryInterface(Ci.nsIXULRuntime).fissionAutostart];")
     assert level[0] > 0, level
@@ -239,7 +284,7 @@ def main():
     b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
     print(f"ok   started in {time.time() - started:.1f} s")
     failed = 0
-    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (computer, None), (now_playing, url)):
+    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (computer, None), (now_playing, url), (tray, folder)):
         try:
             print("ok  ", check.__name__, check(b, value))
         except Exception:

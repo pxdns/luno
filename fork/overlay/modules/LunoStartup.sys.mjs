@@ -9,6 +9,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
   LunoIsland: "resource:///modules/LunoIsland.sys.mjs",
   LunoClipboard: "resource:///modules/LunoClipboard.sys.mjs",
+  LunoTray: "resource:///modules/LunoTray.sys.mjs",
   LunoDownloads: "resource:///modules/LunoDownloads.sys.mjs",
   LunoLook: "resource:///modules/LunoLook.sys.mjs",
   LunoTour: "resource:///modules/LunoTour.sys.mjs",
@@ -79,6 +80,7 @@ export const LunoStartup = {
       lazy.LunoClipboard.start().catch(console.error);
     }
     lazy.LunoIsland.start().catch(console.error);
+    lazy.LunoTray.start().catch(console.error);
     if (lazy.LunoChromeSync.linked) {
       lazy.LunoChromeSync.start();
       window.setTimeout(() => lazy.LunoChromeSync.sync().catch(console.error), 8000); // after the tabs

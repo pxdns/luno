@@ -9,6 +9,7 @@
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  AppConstants: "resource://gre/modules/AppConstants.sys.mjs",
   NetUtil: "resource://gre/modules/NetUtil.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   clearInterval: "resource://gre/modules/Timer.sys.mjs",
@@ -20,6 +21,7 @@ const EVERY = 700;
 const MOST = 200;
 const MOST_PICTURES = 30;
 const LONGEST = 100_000;
+const WIDTH = 440, HEIGHT = 580;
 const LARGEST_PICTURE = 6 * 1024 * 1024;
 export const CHANGED = "luno-clipboard-changed";
 
@@ -113,11 +115,16 @@ export const LunoClipboard = {
     if (this.enabled && !timer) {
       last = this.look()?.key ?? null; // what was there before is not ours to keep
     }
-    loaded ??= IOUtils.readJSON(file()).then(data => { items = Array.isArray(data.items) ? data.items : []; }, () => {});
-    await loaded;
+    await this.load();
     if (this.enabled && !timer) {
       timer = lazy.setInterval(() => this.check(), EVERY);
     }
+  },
+
+  /** What was kept before. */
+  load() {
+    loaded ??= IOUtils.readJSON(file()).then(data => { items = Array.isArray(data.items) ? data.items : []; }, () => {});
+    return loaded;
   },
 
   async enable(on) {
@@ -221,13 +228,35 @@ export const LunoClipboard = {
     changed();
   },
 
-  /** A small window of its own, on top of whatever is open. */
-  open(window) {
+  /** A small window of its own, on top of whatever is open: in the middle, or beside the icon that was pressed. */
+  open(icon) {
     const open = Services.wm.getMostRecentWindow("luno:clipboard");
     if (open) {
       open.focus();
-    } else {
-      window.openDialog("chrome://browser/content/luno/clipboard.html", "_blank", "chrome,dialog=no,alwaysontop,resizable,centerscreen,width=440,height=580");
+      return open;
     }
+    // On Linux the engine keeps the keyboard away from windows that are always on top.
+    let place = (lazy.AppConstants.platform == "linux" ? "" : "alwaysontop,") + "dialog=no,resizable,centerscreen";
+    if (icon) {
+      const { availLeft, availTop, availWidth, availHeight, scale } = icon;
+      const within = (value, from, room, size) => Math.round(Math.max(from + 8, Math.min(value, from + room - size - 8)));
+      place = `dialog=yes,titlebar=no,left=${within(icon.x / scale - WIDTH / 2, availLeft, availWidth, WIDTH)},top=${within(icon.y / scale - HEIGHT / 2, availTop, availHeight, HEIGHT)}`;
+    }
+    const window = Services.ww.openWindow(null, "chrome://browser/content/luno/clipboard.html", "_blank", `chrome,${place},width=${WIDTH},height=${HEIGHT}`, null);
+    if (icon) { // goes away like a menu
+      window.addEventListener("activate", () => window.addEventListener("deactivate", () => window.close(), { once: true }), { once: true });
+    }
+    return window;
+  },
+
+  /** The icon was pressed at this point of the screen, in its real pixels. Gives the window, if one opened. */
+  toggle({ x, y }) {
+    const open = Services.wm.getMostRecentWindow("luno:clipboard");
+    if (open) {
+      open.close();
+      return null;
+    }
+    const { screen, devicePixelRatio: scale } = Services.wm.getMostRecentWindow("navigator:browser") ?? Services.appShell.hiddenDOMWindow;
+    return this.open({ x, y, scale, availLeft: screen.availLeft, availTop: screen.availTop, availWidth: screen.availWidth, availHeight: screen.availHeight });
   },
 };

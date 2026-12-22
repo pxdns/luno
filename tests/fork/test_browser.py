@@ -471,6 +471,51 @@ class Luno(unittest.TestCase):
         self.assertEqual(mode, 0o600)
         self.assertEqual(self.js(module + "L.clear(); await L.enable(false); return [L.items.length, L.enabled]"), [0, False])
 
+    def test_tray(self):
+        """The icon on Linux, asked for as a desktop does, and the menu that the engine shows on the other systems."""
+        tray = 'const { LunoTray: T, lineFor } = ChromeUtils.importESModule("resource:///modules/LunoTray.sys.mjs"), { LunoClipboard: L } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");'
+        opened = "const w = Services.wm.getMostRecentWindow('luno:clipboard'); return !!w && w.document.readyState == 'complete' && !w.location.href.includes('blank')"
+        if shutil.which("busctl"):
+            bus = lambda *args: subprocess.run(["busctl", "--address=" + os.environ["DBUS_SESSION_BUS_ADDRESS"], *args], capture_output=True, text=True, check=False).stdout
+            icons = lambda: [line.split()[0] for line in bus("list", "--no-legend").splitlines() if "StatusNotifierItem-" in line]
+            until = time.time() + 10
+            while len(icons()) != 1 and time.time() < until:
+                time.sleep(.2)
+            item = (icons()[0], "/StatusNotifierItem", "org.kde.StatusNotifierItem")
+            self.assertIn("luno Keepsake", bus("get-property", *item, "Title"))
+            self.assertTrue(bus("get-property", *item, "IconPixmap").startswith("a(iiay) 1 64 64 16384 "))
+            bus("call", *item, "Activate", "ii", "1270", "790")
+            self.assertTrue(self.until(opened))
+            left, top, right, bottom = self.js("const w = Services.wm.getMostRecentWindow('luno:clipboard'); return [w.screenX, w.screenY, w.screenX + w.outerWidth - w.screen.availWidth, w.screenY + w.outerHeight - w.screen.availHeight]")
+            self.assertTrue(left > 0 and top > 0 and right <= 0 and bottom <= 0, (left, top, right, bottom))
+            bus("call", *item, "Activate", "ii", "1270", "790")
+            self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:clipboard')"))
+            self.js(tray + "T.enabled = false")
+            until = time.time() + 10
+            while icons() and time.time() < until:
+                time.sleep(.2)
+            self.assertEqual(icons(), [])
+        else:
+            self.js(tray + "T.enabled = false")
+        self.assertEqual(self.js(tray + "return [lineFor({ text: '  two\\n lines ' }), lineFor({ text: 'x'.repeat(99) }).length]"), ["two lines", 48])
+        self.js(tray + "Services.prefs.clearUserPref('luno.tray.enabled'); T.stop(); T.hold()")
+        menu = "const m = Services.wm.getMostRecentWindow('luno:tray')?.document.getElementById('luno-tray'); const lines = [...(m?.querySelectorAll('menuitem') ?? [])]; const press = n => lines.find(l => l.getAttribute('label') == n).doCommand(); "
+        labels = menu + "return lines.map(l => l.getAttribute('label'))"
+        self.assertTrue(self.until(menu + "return lines.length"))
+        self.assertEqual(self.js(labels)[1:], ["Turn On Keepsake", "Hide This Icon"])
+        self.js(menu + "press('Turn On Keepsake')")
+        self.assertTrue(self.until(tray + "return L.enabled"))
+        copy = "Cc['@mozilla.org/widget/clipboardhelper;1'].getService(Ci.nsIClipboardHelper).copyString(args[0]); L.check()"
+        for text in ("tray one", "tray two"):
+            self.js(tray + copy, text)
+            self.assertTrue(self.until(tray + "L.check(); return L.items[0]?.text == args[0]", text))
+        self.assertEqual(self.js(labels), ["tray two", "tray one", "Open Keepsake", "Clear", "Turn Off Keepsake", "Hide This Icon"])
+        self.js(menu + "press('tray one')")
+        self.assertEqual(self.js(tray + "return L.look().text"), "tray one")
+        self.js(menu + "press('Hide This Icon')")
+        self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:tray')"))
+        self.js(tray + "Services.prefs.clearUserPref('luno.tray.enabled'); L.clear(); await L.enable(false)")
+
     def test_island(self):
         """What a tab plays goes to the system's own "now playing", and from there to the island, as any app's would."""
         works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 1500)); return c.state == 'running'")

@@ -81,6 +81,15 @@ def allow_keychain(program):
     run("set-generic-password-partition-list", "-S", ",".join(may), "-s", "Chrome Safe Storage", "-a", "Chrome", "-k", word, keychain)
 
 
+def put_in_place(made):
+    """Chrome makes its usual folder even when it is told to use another; what is there then is kept aside."""
+    if PROFILE.exists():
+        print("      set aside:", [f.name for f in PROFILE.iterdir()][:12])
+        PROFILE.rename(PROFILE.with_name(f"before luno's check {time.time_ns()}"))
+    PROFILE.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(made, PROFILE)
+
+
 def main():
     program, pictures = os.path.abspath(sys.argv[1]), sys.argv[2]
     os.makedirs(pictures, exist_ok=True)
@@ -93,10 +102,7 @@ def main():
     process = chrome(made, "first")
     there = answer(process)
     process.wait(30)
-    if PROFILE.exists():
-        PROFILE.rename(PROFILE.with_name("before luno's check"))
-    PROFILE.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(made, PROFILE)
+    put_in_place(made)
 
     b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
     try:
@@ -118,7 +124,7 @@ def main():
         answer(process)
         process.stdin.close()
         process.wait(30)
-        shutil.move(made, PROFILE)
+        put_in_place(made)
         b.js(SYNC + "await LunoChromeSync.sync()")
         seen = b.js(STATE)
         print("      luno:", json.dumps(seen, ensure_ascii=False))

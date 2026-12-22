@@ -25,6 +25,8 @@ portable-pty = "0.9"
 # What other apps are playing: MPRIS on Linux, the media controls on Windows.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus = "5"
+# Brings Keepsake to the front when its tray icon is pressed.
+x11rb = { version = "0.13", default-features = false }
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Foundation", "Media_Control", "Storage_Streams"] }
 [profile.release]

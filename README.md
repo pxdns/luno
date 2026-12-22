@@ -25,7 +25,7 @@ Firefox and its Gecko engine. It is not made, endorsed or supported by either pr
 - **Chrome extensions** from the Chrome Web Store. Many work; some depend on things only Chrome has.
 - **A terminal in a tab**, at `luno://terminal`.
 - **Halo**, around a Mac's notch or at the top of the screen: what is playing, timers, your calendar.
-- **Keepsake**, a clipboard history kept on your computer.
+- **Keepsake**, a clipboard history kept on your computer, with an icon in the Mac's menu bar or the tray.
 - **Lull**: soft sound and a slow breath, at `luno://lull`.
 - **Aide**: an AI assistant can use luno through MCP, off until you turn it on, asking you each time an assistant connects.
 - **Your own look**: the colour wheel, your picture on the new tab, your fonts.

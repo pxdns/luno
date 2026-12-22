@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Never seen itself: the menu in it is shown by the system, from the menu bar or the tray (LunoTray.sys.mjs). -->
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xul="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul" windowtype="luno:tray">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src chrome:; img-src chrome: data:; style-src chrome: 'unsafe-inline'" />
+    <title>Keepsake</title>
+    <link rel="stylesheet" href="chrome://global/skin/global.css" />
+    <style>
+      #luno-tray { list-style-image: url("chrome://browser/content/luno/tray.svg"); }
+      #luno-tray[system="macosx"] { list-style-image: url("chrome://browser/content/luno/tray-mac.svg"); }
+    </style>
+    <script src="chrome://global/content/customElements.js" />
+  </head>
+  <xul:menu id="luno-tray" class="menu-iconic" label="luno Keepsake"><xul:menupopup /></xul:menu>
+  <body />
+</html>

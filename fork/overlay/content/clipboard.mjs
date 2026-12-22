@@ -6,6 +6,7 @@
 
 // A plain import would give this page its own copy, apart from the one the browser uses.
 const { CHANGED, CHANGES, LunoClipboard } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");
+const { LunoTray } = ChromeUtils.importESModule("resource:///modules/LunoTray.sys.mjs");
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
@@ -66,6 +67,7 @@ function show() {
   const { enabled } = LunoClipboard;
   $("off").hidden = enabled;
   $("history").hidden = !enabled;
+  $("icon").checked = LunoTray.enabled;
   const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
   shown = LunoClipboard.items.filter(item => (!kind || item.kind == kind) && words.every(word => (item.text ?? "picture").toLowerCase().includes(word)));
   chosen = Math.max(0, Math.min(chosen, shown.length - 1));
@@ -90,6 +92,8 @@ for (const [value, textContent] of Object.entries(KINDS)) {
 }
 $("on").addEventListener("click", () => LunoClipboard.enable(true).then(() => $("find").focus()));
 $("stop").addEventListener("click", () => LunoClipboard.enable(false));
+$("place").textContent = LunoTray.place;
+$("icon").addEventListener("change", () => { LunoTray.enabled = $("icon").checked; });
 $("clear").addEventListener("click", () => LunoClipboard.clear());
 $("find").addEventListener("input", () => {
   chosen = 0;
@@ -111,3 +115,4 @@ Services.obs.addObserver(show, CHANGED);
 window.addEventListener("unload", () => Services.obs.removeObserver(show, CHANGED), { once: true });
 await LunoClipboard.start();
 show();
+$("find").focus();

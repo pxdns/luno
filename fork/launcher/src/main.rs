@@ -16,6 +16,7 @@ mod mcp;
 mod media;
 mod notch;
 mod pty;
+mod tray;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -84,6 +85,8 @@ fn main() -> ExitCode {
         notch::tell()
     } else if args.first().is_some_and(|a| a == "--keyring") {
         keyring::tell(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--tray") {
+        tray::serve()
     } else if args.first().is_some_and(|a| a == "--mcp") {
         mcp::serve(&args[1..])
     } else {

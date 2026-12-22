@@ -34,6 +34,7 @@ futures-io
 futures-lite
 futures-task
 futures-util
+gethostname
 getrandom
 hashbrown
 hermit-abi
@@ -106,6 +107,8 @@ windows-sys
 windows-threading
 winnow
 winreg
+x11rb
+x11rb-protocol
 zbus
 zbus_macros
 zbus_names
