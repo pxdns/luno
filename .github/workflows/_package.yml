@@ -100,6 +100,8 @@ jobs:
           Stop-Process -Name explorer, WWAHost, UserOOBEBroker, CloudExperienceHostBroker -Force -ErrorAction SilentlyContinue
           Start-Sleep 8
           if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
+          Start-Sleep 12
+          Stop-Process -Name StartMenuExperienceHost, wsl -Force -ErrorAction SilentlyContinue  # the Start menu opens by itself the first time
           (New-Object -ComObject Shell.Application).MinimizeAll()
           (Get-Process | Where-Object SessionId | Select-Object -ExpandProperty Name -Unique) -join ' '
           python art/trailer/desktop.py "$env:ProgramFiles\luno\luno.exe" pictures  # for the website; no picture is no failure
