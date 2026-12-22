@@ -724,3 +724,7 @@ footer {
     overflow-wrap: anywhere;
   }
 }
+
+main {
+  overflow-x: clip; /* the soft clouds behind words reach past the edges */
+}
