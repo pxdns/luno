@@ -1,6 +1,6 @@
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+# version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/.
 """Makes the new tab's day and night skies from clouds-photo.jpg, a photograph of real clouds.
 
 usage: newtab.py OUT_DIR        writes sky-day.jpg and sky-night.jpg

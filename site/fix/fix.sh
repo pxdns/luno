@@ -1,7 +1,7 @@
 #!/bin/sh
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+# version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/.
 # For a Mac that will not open luno. It runs "xattr -cr" on luno.app: that clears the marks macOS put on it, among them "this came
 # from the internet", which makes macOS stop apps that have no paid Apple certificate. It touches no other app. Afterwards macOS no longer checks luno before it opens,
 # so only use it for a luno that you got from https://github.com/pxdns/luno or its website.
@@ -58,7 +58,8 @@ main() {
   fi
   say
   say "  macOS stops luno because it came from the internet and has no paid Apple certificate."
-  say "  This clears that mark from luno (xattr -cr), and touches no other app. macOS will then open it without checking it."
+  say "  This clears that mark from luno (xattr -cr), and touches no other app."
+  say "  macOS will then open it without checking it."
   say
   if [ "${1:-}" != --yes ]; then
     yes_typed "Do that?" "Add --yes to go on." || stop "Nothing was changed."

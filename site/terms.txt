@@ -1,42 +1,130 @@
-TERMS
+TERMS AND CONDITIONS
 
-These terms are short, because luno is free software and most of your
-rights come from its licences.
+These are the terms between you and the people who make luno (“we”). They
+cover the luno browser, its installers and this website. By choosing
+Agree, or by using luno, you accept them. If you do not accept them, do
+not install or use luno.
 
 Last changed on 22 December 2026.
 
-USING LUNO
+1. WHAT YOU MAY DO
 
-You may use luno for any purpose, free of charge. You may copy it, share
-it and change it under the open-source licences on the licences page
-(https://thebrowserluno.vercel.app/legal.html). If anything here disagrees
-with one of those licences, the licence wins.
+luno is free of charge and free software. You may use it for any purpose,
+at home or at work, on as many computers as you like. You may copy, share
+and change its code under the open-source licences on the licences page
+(https://thebrowserluno.vercel.app/legal.html). Those licences come first:
+where these terms say something else about the code, the licence wins.
 
-WHAT YOU DO WITH IT
+2. OUR NAME, LOGO AND PICTURES
 
-You are responsible for how you use luno, for the sites you visit, the
-files you download, the extensions you add and the commands you run in the
-terminal.
+The licences cover code. The name luno as used for this browser, its logo,
+app icons, photos and film stay ours, all rights reserved. If you share a
+changed version, give it another name and another icon, and do not suggest
+that we made or approved it. What you may do with them
+(https://github.com/pxdns/luno/blob/main/TRADEMARKS.md).
 
-NO WARRANTY
+3. WHAT YOU ARE RESPONSIBLE FOR
 
-luno comes as it is, without a warranty of any kind. As far as the law
-where you live allows, the people who make luno are not liable for damage
-that comes from using it. Nothing here takes away rights that the law does
-not let you give up.
+You decide how you use luno, and you are responsible for it: the sites you
+visit, what you download and send, the extensions you add, the commands
+you run in the terminal, and following the law where you live. If you use
+luno for someone else, such as an employer, make sure that you are allowed
+to.
 
-OTHER PEOPLE'S SERVICES
+4. YOUR THINGS
 
-Websites, extensions, search engines and sync belong to the people who run
-them, and their own terms apply.
+Your bookmarks, passwords, history and settings are on your computer, not
+with us. We cannot bring them back if they are lost, so keep copies of
+what matters. Anyone who can use your account on the computer may be able
+to see them. A locked Space hides its tabs; it does not encrypt them.
+Copies that you make of luno's data are yours to look after.
 
-NAMES
+5. STAYING SAFE
 
-You may say that something works with luno or is based on it. Please don't
-suggest that this project made or approved it when it didn't.
+No browser can promise that you are safe from every harmful site, file or
+attack. luno does not check sites against Google's list of dangerous
+pages, and an ad blocker does not stop everything. Install new versions
+when luno tells you about them: older ones may have known security
+problems.
 
-CHANGES
+6. ASSISTANTS AND AUTOMATION
 
-If these terms change, this page changes, with a new date at the top.
-Every earlier version stays in the project's history
+Aide is off until you turn it on. When you let an assistant see or use
+your pages, it acts for you, and it can make mistakes. Check what it does,
+above all with money, messages, accounts and anything you cannot undo.
+
+7. BRINGING THINGS FROM OTHER BROWSERS
+
+luno can read bookmarks, passwords and more from other browsers on your
+computer when you ask it to. Only do that with profiles that are yours or
+that you may use.
+
+8. OTHER PEOPLE'S SERVICES
+
+Websites, extensions and the stores they come from, search engines, sync
+through a Mozilla account, assistants and films with copy protection
+belong to the people who run them. Their terms and prices apply, and they
+can change or stop them. We do not control them and are not responsible
+for them.
+
+9. THE INSTALLERS AND THE SCRIPTS
+
+luno has no paid certificate from Apple or Microsoft yet, so they may warn
+you about it. Our fix scripts take the mark off luno that causes the
+warning, after asking you. From then on your system no longer checks that
+copy before it opens, so only use them for a luno that you got from us.
+
+10. PRIVACY
+
+The privacy page (https://thebrowserluno.vercel.app/privacy.html) says
+what luno connects to and what stays on your computer.
+
+11. NO WARRANTY
+
+We make luno with care, but we give it away as it is and as it is
+available, without a warranty of any kind, whether stated or implied. That
+includes that it is fit for a certain purpose, that it is of a certain
+quality, that it breaks nobody's rights, and that it works without errors
+or interruption. We do not have to give support or updates.
+
+12. LIMITS TO WHAT WE OWE YOU
+
+As far as the law allows, we and everyone who has contributed to luno are
+not liable for any damage that comes from using it or from not being able
+to use it. That includes lost data, lost profit, lost time, and damage to
+a computer or an account, even if we were told that it could happen.
+
+Some rights cannot be given up, and these terms do not try to. We stay
+liable where the law says so, such as for harm we cause on purpose or by
+gross negligence, for injury or death, and for the rights that you have as
+a consumer.
+
+13. IF YOU SHARE LUNO
+
+If you share luno or something made from it, you do so for yourself, not
+for us. Any promise or warranty you give to others is yours alone, and you
+answer for what you changed.
+
+14. ENDING
+
+You can stop at any time by removing luno from your computer. We may stop
+making luno, or change or close this website, at any time. The copy that
+you have keeps working under its licences. Sections 2, 11, 12 and 13 go on
+after you stop.
+
+15. CHANGES TO THESE TERMS
+
+If these terms change, this page changes, with a new date at the top. A
+change counts for the versions of luno that come after it. Every earlier
+version stays in the project's history
 (https://github.com/pxdns/luno/commits/main/site/terms.html).
+
+16. THE REST
+
+If a part of these terms does not hold where you live, the other parts
+still do. If we do not insist on something once, we may still do so later.
+The law that applies where you live as a consumer goes on protecting you.
+
+Questions? Ask in the luno project on GitHub
+(https://github.com/pxdns/luno/issues). Issues there are public, so leave
+out anything private.

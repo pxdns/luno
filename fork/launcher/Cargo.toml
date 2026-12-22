@@ -4,10 +4,10 @@
 
 [package]
 name = "luno-launcher"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 rust-version = "1.97"
-license = "MPL-2.0"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/pxdns/luno"
 
 [[bin]]

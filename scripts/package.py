@@ -111,7 +111,7 @@ def main():
             sys.exit(f"missing binary: {b} (run ./scripts/build and ./scripts/build-desktop first)")
     dist = os.path.join(ROOT, "dist")
     os.makedirs(dist, exist_ok=True)
-    extras = [f for f in ("README.md", "LICENSE-MIT", "LICENSE-APACHE") if os.path.isfile(os.path.join(ROOT, f))]
+    extras = [f for f in ("README.md", "LICENSE") if os.path.isfile(os.path.join(ROOT, f))]
     files = [(binary, f"luno/{exe}"), (desktop, f"luno/{dexe}")] + asset_files() + [(os.path.join(ROOT, f), f"luno/{f}") for f in extras]
     if name.startswith(("windows", "macos")):
         out = os.path.join(dist, f"luno-{name}.zip")

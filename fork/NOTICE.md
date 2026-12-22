@@ -7,7 +7,8 @@ and their logos belong to their owners.
 
 | Part | Version | Licence | Source code |
 |---|---|---|---|
-| luno's changes | 1.0.0 | Mozilla Public License 2.0 | https://github.com/pxdns/luno, folder `fork` |
+| luno's own code | 1.0.1 | GNU General Public License 3.0 or later | https://github.com/pxdns/luno, folder `fork` |
+| luno's edits to files of Firefox and Zen Browser | 1.0.1 | Mozilla Public License 2.0 | https://github.com/pxdns/luno/blob/main/fork/edits.py |
 | Zen Browser | 1.27.1b | Mozilla Public License 2.0 | https://github.com/zen-browser/desktop/tree/1.27.1b |
 | Mozilla Firefox | 162.0.1 | Mozilla Public License 2.0, and the licences listed at `luno://license` | https://archive.mozilla.org/pub/firefox/releases/162.0.1/source/ |
 | uBlock Origin, unchanged | 1.78.0 | GNU General Public License 3.0 | https://github.com/gorhill/uBlock/tree/1.78.0 |
@@ -17,6 +18,10 @@ and their logos belong to their owners.
 
 You may get the source code of every part, free of charge, at the addresses above. Nothing in luno's
 terms limits the rights these licences give you.
+
+luno's name, logo, app icons, photos and film are not under these licences. All rights reserved;
+what you may do with them is at https://github.com/pxdns/luno/blob/main/TRADEMARKS.md. The film's music,
+"The Field of Dreams" by pauliuw, is in the public domain (CC0 1.0).
 
 uBlock Origin is a separate program by Raymond Hill and its contributors. It is included as its
 author published and signed it, and it can be turned off or removed like any other extension.

@@ -1,6 +1,6 @@
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+# version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/.
 """luno's terms, read from the website's own page, in the forms the installers need."""
 import html.parser
 import os
@@ -42,7 +42,7 @@ def parts():
     with open(PAGE, encoding="utf-8") as f:
         reader.feed(f.read())
     found = [(kind, " ".join(text.split())) for kind, text in reader.parts]
-    if len(found) < 10 or found[0] != ("h1", "Terms"):
+    if len(found) < 10 or found[0] != ("h1", "Terms and conditions"):
         raise SystemExit("site/terms.html does not read as expected")
     return found
 

@@ -88,5 +88,8 @@ Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## Licences
 
-The browser is under the [Mozilla Public License 2.0](fork/licenses/MPL-2.0.txt); [fork/NOTICE.md](fork/NOTICE.md) lists every part and where
-its source is. The first engine is under [MIT](LICENSE-MIT). The photos in `ui/assets` have [their own terms](ui/assets/README.md).
+luno's own code is under the [GNU General Public License, version 3 or later](LICENSE): share a changed version, and you share its source under the same
+licence. The parts that come from Firefox and Zen Browser, and luno's edits to their files, stay under the
+[Mozilla Public License 2.0](fork/licenses/MPL-2.0.txt). [fork/NOTICE.md](fork/NOTICE.md) lists every part and where its source is.
+The name, the logo, the photos and the film are not free to reuse: [TRADEMARKS.md](TRADEMARKS.md) says what you may do with them.
+Copies published before 22 December 2026 keep the licence they came with.

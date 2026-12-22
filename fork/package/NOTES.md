@@ -1,4 +1,9 @@
-The first luno you can download.
+New in this version:
+
+- The installers show luno's terms first, and how to start afterwards. `INSTALL.md` stands on the Mac disk and in the Linux download.
+- New terms and conditions.
+- luno's own code is now under the GNU General Public License 3. The name, the logo and the pictures have [their own rules](https://github.com/pxdns/luno/blob/main/TRADEMARKS.md).
+- A new profile starts without Mozilla's bookmarks, and Help leads to luno.
 
 | Your computer | Download |
 |---|---|
@@ -12,8 +17,8 @@ The first luno you can download.
 **The first time you open it.** luno has no paid Apple or Microsoft certificate yet, so both systems warn you.
 
 - Mac: open luno once and close the warning. Then go to System Settings, Privacy & Security, and choose Open Anyway.
-- Mac, in one line: `curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh` asks first, then takes the warning off luno alone.
-- Windows: choose More info, then Run anyway.
+- Mac, in one line: `curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh` asks first, then clears the mark on luno that causes the warning.
+- Windows: choose More info, then Run anyway. Or in PowerShell: `irm https://thebrowserluno.vercel.app/fix/fix.ps1 | iex`.
 
 `SHA256SUMS` lets you check that a download arrived unchanged.
 

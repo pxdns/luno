@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+# version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/.
 """Packs what fork/build.py made into the files people download, in dist/.
 
 usage: fork/package/make.py [linux-x64|linux-arm64|macos-arm64|macos-x64|windows-x64|windows-arm64]
