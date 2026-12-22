@@ -185,7 +185,7 @@ def computer(b, _):
             f.write(script)
         said = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name], capture_output=True, text=True, check=False)
         print("      about the sound:", said.stdout, said.stderr[-1500:])
-        assert "answer: - 0" in said.stdout, "the question about the volume is wrong"
+        assert "0x80070490" in said.stderr, "the question about the volume is wrong"  # there is no sound output
     if sys.platform == "darwin" and seen["computer"]["volume"] is not None:
         old = seen["computer"]["volume"]
         new = 60 if old < 50 else 30
@@ -199,20 +199,6 @@ def computer(b, _):
     return ", ".join(k for k, v in seen["computer"].items() if v is not None)
 
 
-KNOWN = """ObjC.import('Foundation');
-function run() {
-  $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
-  const said = [], ask = (name, f) => { try { said.push(name + ': ' + f()); } catch (e) { said.push(name + ' failed: ' + e); } };
-  const R = $.NSClassFromString('MRNowPlayingRequest'), item = R.localNowPlayingItem;
-  ask('keys', () => ObjC.deepUnwrap(item.nowPlayingInfo.allKeys).join(' '));
-  ask('identifier', () => item.nowPlayingInfo.objectForKey('kMRMediaRemoteNowPlayingInfoArtworkIdentifier').description.js);
-  ask('metadata', () => item.metadata.description.js.slice(0, 900));
-  for (const key of ['artworkData', 'artworkDataURL', 'artworkURL', 'artworkIdentifier', 'hasArtworkData', 'availableArtworkFormats', 'remoteArtworks'])
-    ask(key, () => { const v = item.valueForKey(key); return v.isNil() ? 'nil' : v.description.js.slice(0, 200); });
-  return said.join('\\n');
-}"""
-
-
 def now_playing(b, url):
     """What the Mac itself says is playing, with its cover. A machine without sound may stay silent: that is said, not failed."""
     if sys.platform != "darwin":
@@ -224,12 +210,10 @@ def now_playing(b, url):
     while time.time() < until and not (seen and seen["title"] == "Heard for real" and seen["art"]):
         time.sleep(.5)
         seen = b.js(track)
-    if seen and not seen["art"]:
-        print("      no cover; macOS knows:", subprocess.run(["osascript", "-l", "JavaScript", "-e", KNOWN], capture_output=True, text=True, check=False))
     if not seen:
         return "nothing was heard on this machine, so this was NOT checked"
     b.js("window.gBrowser.removeTab(window.gBrowser.selectedTab);")
-    assert seen["title"] == "Heard for real", seen
+    assert seen["title"] == "Heard for real" and seen["art"], seen
     return seen
 
 

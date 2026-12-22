@@ -20,7 +20,7 @@
   background: transparent;
   overflow: hidden;
   font: 13px/1.3 system-ui;
-  color: #f3f7ff;
+  color: var(--ink);
   user-select: none;
   cursor: default;
 }
@@ -31,12 +31,31 @@
   initial-value: 10px;
 }
 
+/* The colour of the menu bar, light or dark as the system is, and so it changes with it. */
+:root {
+  --ground: #dadada;
+  --ink: #10131a;
+  --soft: #4d5564;
+  --blue: #0a5fc4;
+  --warm: #a84300;
+}
+
+@media (-moz-system-dark-theme) {
+  :root {
+    --ground: #1c1c1e;
+    --ink: #f3f7ff;
+    --soft: #a9b9da;
+    --blue: #8fc3ff;
+    --warm: #ffb27a;
+  }
+}
+
 /* Around a Mac's camera the picture is on its left, the rest on its right, and nothing behind it.
    A Mac's notch, on every screen: the same black, round below, and with a small curve out to the edge
    of the screen at each side (--ear). Painted in parts, as no border can curve outwards. */
 #island {
   --ear: 6px;
-  --solid: linear-gradient(#000, #000);
+  --solid: linear-gradient(var(--ground), var(--ground));
   --inner: calc(var(--ear) + var(--round));
   --edge: calc(var(--round) + 0.5px);
   position: relative;
@@ -46,10 +65,10 @@
   margin: 0 auto;
   overflow: hidden;
   background:
-    radial-gradient(circle at 0 100%, transparent var(--ear), #000 calc(var(--ear) + 0.5px)) 0 0 / var(--ear) var(--ear),
-    radial-gradient(circle at 100% 100%, transparent var(--ear), #000 calc(var(--ear) + 0.5px)) 100% 0 / var(--ear) var(--ear),
-    radial-gradient(circle at 100% 0, #000 var(--round), transparent var(--edge)) var(--ear) 100% / var(--round) var(--round),
-    radial-gradient(circle at 0 0, #000 var(--round), transparent var(--edge)) calc(100% - var(--ear)) 100% / var(--round) var(--round),
+    radial-gradient(circle at 0 100%, transparent var(--ear), var(--ground) calc(var(--ear) + 0.5px)) 0 0 / var(--ear) var(--ear),
+    radial-gradient(circle at 100% 100%, transparent var(--ear), var(--ground) calc(var(--ear) + 0.5px)) 100% 0 / var(--ear) var(--ear),
+    radial-gradient(circle at 100% 0, var(--ground) var(--round), transparent var(--edge)) var(--ear) 100% / var(--round) var(--round),
+    radial-gradient(circle at 0 0, var(--ground) var(--round), transparent var(--edge)) calc(100% - var(--ear)) 100% / var(--round) var(--round),
     var(--solid) 50% 0 / calc(100% - 2 * var(--ear)) calc(100% - var(--round) + 0.5px),
     var(--solid) 50% 0 / calc(100% - 2 * var(--inner) + 1px) 100%;
   background-repeat: no-repeat;
@@ -60,6 +79,16 @@
     height: var(--height);
     --round: 24px;
   }
+}
+
+/* A pretended camera, for tests and pictures: black, as the Mac's own is. */
+#camera {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
+  border-radius: 0 0 10px 10px;
+  background: #000;
 }
 
 #top {
@@ -106,7 +135,7 @@
   border-radius: 5px;
   object-fit: cover;
   -moz-context-properties: fill;
-  fill: #8fc3ff;
+  fill: var(--blue);
   transition: width 0.25s, height 0.25s;
 
   [data-open="true"] & {
@@ -139,7 +168,7 @@
   & span {
     display: none;
     font-weight: 400;
-    color: #a9b9da;
+    color: var(--soft);
 
     [data-open="true"] & {
       display: block;
@@ -161,10 +190,10 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: #8fc3ff;
+  color: var(--blue);
 
   [data-alert="true"] & {
-    color: #ffb27a;
+    color: var(--warm);
   }
 }
 
@@ -173,7 +202,7 @@
 }
 
 [data-alert="true"] #art {
-  fill: #ffb27a;
+  fill: var(--warm);
 }
 
 #dots {
@@ -224,7 +253,7 @@
   gap: 9px;
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: #a9b9da;
+  color: var(--soft);
 }
 
 #seek {
@@ -237,13 +266,13 @@
   &::-moz-range-track {
     height: 4px;
     border-radius: 2px;
-    background: rgb(255 255 255 / 0.2);
+    background: rgb(from var(--ink) r g b / 0.2);
   }
 
   &::-moz-range-progress {
     height: 4px;
     border-radius: 2px;
-    background: #8fc3ff;
+    background: var(--blue);
   }
 
   &::-moz-range-thumb {
@@ -282,14 +311,14 @@
 
   & p {
     flex: 1;
-    color: #a9b9da;
+    color: var(--soft);
   }
 
   & button {
-    background-color: rgb(255 255 255 / 0.12);
+    background-color: rgb(from var(--ink) r g b / 0.12);
 
     &:hover {
-      background-color: rgb(255 255 255 / 0.22);
+      background-color: rgb(from var(--ink) r g b / 0.22);
     }
   }
 }
@@ -339,7 +368,7 @@
     height: 38px;
 
     & + li {
-      border-top: 1px solid rgb(255 255 255 / 0.1);
+      border-top: 1px solid rgb(from var(--ink) r g b / 0.1);
     }
   }
 
@@ -352,7 +381,7 @@
   }
 
   & time {
-    color: #a9b9da;
+    color: var(--soft);
   }
 }
 
@@ -382,7 +411,7 @@
       content: "Copied";
       margin-inline-start: auto;
       padding-inline-start: 8px;
-      color: #8fc3ff;
+      color: var(--blue);
     }
   }
 
@@ -415,7 +444,7 @@
   & dd {
     margin: 0;
     font-variant-numeric: tabular-nums;
-    color: #a9b9da;
+    color: var(--soft);
   }
 
   & meter {
@@ -425,11 +454,11 @@
     height: 5px;
     margin-top: 6px;
     border-radius: 3px;
-    background: rgb(255 255 255 / 0.2);
+    background: rgb(from var(--ink) r g b / 0.2);
 
     &::-moz-meter-bar {
       border-radius: 3px;
-      background: #8fc3ff;
+      background: var(--blue);
     }
   }
 }
@@ -445,12 +474,12 @@
   }
 
   & [data-view] {
-    fill: #a9b9da;
+    fill: var(--soft);
     background-size: 16px;
 
     &[aria-pressed="true"] {
-      fill: #fff;
-      background-color: rgb(255 255 255 / 0.16);
+      fill: var(--ink);
+      background-color: rgb(from var(--ink) r g b / 0.16);
     }
   }
 
@@ -495,11 +524,11 @@ button {
   fill: currentColor;
 
   &:hover {
-    background-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(from var(--ink) r g b / 0.14);
   }
 
   &:focus-visible {
-    outline: 2px solid #8fc3ff;
+    outline: 2px solid var(--blue);
   }
 }
 
@@ -522,7 +551,7 @@ button {
 #hide {
   margin-inline-start: auto;
   font-size: 12px;
-  color: #a9b9da;
+  color: var(--soft);
 }
 
 #downloads {
@@ -549,11 +578,11 @@ button {
     margin-top: 5px;
     border: none;
     border-radius: 3px;
-    background: rgb(255 255 255 / 0.2);
+    background: rgb(from var(--ink) r g b / 0.2);
 
     &::-moz-progress-bar {
       border-radius: 3px;
-      background: #8fc3ff;
+      background: var(--blue);
     }
   }
 }

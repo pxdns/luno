@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "fork"))
 from marionette import Browser  # noqa: E402
 
 # The sharpest mode of the screen that is about as wide as a MacBook's.
-SCREEN = """import CoreGraphics
+SCREEN = """import AppKit
 let screen = CGMainDisplayID()
 let all = CGDisplayCopyAllDisplayModes(screen, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as! [CGDisplayMode]
 for m in all { print(m.width, m.height, m.pixelWidth, m.isUsableForDesktopGUI()) }
@@ -34,6 +34,10 @@ if let best = good.max(by: { ($0.pixelWidth / $0.width, -abs($0.width - 1512)) <
   print("chosen", best.width, best.height, best.pixelWidth, CGCompleteDisplayConfiguration(change, .forSession).rawValue)
 }
 CGWarpMouseCursorPosition(CGPoint(x: 5000, y: 5000))
+Thread.sleep(forTimeInterval: 1)
+for screen in NSScreen.screens {
+  try NSWorkspace.shared.setDesktopImageURL(URL(string: CommandLine.arguments[1])!, for: screen, options: [:])
+}
 """
 WINDOWS = """$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -59,10 +63,11 @@ public static class Screen {
     best.fields = 0x180000;
     return all + "chosen " + best.width + " " + best.height + ": " + ChangeDisplaySettingsW(ref best, 0);
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(int what, int a, string picture, int b);
   public static void Ready() { SetProcessDPIAware(); SetCursorPos(9999, 400); }
 }
 '@
-if ($args[0] -eq 'best') { [Screen]::Best(); exit }
+if ($args[0] -eq 'best') { [Screen]::Best(); [Screen]::SystemParametersInfoW(20, 0, $args[1], 3); exit }
 [Screen]::Ready()
 $size = New-Object System.Drawing.Size([Screen]::GetSystemMetrics(0), [Screen]::GetSystemMetrics(1))
 $picture = New-Object System.Drawing.Bitmap($size.Width, $size.Height)
@@ -80,11 +85,11 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=False)
 
 
-def powershell(folder, what):
+def powershell(folder, *what):
     script = os.path.join(folder, "screen.ps1")
     with open(script, "w") as f:
         f.write(WINDOWS)
-    said = run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, what)
+    said = run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, *what)
     if said.stdout or said.stderr:
         print(said.stdout[-600:], said.stderr[-900:])
 
@@ -97,10 +102,10 @@ def main():
             script = os.path.join(folder, "screen.swift")
             with open(script, "w") as f:
                 f.write(SCREEN)
-            mode = run("swift", script)
+            mode = run("swift", script, photos("baikal"))
             print(mode.stdout[-900:], mode.stderr[-900:])
         elif WIN:
-            powershell(folder, "best")
+            powershell(folder, "best", os.path.join(ROOT, "ui", "assets", "newtab", "baikal.jpg"))
         pages = {}
         for title, photo in PAGES:
             page = pathlib.Path(folder, photo + ".html")
@@ -150,7 +155,9 @@ def show(b, out, folder, pages):
         json.dump({"screen": size, "notch": notch}, f)
     song = {"source": "luno", "title": "The Field of Dreams", "artist": "pauliuw", "art": photos("lofoten"), "playing": True, "position": 41, "length": 142}
     b.js(MODULE + "L.hear({ track: null }); L.notch = args[0];", notch)
+    b.js("window.focus();")
     time.sleep(4)
+    print("in front:", b.js("return [Services.focus.activeWindow?.location.href, document.hasFocus()];"))
 
     def picture(name, wait=1.2):
         time.sleep(wait)

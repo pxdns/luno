@@ -40,6 +40,7 @@ let holder = null; // the window that holds the panel; opened once, so that a ne
 let shown = false;
 let hidden = null; // the song that was put away
 let notch = null;
+let pretended = false; // there is no such camera: then it is drawn, to see what it would hide
 let ticking = null;
 let computer = null; // volume, muted, brightness, camera, microphone: see fork/launcher/src/computer.rs
 let stats = null;
@@ -55,6 +56,31 @@ let leaving = null;
 const downloads = new Set();
 
 let lastActivity;
+function camera(place) {
+  if (JSON.stringify(place) != JSON.stringify(notch)) {
+    notch = place;
+    Services.obs.notifyObservers(null, CHANGED);
+  }
+}
+
+/** The cover of a song that a tab of luno plays: macOS keeps the covers of what it plays to itself. */
+function coverOf(title) {
+  for (const { gBrowser } of Services.wm.getEnumerator("navigator:browser")) {
+    for (const tab of gBrowser?.tabs ?? []) {
+      const media = tab.soundPlaying && tab.linkedBrowser.browsingContext?.mediaController;
+      if (media) {
+        try {
+          const about = media.getMetadata(); // throws when the page says nothing
+          if (about.title == title && about.artwork.length) {
+            return about.artwork.at(-1).src;
+          }
+        } catch {}
+      }
+    }
+  }
+  return "";
+}
+
 const songOf = t => t && `${t.source}\n${t.title}\n${t.artist}`;
 
 /** The small program next to the browser's own. */
@@ -89,10 +115,8 @@ export const LunoIsland = {
   },
 
   set notch(place) {
-    if (JSON.stringify(place) != JSON.stringify(notch)) {
-      notch = place;
-      Services.obs.notifyObservers(null, CHANGED);
-    }
+    pretended = !!place; // only tests and pictures do this
+    camera(place);
   },
 
   /** Asked each time the island appears: another screen may be the main one by then. */
@@ -106,7 +130,9 @@ export const LunoIsland = {
       while ((part = await stdout.readString())) {
         text += part;
       }
-      this.notch = JSON.parse(text).notch;
+      if (!pretended) {
+        camera(JSON.parse(text).notch);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -136,6 +162,10 @@ export const LunoIsland = {
       return { kind: "privacy" };
     }
     return null;
+  },
+
+  get pretended() {
+    return pretended;
   },
 
   get computer() {
@@ -359,6 +389,7 @@ export const LunoIsland = {
         track.source = "luno"; // the engine puts the maker's name before the browser's
       }
       track.at = Date.now();
+      track.art ||= coverOf(track.title);
     }
     if (!track?.playing) {
       levels = null;

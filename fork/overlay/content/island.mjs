@@ -16,6 +16,7 @@ const WING = 84; // what stands out on each side of a Mac's camera
 const BELOW = 10; // the space kept free under the camera while it is open
 const make = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const dark = matchMedia("(-moz-system-dark-theme)"); // the menu bar is
 let bars = null; // made when first drawn: it takes a tenth of a second, which every start would wait for
 let around = null; // the camera it is placed around
 let open = false, wide = false, dragging = false, closing = 0, placed = "";
@@ -110,6 +111,9 @@ function measure() {
   style.setProperty("--wide", `${openWidth()}px`);
   style.setProperty("--small-width", `${size.width}px`);
   style.setProperty("--small-height", `${size.height}px`);
+  $("camera").hidden = !LunoIsland.pretended;
+  $("camera").style.width = `${notch?.width ?? 0}px`;
+  $("camera").style.height = `${notch?.height ?? 0}px`;
   style.setProperty("--clear", `${clear()}px`);
   $("island").dataset.notch = !!notch;
   $("island").dataset.open = open;
@@ -173,10 +177,11 @@ function draw() {
   const { levels, track } = LunoIsland;
   const { ring, meter } = open ? {} : face();
   bars.clearRect(0, 0, width, height);
+  const blue = getComputedStyle($("value")).getPropertyValue("--blue"), faint = dark.matches ? "rgb(255 255 255 / 0.22)" : "rgb(0 0 0 / 0.16)";
   if (ring !== undefined) {
     const x = width - height / 2, radius = height / 2 - 6;
     bars.lineWidth = 5;
-    for (const [colour, part] of [["rgb(255 255 255 / 0.22)", 1], ["#8fc3ff", ring]]) {
+    for (const [colour, part] of [[faint, 1], [blue, ring]]) {
       bars.strokeStyle = colour;
       bars.beginPath();
       bars.arc(x, height / 2, radius, -Math.PI / 2, (part * 2 - 0.5) * Math.PI);
@@ -185,7 +190,7 @@ function draw() {
     return;
   }
   if (meter !== undefined) {
-    for (const [colour, part] of [["rgb(255 255 255 / 0.22)", 1], ["#8fc3ff", meter]]) {
+    for (const [colour, part] of [[faint, 1], [blue, meter]]) {
       bars.fillStyle = colour;
       bars.beginPath();
       bars.roundRect(2, height / 2 - 5, (width - 4) * part, 10, 5);
@@ -196,7 +201,7 @@ function draw() {
   if (!track) {
     return;
   }
-  bars.fillStyle = "#8fc3ff";
+  bars.fillStyle = blue;
   const count = 8, step = width / count;
   for (let i = 0; i < count; i++) {
     let level = 0;
@@ -454,6 +459,7 @@ $("add-calendar").addEventListener("click", () => {
 });
 document.addEventListener("focusin", () => setOpen(true));
 document.addEventListener("keydown", event => event.key == "Escape" && leave());
+dark.addEventListener("change", () => draw());
 screen.addEventListener?.("change", () => place(wide));
 
 const heard = () => (open && view == "system" ? showSystem() : draw());

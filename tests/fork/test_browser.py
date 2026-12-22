@@ -501,9 +501,49 @@ class Luno(unittest.TestCase):
             self.js(module + "L.hear({ computer: { ...L.computer, camera: false, microphone: false } })")
             for part in ("art", "bars", "title", "play"):
                 self.assertGreaterEqual(opened[part][1], height + 10, part)
+            self.nothing_behind_the_camera(module, island, left, width, height)
         finally:
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
-            self.js(module + "L.notch = null")
+            self.js(module + "L.stopTimer(); L.notch = null")
+
+    def nothing_behind_the_camera(self, module, island, left, width, height):
+        """Every word, picture and button of everything the island can show, closed and open, can be seen."""
+        behind = island + module + """
+          await new Promise(r => setTimeout(r, 500));
+          const o = d.getElementById("panel").getOuterScreenRect(), zero = d.getElementById("island").getBoundingClientRect();
+          const x = o.left - w.screen.left - zero.left, [left, width, height] = args, bad = [];
+          let seen = 0;
+          for (const e of d.querySelectorAll("#island img, #island canvas, #island button, #island strong, #island span, #island time, #island dt, #island dd, #island meter, #island input, #island i:not(#camera), #island p")) {
+            const b = e.getBoundingClientRect(), style = w.getComputedStyle(e);
+            if (!b.width || !b.height || style.visibility != "visible" || (e.closest("#more") && w.getComputedStyle(d.getElementById("more")).opacity < 0.5)) continue;
+            seen++;
+            const inside = b.left >= zero.left && b.right <= zero.right + 0.5 && b.bottom <= zero.bottom + 0.5;
+            if (!inside || (b.right + x > left && b.left + x < left + width && b.top - zero.top < height)) bad.push([e.id || e.textContent || e.tagName, [b.left + x, b.top, b.width, b.height].map(Math.round)]);
+          }
+          return [L.activity?.kind ?? null, d.getElementById("island").dataset.view, seen > 1, bad];"""
+        look = lambda: self.js(behind, left, width, height)
+        self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
+        lights = "L.hear({ computer: { ...L.computer, camera: true, microphone: true } }); "
+        closed = {
+            "music": "",
+            "volume": "L.tell({ kind: 'volume' }, 1500)",
+            "brightness": "L.hear({ computer: { ...L.computer, brightness: 100 } }); L.tell({ kind: 'brightness' }, 1500)",
+            "battery": "L.power({ level: 1, charging: false }); L.tell({ kind: 'battery' }, 1500)",
+            "ring": "L.startTimer(0.001); await new Promise(r => setTimeout(r, 300))",
+            "timer": "L.stopTimer(); L.hide(); L.startTimer(60)",
+            "privacy": "L.stopTimer()",
+        }
+        song = self.js(module + "return L.track")
+        for kind, how in closed.items():
+            self.js(module + lights + how)
+            self.assertEqual(look()[::2], [kind, True], kind)
+            self.assertEqual(look()[3], [], kind)
+        self.js(module + "L.hear({ track: args[0] })", {**song, "title": "A very long title that goes on and on, " * 3})
+        self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter'))")
+        for view in ("music", "timer", "calendar", "clipboard", "system"):
+            self.js(island + "d.querySelector(`[data-view=${args[0]}]`).click()", view)
+            self.assertEqual(look()[1:], [view, True, []])
+        self.js(module + "L.hear({ track: args[0] }); L.hear({ computer: { ...L.computer, brightness: null, camera: false, microphone: false } })", song)
 
     def volume_changes(self, module, island):
         """The computer's own volume, changed by another program, and an app that uses the microphone."""

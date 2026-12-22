@@ -435,20 +435,22 @@ using System;
 using System.Runtime.InteropServices;
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IVolume {
-  int a(); int b(); int c(); int d(); int e(float level, Guid by); int f(); int Level(out float level);
-  int g(); int h(); int i(); int j(); int k(bool muted, Guid by); int Muted(out bool muted);
+  void a(); void b(); void c(); void d(); void e(); void f(); void Level(out float level);
+  void g(); void h(); void i(); void j(); void k(); void Muted([MarshalAs(UnmanagedType.Bool)] out bool muted);
 }
 [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IDevice { int Activate(ref Guid id, int where, IntPtr with, out IVolume volume); }
+interface IDevice { void Activate(ref Guid id, int where, IntPtr with, out IVolume volume); }
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IDevices { int a(); int Default(int flow, int role, out IDevice device); }
+interface IDevices { void a(); void Default(int flow, int role, out IDevice device); }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Devices { }
 public static class Speakers {
   public static string Now() {
     IDevice device; IVolume volume; float level; bool muted;
     Guid id = typeof(IVolume).GUID;
-    if (((IDevices)new Devices()).Default(0, 1, out device) != 0 || device.Activate(ref id, 23, IntPtr.Zero, out volume) != 0) return "- 0";
-    if (volume.Level(out level) != 0 || volume.Muted(out muted) != 0) return "- 0";
+    ((IDevices)new Devices()).Default(0, 1, out device);
+    device.Activate(ref id, 23, IntPtr.Zero, out volume);
+    volume.Level(out level);
+    volume.Muted(out muted);
     return Math.Round(level * 100) + (muted ? " 1" : " 0");
   }
 }
