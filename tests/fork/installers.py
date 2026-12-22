@@ -49,7 +49,7 @@ def person(command, answers, env=None, limit=400):
 
 def check(true, what, shown=""):
     if not true:
-        raise SystemExit(f"FAIL: {what}\n{shown[-3000:]}")
+        raise SystemExit(f"FAIL: {what}\n{shown[-3000:]!s}\n(end of what was shown)")
     print("ok -", what, flush=True)
 
 
@@ -126,8 +126,8 @@ def main(dist, pictures):
         subprocess.run(["codesign", "--verify", "--deep", "--strict", APP], check=True)
         dmg = glob.glob(os.path.join(dist, "*.dmg"))[0]
         for answer, opens in (("N", False), ("Y", True)):
-            done = subprocess.run(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], input=answer + "\n", capture_output=True, text=True, env={**os.environ, "PAGER": "cat"})
-            check((not done.returncode) == opens and (not opens or "No warranty" in done.stdout), f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", done.stdout + done.stderr)
+            _, shown = person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], [("Y/N", answer)], {"PAGER": "cat"})
+            check("No warranty" in shown and os.path.ismount(room + "/disk") == opens, f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", shown)
         # The command in the disk's own INSTALL.md, on a luno that is held back again.
         with open(room + "/disk/INSTALL.md") as f:
             line = re.search(r"^    (sh /Volumes/luno/\S+)$", f.read(), re.M)[1]
