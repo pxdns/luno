@@ -10,8 +10,8 @@
     <title>Keepsake</title>
     <link rel="stylesheet" href="chrome://global/skin/global.css" />
     <style>
-      #luno-tray { list-style-image: url("chrome://browser/content/luno/tray.svg"); }
-      #luno-tray[system="macosx"] { list-style-image: url("chrome://browser/content/luno/tray-mac.svg"); }
+      #luno-tray { --menuitem-icon: url("chrome://browser/content/luno/tray.png"); }
+      #luno-tray[system="macosx"] { --menuitem-icon: url("chrome://browser/content/luno/tray-mac.svg"); -moz-context-properties: none; }
     </style>
     <script src="chrome://global/content/customElements.js" />
   </head>

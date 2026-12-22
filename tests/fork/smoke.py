@@ -17,6 +17,7 @@ import traceback
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image  # noqa: E402
 from marionette import Browser  # noqa: E402
 
 PAGE = b"<!doctype html><title>A test page</title><h1 style='font:48px sans-serif'>Hello from a real page</h1><script>document.title += ' ' + (6 * 7)</script>"
@@ -228,13 +229,15 @@ Add-Type -Namespace Luno -Name Mouse -MemberDefinition '[DllImport("user32.dll")
 $root = [Windows.Automation.AutomationElement]::RootElement
 function Named($part) { $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like $part -and $_.Current.ClassName -notlike 'Mozilla*' } | Select-Object -First 1 }
 function Press($e) { $r = $e.Current.BoundingRectangle; [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($r.X + $r.Width / 2)), ([int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 400; [Luno.Mouse]::mouse_event(2, 0, 0, 0, 0); [Luno.Mouse]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2 }
+function Picture($r, $to) { $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save($to) }
 $icon = Named '*luno Keepsake*'
-if (-not $icon -or $icon.Current.BoundingRectangle.Width -lt 1) { $more = Named '*hidden icons*'; if ($more) { Press $more; $icon = Named '*luno Keepsake*' } }
-if ($icon) { "found: $($icon.Current.Name)"; Press $icon } else { 'no icon' }
-$s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-$b = New-Object Drawing.Bitmap $s.Width, $s.Height
-[Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [Drawing.Point]::Empty, $s.Size)
-$b.Save($args[0])
+if (-not $icon -or $icon.Current.IsOffscreen -or $icon.Current.BoundingRectangle.Width -lt 1) {
+  $more = Named '*hidden icons*'
+  if (-not $more) { $more = Named '*Chevron*' }
+  if ($more) { "opening: $($more.Current.Name)"; Press $more; $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
+}
+if ($icon) { "found: $($icon.Current.Name) $($icon.Current.BoundingRectangle) off the screen: $($icon.Current.IsOffscreen)"; Picture $icon.Current.BoundingRectangle $args[1]; Press $icon } else { 'no icon' }
+Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) $args[0]
 $line = Named 'Kept by luno'
 if ($line) { Press $line; 'pressed the line' } else { 'no such line in the menu' }
 """
@@ -249,23 +252,35 @@ def tray(b, folder):
     b.js(clipboard + "await L.enable(true);")
     for text in ("Kept by luno", "Copied later"):
         b.js(clipboard + put + "L.check();", text)
+    icon = os.path.join(os.path.abspath(folder), "tray-icon.png")
     if sys.platform == "win32":
         with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False) as f:
             f.write(TRAY)
-        done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name, os.path.join(os.path.abspath(folder), "tray-screen.png")], capture_output=True, text=True, timeout=120, check=False)
+        done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f.name, os.path.join(os.path.abspath(folder), "tray-screen.png"), icon], capture_output=True, text=True, timeout=120, check=False)
         said = (done.stdout + done.stderr[-1500:]).strip()
     else:
         item = f'menu bar item 1 of menu bar 2 of (first process whose unix id is {b.js("return Services.appinfo.processID;")})'
         events = lambda what: ["osascript", "-e", f'tell application "System Events" to {what}']
+        place = subprocess.run(events(f"get {{position, size}} of {item}"), capture_output=True, text=True, timeout=60, check=False)
+        print("      the icon is at", place.stdout.strip(), place.stderr.strip())
+        subprocess.run(["screencapture", "-x", "-R" + place.stdout.replace(" ", "").strip(), icon], check=False)
         opening = subprocess.Popen(events(f"click {item}"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         time.sleep(3)
         screen_picture(folder, "tray")
         chosen = subprocess.run(events(f'click menu item "Kept by luno" of menu 1 of {item}'), capture_output=True, text=True, timeout=60, check=False)
         said = f"{opening.communicate(timeout=30)[0]} {chosen.stdout} {chosen.stderr}".strip()
     print("      the system says:", said)
-    now = b.js(clipboard + "const now = L.look()?.text; await L.enable(false); L.clear(); return now;")
+    until = time.time() + 6
+    while (now := b.js(clipboard + "return L.look()?.text")) != "Kept by luno" and time.time() < until:
+        time.sleep(.3)
+    b.js(clipboard + "await L.enable(false); L.clear();")
+    with Image.open(icon) as seen:
+        grey = seen.convert("L")
+        width, height = grey.size
+        dark, light = grey.crop((width // 5, height // 5, width * 4 // 5, height * 4 // 5)).getextrema()
+    assert light - dark > 100, f"the icon looks empty: from {dark} to {light}"
     assert now == "Kept by luno", f"the menu did not copy: {now}"
-    return "found, opened, and used to copy"
+    return "found, seen, opened, and used to copy"
 
 
 def sandbox(b, _):

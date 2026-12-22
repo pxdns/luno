@@ -503,6 +503,9 @@ class Luno(unittest.TestCase):
         labels = menu + "return lines.map(l => l.getAttribute('label'))"
         self.assertTrue(self.until(menu + "return lines.length"))
         self.assertEqual(self.js(labels)[1:], ["Turn On Keepsake", "Hide This Icon"])
+        seen = menu + "m.setAttribute('system', args[0]); return m.documentGlobal.getComputedStyle(m.querySelector('.menu-icon')).content"
+        for system, picture in (("macosx", "tray-mac.svg"), ("win", "tray.png")):
+            self.assertIn(picture, self.js(seen, system))
         self.js(menu + "press('Turn On Keepsake')")
         self.assertTrue(self.until(tray + "return L.enabled"))
         copy = "Cc['@mozilla.org/widget/clipboardhelper;1'].getService(Ci.nsIClipboardHelper).copyString(args[0]); L.check()"

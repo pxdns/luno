@@ -2,6 +2,7 @@
 """Draws luno's app icons and marks as SVG, from logo.svg. fork/brand/render.cjs turns them into PNG, ICO and ICNS."""
 import os
 import re
+import shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -67,8 +68,7 @@ plain("plain.svg", "context-fill")
 # Keepsake's icon. A black one is tinted by the Mac itself, to suit the menu bar.
 with open(os.path.join(HERE, "../overlay/content/tray-mac.svg"), "w") as f:
     f.write('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="4 4 92 92" fill="#000">' + shapes("logo-plain.svg").replace(' fill="currentColor"', "") + "</svg>\n")
-with open(os.path.join(HERE, "app-icon-small.svg")) as source, open(os.path.join(HERE, "../overlay/content/tray.svg"), "w") as f:
-    f.write(source.read().replace('width="1024" height="1024"', 'width="32" height="32"'))
+shutil.copy(os.path.join(HERE, "app", "icon32.png"), os.path.join(HERE, "../overlay/content/tray.png"))
 try:
     from PIL import Image
 except ImportError:
