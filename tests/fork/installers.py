@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the website's install.sh and fix/fix.sh, and the installers' own questions, answering at a terminal as a person would.
 
-usage: tests/fork/installers.py dist PICTURES     (a machine of its own only: it installs luno and removes it again)
+usage: tests/fork/installers.py dist PICTURES, or disk FILE.dmg on a Mac before anything has opened that file     (a machine of its own only: it installs luno and removes it again)
 """
 import functools
 import glob
@@ -55,6 +55,15 @@ def check(true, what, shown=""):
 
 def starts(program):
     return "luno" in subprocess.run([program, "--version"], capture_output=True, text=True, timeout=60).stdout
+
+
+def disk(dmg):
+    """A Mac asks for a disk's terms until someone agrees, and then remembers it: so this comes before anything opens the disk."""
+    place = tempfile.mkdtemp() + "/disk"
+    for answer, opens in (("N", False), ("Y", True)):
+        _, shown = person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", place], [("Y/N", answer)], {"PAGER": "cat"})
+        check("No warranty" in shown and os.path.ismount(place) == opens, f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", shown)
+    subprocess.run(["hdiutil", "detach", place, "-quiet"], check=True)
 
 
 def main(dist, pictures):
@@ -125,9 +134,7 @@ def main(dist, pictures):
         check(not code and not held() and starts(program), "fix.sh takes the mark off, and luno still opens", shown)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", APP], check=True)
         dmg = glob.glob(os.path.join(dist, "*.dmg"))[0]
-        for answer, opens in (("N", False), ("Y", True)):
-            _, shown = person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], [("Y/N", answer)], {"PAGER": "cat"})
-            check("No warranty" in shown and os.path.ismount(room + "/disk") == opens, f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", shown)
+        person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], [("Y/N", "Y")], {"PAGER": "cat"})
         subprocess.run(["open", room + "/disk"])
         time.sleep(6)
         subprocess.run(["screencapture", "-x", os.path.join(pictures, "disk.png")])
@@ -153,4 +160,7 @@ def main(dist, pictures):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    if sys.argv[1] == "disk":
+        disk(sys.argv[2])
+    else:
+        main(*sys.argv[1:3])

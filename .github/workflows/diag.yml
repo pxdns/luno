@@ -1,0 +1,17 @@
+name: diag
+on: { push: { branches: ["claude/kind-cerf-xepl1r"], paths: [".github/workflows/diag.yml"] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q dmgbuild==2.0.0 pillow==13.0.0
+          mkdir -p fork/out/luno.app/Contents/MacOS; cp /bin/echo fork/out/luno.app/Contents/MacOS/luno
+          python fork/package/make.py macos-x64
+          python tests/fork/installers.py disk dist/luno-macos-x64.dmg
+          printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-macos-x64.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
+          ls /Volumes/luno-check; hdiutil detach /Volumes/luno-check -quiet
