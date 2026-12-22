@@ -69,7 +69,11 @@ export const LunoStartup = {
     const day = make("p");
     const rest = make("button", { className: "luno-rest", textContent: "Take a break" });
     rest.addEventListener("click", () => this.openBreak(window));
-    home.append(clock, day, rest, this.darkChoice(window, home, make));
+    const blur = () => home.style.setProperty("--luno-blur", `${Services.prefs.getIntPref("luno.newtab.blur", 6)}px`);
+    Services.prefs.addObserver("luno.newtab.blur", blur);
+    window.addEventListener("unload", () => Services.prefs.removeObserver("luno.newtab.blur", blur), { once: true });
+    blur();
+    home.append(make("div", { className: "luno-seal" }), clock, day, rest, this.darkChoice(window, home, make));
     document.getElementById("tabbrowser-tabbox").append(home);
     const tick = () => {
       const now = new Date();

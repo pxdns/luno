@@ -277,9 +277,14 @@ export const LunoChromeExtensions = {
     return install;
   },
 
+  /** An install object for an extension from the store. */
+  fetch: async id => LunoChromeExtensions.prepare(await download(id), id),
+
+  installed: async id => !!(await lazy.AddonManager.getAddonByID(id + SUFFIX)),
+
   /** Downloads an extension and asks, with the browser's usual permission prompt, to add it. */
   async install(browser, id) {
-    const install = await this.prepare(await download(id), id);
+    const install = await this.fetch(id);
     if (install.error) {
       throw new Error("this extension is not compatible");
     }

@@ -171,9 +171,19 @@ panel {
   &::before {
     content: "";
     position: absolute;
+    inset: calc(var(--luno-blur, 6px) * -2); /* a blur fades towards its edges */
+    z-index: -2;
+    background: url("chrome://browser/content/luno/sky-day.jpg") 47.8% 35% / cover no-repeat;
+    filter: blur(var(--luno-blur, 6px)) var(--luno-dim,);
+  }
+
+  /* The seal stays sharp in front of the soft sky. */
+  & .luno-seal {
+    position: absolute;
     inset: 0;
     z-index: -1;
-    background: url("chrome://browser/content/luno/sky-day.jpg") 47.8% 35% / cover no-repeat;
+    background: url("chrome://browser/content/luno/seal-day.webp") 47.8% 35% / cover no-repeat;
+    filter: var(--luno-dim,);
   }
 
   & .luno-dark-choice {
@@ -285,9 +295,7 @@ panel {
     }
 
     &[sky="dimmed"] {
-      &::before {
-        filter: brightness(0.62) saturate(0.8);
-      }
+      --luno-dim: brightness(0.62) saturate(0.8);
 
       &::after {
         content: "";
@@ -301,6 +309,10 @@ panel {
     &[sky="night"] {
       &::before {
         background-image: url("chrome://browser/content/luno/sky-night.jpg");
+      }
+
+      & .luno-seal {
+        background-image: url("chrome://browser/content/luno/seal-night.webp");
       }
     }
   }

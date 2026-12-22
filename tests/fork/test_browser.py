@@ -196,9 +196,59 @@ class Luno(unittest.TestCase):
         for sky in ("bright", "dimmed", "night"):
             self.js("document.querySelector(`.luno-dark-choice [data-sky=${args[0]}]`).click()", sky)
             self.assertEqual(self.js("return [document.getElementById('luno-home').getAttribute('sky'), document.querySelector('.luno-dark-choice [aria-pressed=true]').dataset.sky]"), [sky, sky])
-        for picture in ("sky-day.jpg", "sky-night.jpg"):
+        for picture in ("sky-day.jpg", "sky-night.jpg", "seal-day.webp", "seal-night.webp"):
             size = self.js("const i = new Image(); i.src = 'chrome://browser/content/luno/' + args[0]; await i.decode(); return i.naturalWidth", picture)
             self.assertGreater(size, 100, picture)
+
+    def test_new_tab_blur(self):
+        blur = "return getComputedStyle(document.getElementById('luno-home'), '::before').filter"
+        self.assertIn("blur(6px)", self.js(blur))
+        self.js("Services.prefs.setIntPref('luno.newtab.blur', 20)")
+        self.assertIn("blur(20px)", self.js(blur))
+        self.js("Services.prefs.clearUserPref('luno.newtab.blur')")
+
+    def test_import_from_chrome(self):
+        """A made-up Chrome profile, read by the import wizard's own code."""
+        folder = os.path.join(os.environ["HOME"], ".config", "google-chrome", "Profile 1")
+        os.makedirs(folder)
+        web = "https://search.example/?q={searchTerms}"
+        extension = lambda **more: {"from_webstore": True, "state": 1, "manifest": {"name": "One"}, **more}
+        with open(os.path.join(folder, "..", "Local State"), "w") as f:
+            json.dump({"profile": {"last_used": "Profile 1", "info_cache": {"Profile 1": {"name": "Sam"}}}}, f)
+        with open(os.path.join(folder, "Preferences"), "w") as f:
+            json.dump({
+                "webkit": {"webprefs": {"default_font_size": 19, "minimum_font_size": 9999}}, "download": {"prompt_for_download": True, "default_directory": folder},
+                "bookmark_bar": {"show_on_all_tabs": True}, "credentials_enable_service": "yes",
+                "profile": {"content_settings": {"exceptions": {"notifications": {"https://chat.example:443,*": {"setting": 1}, "[*.]ads.example,*": {"setting": 1}},
+                                                                "geolocation": {"https://maps.example:443,https://maps.example:443": {"setting": 2}}}}},
+                "partition": {"default_zoom_level": {"x": 1}, "per_host_zoom_levels": {"x": {"small.example": {"zoom_level": 2}}}},
+                "extensions": {"settings": {"a" * 32: extension(), "b" * 32: extension(state=0), "c" * 32: extension(was_installed_by_default=True), "d" * 32: extension(from_webstore=False)}}}, f)
+        with open(os.path.join(folder, "Secure Preferences"), "w") as f:
+            json.dump({"session": {"restore_on_startup": 4, "startup_urls": ["https://news.example/", "javascript:alert(1)"]},
+                       "default_search_provider_data": {"template_url_data": {"short_name": "Example Search", "keyword": "ex", "url": web}}}, f)
+        done = self.js("""
+          const { MigrationUtils } = ChromeUtils.importESModule("moz-src:///browser/components/migration/MigrationUtils.sys.mjs");
+          const migrator = await MigrationUtils.getMigrator("chrome");
+          const profiles = await migrator.getSourceProfiles();
+          const resources = await migrator.getResources(profiles[0]);
+          const type = MigrationUtils.resourceTypes, settings = resources.find(r => r.type == type.LUNO_SETTINGS);
+          const ok = await new Promise(resolve => settings.migrate(resolve));
+          const { SearchService } = ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs");
+          const may = (site, what) => Services.perms.testExactPermissionFromPrincipal(Services.scriptSecurityManager.createContentPrincipal(Services.io.newURI(site), {}), what);
+          const store = Cc["@mozilla.org/content-pref/service;1"].getService(Ci.nsIContentPrefService2);
+          const zoom = await new Promise(resolve => { let v; store.getByDomainAndName("small.example", "browser.content.full-zoom", null, { handleResult: p => { v = p.value; }, handleCompletion: () => resolve(v) }); });
+          const engine = await SearchService.getDefault();
+          return {
+            name: profiles[0].name, ok, extensions: resources.find(r => r.type == type.EXTENSIONS).available,
+            page: Services.prefs.getIntPref("browser.startup.page"), home: Services.prefs.getStringPref("browser.startup.homepage"),
+            font: Services.prefs.getIntPref("font.size.variable.x-western"), small: Services.prefs.prefHasUserValue("font.minimum-size.x-western"),
+            ask: !Services.prefs.getBoolPref("browser.download.useDownloadDir"), folder: Services.prefs.getStringPref("browser.download.dir"),
+            passwords: Services.prefs.prefHasUserValue("signon.rememberSignons"),
+            chat: may("https://chat.example/", "desktop-notification"), maps: may("https://maps.example/", "geo"), zoom,
+            search: [engine.name, engine.getSubmission("two words").uri.spec],
+          };""")
+        self.assertEqual(done, {"name": "Sam", "ok": True, "extensions": 1, "page": 1, "home": "https://news.example/", "font": 19, "small": False, "ask": True,
+                                "folder": folder, "passwords": False, "chat": 1, "maps": 2, "zoom": 1.44, "search": ["Example Search", "https://search.example/?q=two+words"]})
 
     def test_terminal_command(self):
         self.js("document.getElementById('cmd_lunoNewTerminal').doCommand()")

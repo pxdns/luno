@@ -63,10 +63,22 @@ APP = {
         ('id="category-zen-marketplace"', 'id="category-zen-marketplace" style="display: none"'),
         ("https://zen-browser.app/mods/", f"{REPO}"),
     ],
-    C + "zen-components/windows/settings/ZenSettingsWindow.mjs": [
-        ("https://www.zen-browser.app/donate", REPO),
-    ],
     C + "zen-components/windows/zen-settings-window.xhtml": [
+        ("""        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
+""", """        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
+          <html:div class="zen-settings-group">
+            <html:h2>New tab</html:h2>
+            <html:div class="zen-settings-card">
+              <html:div class="zen-settings-row">
+                <html:label class="zen-settings-row-text" for="luno-newtab-blur">
+                  <html:span>Soften the sky</html:span>
+                  <html:span class="zen-settings-row-description">Blurs the clouds behind the seal. All the way left is sharp.</html:span>
+                </html:label>
+                <html:input id="luno-newtab-blur" type="range" min="0" max="40" step="1" data-pref="luno.newtab.blur"/>
+              </html:div>
+            </html:div>
+          </html:div>
+"""),
         ("""        <html:button class="zen-settings-category" data-action="open-mods">
           <html:img src="chrome://browser/skin/zen-icons/paintbrush.svg" alt=""/>
           <html:span data-l10n-id="zen-settings-window-link-mods"/>
@@ -208,6 +220,38 @@ APP = {
     l10nId: "zen-action-open-private-window",
 """),
     ],
+    # ---- Chrome's settings in the import wizard (see GRE) ----
+    C + "migration/migration-wizard-constants.mjs": [
+        ('    ZEN_SPACES: "ZEN_SPACES",\n', '    ZEN_SPACES: "ZEN_SPACES",\n    LUNO_SETTINGS: "LUNO_SETTINGS",\n'),
+    ],
+    C + "migration/migration-wizard.mjs": [
+        ('                <label id="zen-spaces" class="resource-type-label" data-resource-type="ZEN_SPACES">\n',
+         """                <label id="luno-settings" class="resource-type-label" data-resource-type="LUNO_SETTINGS">
+                  <input type="checkbox"/><span data-l10n-id="luno-migration-settings"></span>
+                </label>
+                <label id="zen-spaces" class="resource-type-label" data-resource-type="ZEN_SPACES">
+"""),
+        ('              <div data-resource-type="ZEN_SPACES" class="resource-progress-group">\n',
+         """              <div data-resource-type="LUNO_SETTINGS" class="resource-progress-group">
+                <span class="progress-icon-parent"><span class="progress-icon" role="img"></span></span>
+                <span data-l10n-id="luno-migration-settings"></span>
+                <span class="message-text text-deemphasized">&nbsp;</span>
+                <a class="support-text text-deemphasized"></a>
+              </div>
+
+              <div data-resource-type="ZEN_SPACES" class="resource-progress-group">
+"""),
+        ("      [MigrationWizardConstants.DISPLAYED_RESOURCE_TYPES.ZEN_SPACES]:\n",
+         '      [MigrationWizardConstants.DISPLAYED_RESOURCE_TYPES.LUNO_SETTINGS]:\n        "luno-migration-list-settings",\n'
+         "      [MigrationWizardConstants.DISPLAYED_RESOURCE_TYPES.ZEN_SPACES]:\n"),
+    ],
+    C + "zen-components/windows/settings/ZenSettingsWindow.mjs": [
+        ("      element.addEventListener(pref.isToggle ?",
+         '      if (element.type == "range") {\n'
+         '        element.addEventListener("input", () => Services.prefs.setIntPref(pref.name, element.valueAsNumber));\n'
+         "        continue;\n      }\n      element.addEventListener(pref.isToggle ?"),
+        ("https://www.zen-browser.app/donate", REPO),
+    ],
     # ---- luno:// addresses ----
     C + "urlbar/UrlbarInputBase.mjs": [
         ("function losslessDecodeDisplaySpec(displaySpec) {\n",
@@ -259,6 +303,19 @@ GRE = {
         ("  _beforeUIStartup: function BG__beforeUIStartup() {\n",
          "  _beforeUIStartup: function BG__beforeUIStartup() {\n"
          '    ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.register();\n'),
+    ],
+    # ---- Chrome's settings, and its extensions from the Web Store, in the import wizard ----
+    "moz-src/browser/components/migration/MigrationUtils.sys.mjs": [
+        ("    ZEN_SPACES: 0x0400,\n", "    ZEN_SPACES: 0x0400,\n    LUNO_SETTINGS: 0x0800,\n"),
+    ],
+    "moz-src/browser/components/migration/ChromeProfileMigrator.sys.mjs": [
+        ("          GetExtensionsResource(aProfile.id, this.constructor.key),\n",
+         "          lazy.LunoChromeImport.extensionsResource(profileFolder),\n"
+         "          lazy.LunoChromeImport.settingsResource(profileFolder),\n"),
+        ("\nChromeUtils.defineESModuleGetters(lazy, {\n",
+         "\nChromeUtils.defineLazyGetter(lazy, \"LunoChromeImport\", () =>\n"
+         '  ChromeUtils.importESModule("resource:///modules/LunoChromeImport.sys.mjs")\n);\n'
+         "ChromeUtils.defineESModuleGetters(lazy, {\n"),
     ],
     "moz-src/zen/library/ZenLibrary.mjs": [
         ("""      {
@@ -337,6 +394,10 @@ pref("luno.chrome-extensions.last-check", 0);
 pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
+// How soft the sky behind the seal is, in pixels.
+pref("luno.newtab.blur", 6);
+// Separate people, or separate lives: each profile has its own history, passwords and Spaces.
+pref("browser.profiles.enabled", true);
 // The new tab's sky in dark mode: bright, dimmed or night.
 pref("luno.newtab.dark-sky", "night");
 // Calm: nothing in the browser asks for attention by itself.

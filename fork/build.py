@@ -78,6 +78,8 @@ def rename_strings(files):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
             new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\n"
+        if name.endswith("/zen-migration.ftl"):
+            new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
             files[name] = new.encode()
 

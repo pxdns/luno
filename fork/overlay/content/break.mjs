@@ -204,6 +204,8 @@ class Sound {
 const saved = name => Services.prefs.getStringPref(`luno.break.${name}`, "");
 const save = (name, value) => Services.prefs.setStringPref(`luno.break.${name}`, String(value));
 
+document.body.style.setProperty("--luno-blur", `${Services.prefs.getIntPref("luno.newtab.blur", 6)}px`);
+
 let sound = null;
 let running = null;
 let kind = saved("sound") in SOUNDS ? saved("sound") : "music";

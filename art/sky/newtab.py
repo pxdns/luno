@@ -2,9 +2,10 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Makes the new tab's day and night skies from clouds-photo.jpg, a photograph of real clouds,
-and puts the seal (stills.cjs) in them.
+and the seal (stills.cjs) that swims in them, lit by the sky and partly behind its clouds.
 
-usage: newtab.py OUT_DIR        writes sky-day.jpg and sky-night.jpg
+usage: newtab.py OUT_DIR        writes sky-day.jpg and sky-night.jpg, and the seals to lay over
+                                them, seal-day.webp and seal-night.webp, of the same size
        newtab.py OUT_DIR empty  writes the same skies without the seal, for the website
 """
 import os
@@ -74,10 +75,14 @@ def place(picture, colour, cover, front, cloud_colour, wrap, haze):
     picture = picture * (1 - cover) + colour
     for amount, source in front:
         picture = mix(picture, cloud_colour(source), amount)
-    return picture
+        cover = cover * (1 - amount)
+    return np.concatenate([picture, cover], 2)
 
 
 def save(name, picture, quality):
+    if picture.shape[2] == 4:
+        Image.fromarray((np.clip(picture, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(os.path.join(sys.argv[1], name), quality=quality, method=6)
+        return
     if EMPTY:  # soft, like the background of a photograph
         soft = Image.fromarray((np.clip(picture, 0, 1) * 255 + .5).astype("uint8")).filter(ImageFilter.GaussianBlur(6))
         soft.save(os.path.join(sys.argv[1], name.replace("jpg", "webp")), quality=quality - 8, method=6)
@@ -99,7 +104,9 @@ if EMPTY:  # one loose cloud, for the website to drift in front of its seal
 colour, cover = seal("day", 1180, .478, .315, 4)
 behind = (cloud ** .8) * smooth(.452, .385, x * H / W)[..., None]  # the tail is still inside the cloud on the left
 front = [(behind, tone), wisp(.60, .70, .86, .92, .405, .325, .92), wisp(.20, .52, .36, .70, .50, .345, .55)]
-save("sky-day.jpg", day if EMPTY else place(day, colour, cover, front, lambda t: mix(np.float32([.55, .66, .81]), [1., .998, .99], t), .42, .05), 86)
+save("sky-day.jpg", day, 86)
+if not EMPTY:
+    save("seal-day.webp", place(day, colour, cover, front, lambda t: mix(np.float32([.55, .66, .81]), [1., .998, .99], t), .42, .05), 86)
 
 # Night: stars, a faint band of the Milky Way, and the same clouds with only the moon on them.
 rng = np.random.default_rng(11)
@@ -132,4 +139,6 @@ if not EMPTY:
     night = night + glow * np.float32([.50, .60, .86]) * (.55 + 1.5 * cloud * tone)
 lit = 1 + 2.6 * np.exp(-far * 5)
 front = [wisp(.60, .70, .86, .92, .36, .37, .85), wisp(.20, .52, .36, .70, .50, .40, .5)]
-save("sky-night.jpg", night if EMPTY else place(night, colour, cover, front, lambda t: mix(np.float32([.026, .042, .092]), [.235, .285, .415], t) * lit, .35, .06), 88)
+save("sky-night.jpg", night, 88)
+if not EMPTY:
+    save("seal-night.webp", place(night, colour, cover, front, lambda t: mix(np.float32([.026, .042, .092]), [.235, .285, .415], t) * lit, .35, .06), 88)
