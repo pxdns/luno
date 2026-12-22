@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#D3DFF3"/><stop offset=".55" stop-color="#9DB3DA"/><stop offset="1" stop-color="#7188BC"/></linearGradient>
+<linearGradient id="fin" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8FA6D1"/><stop offset="1" stop-color="#5F76AB"/></linearGradient>
+<linearGradient id="belly" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#F7FAFF"/><stop offset="1" stop-color="#F7FAFF" stop-opacity=".25"/></linearGradient>
+<radialGradient id="moon" cx=".36" cy=".3" r=".8"><stop stop-color="#FFE9C9"/><stop offset=".6" stop-color="#F8B872"/><stop offset="1" stop-color="#E88A45"/></radialGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#EAF1FF"/><stop offset="1" stop-color="#8FA8DC"/></linearGradient>
+</defs><path d="M100 14L172 38V98C172 144 140 174 100 188C60 174 28 144 28 98V38Z" fill="url(#glass)"/><path d="M100 14L172 38V98C172 144 140 174 100 188Z" fill="#5F76AB" opacity=".35"/><g fill="none" stroke="#232B45" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path d="M74 72L126 128M126 72L74 128"/></g></svg>
