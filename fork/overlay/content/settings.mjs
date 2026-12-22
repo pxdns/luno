@@ -4,7 +4,8 @@
 
 /** Settings > General > "Chrome on this computer". */
 
-import { CHANGED, LunoChromeSync } from "resource:///modules/LunoChromeSync.sys.mjs";
+// A plain import would give this page its own copy, apart from the one the browser uses.
+const { CHANGED, LunoChromeSync } = ChromeUtils.importESModule("resource:///modules/LunoChromeSync.sys.mjs");
 
 const $ = id => document.getElementById(id);
 let found = [];

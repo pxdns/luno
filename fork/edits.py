@@ -220,11 +220,12 @@ APP = {
         ('  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n',
          '  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n'
          '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'
-         '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'),
+         '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'
+         '  <menuitem label="Clipboard History" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'),
         ('  <command id="cmd_zenCopyCurrentURL" />\n',
-         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n'),
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n'),
         ('    <key id="key_sanitize" ',
-         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_sanitize" '),
+         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="v" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
     ],
     C + "zen-sets.js": [
         ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",
@@ -234,7 +235,9 @@ APP = {
          "    cmd_lunoBreak: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openBreak(window),\n'
          "    cmd_lunoGalaxy: () =>\n"
-         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "galaxy"),'),
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "galaxy"),\n'
+         "    cmd_lunoClipboard: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(window),'),
     ],
     C + "ZenStartup.mjs": [
         ("      this.#initialized.resolve();\n",
@@ -258,6 +261,11 @@ APP = {
     l10nId: "luno-action-galaxy",
     command: "cmd_lunoGalaxy",
     icon: "chrome://browser/skin/zen-icons/moon-stars.svg",
+  },
+  {
+    l10nId: "luno-action-clipboard",
+    command: "cmd_lunoClipboard",
+    icon: "chrome://browser/skin/zen-icons/edit-paste.svg",
   },
   {
     l10nId: "zen-action-open-private-window",
@@ -442,6 +450,8 @@ pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
 // How soft the sky behind luno is, in pixels.
+// Clipboard history: luno://clipboard.
+pref("luno.clipboard.enabled", false);
 pref("luno.newtab.blur", 6);
 // Separate people, or separate lives: each profile has its own history, passwords and Spaces.
 pref("browser.profiles.enabled", true);

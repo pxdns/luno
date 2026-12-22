@@ -6,6 +6,7 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   LunoChromeExtensions: "resource:///modules/LunoChromeExtensions.sys.mjs",
   LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
+  LunoClipboard: "resource:///modules/LunoClipboard.sys.mjs",
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
 
@@ -14,6 +15,7 @@ const PAGES = {
   terminal: { file: "terminal.xhtml", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a01}" },
   break: { file: "break.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a02}" },
   galaxy: { file: "galaxy.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a04}" },
+  clipboard: { file: "clipboard.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a05}" },
 };
 
 /** Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to these. */
@@ -59,6 +61,9 @@ export const LunoStartup = {
     this.decorate(window);
     lazy.LunoChromeExtensions.watch(window);
     lazy.LunoUpdate.checkInBackground(window);
+    if (Services.prefs.getBoolPref("luno.clipboard.enabled", false)) {
+      lazy.LunoClipboard.start().catch(console.error);
+    }
     if (lazy.LunoChromeSync.linked) {
       lazy.LunoChromeSync.start();
       window.setTimeout(() => lazy.LunoChromeSync.sync().catch(console.error), 8000); // after the tabs

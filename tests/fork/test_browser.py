@@ -284,7 +284,14 @@ class Luno(unittest.TestCase):
         chrome_changes(2, [link("three")])
         self.js(sync + "await LunoChromeSync.sync()")
         self.assertEqual(self.js(state), [[{"Chrome": ["three"]}], [True, True], ""])
-        self.js(sync + "LunoChromeSync.unlink()")
+        # The settings window shows and changes the same link, not one of its own.
+        shown = self.js("""const w = window.openDialog("chrome://browser/content/zen-components/windows/zen-settings-window.xhtml", "", "chrome,width=900,height=700");
+          for (let i = 0; i < 60; i++) {
+            await new Promise(r => setTimeout(r, 50));
+            const name = w.document.getElementById("luno-chrome-name")?.textContent;
+            if (name) { w.document.getElementById("luno-chrome-unlink").click(); w.close(); return name; }
+          }""")
+        self.assertEqual(shown, "Chromium: Sam")
         self.assertEqual(self.js(state)[0], [{"Chrome": ["three"]}])  # what came over stays
         self.assertIsNone(self.js(sync + "return LunoChromeSync.linked"))
         db.close()
@@ -312,6 +319,42 @@ class Luno(unittest.TestCase):
         finally:
             os.environ["HOME"] = before
             shutil.rmtree(home, ignore_errors=True)
+
+    def test_clipboard_history(self):
+        put = """const t = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable); t.init(null);
+          for (const [flavour, text] of Object.entries(args[0])) {
+            t.addDataFlavor(flavour);
+            const s = Cc["@mozilla.org/supports-string;1"].createInstance(Ci.nsISupportsString); s.data = text;
+            t.setTransferData(flavour, s);
+          }
+          Services.clipboard.setData(t, null, Ci.nsIClipboard.kGlobalClipboard);"""
+        module = 'const { LunoClipboard: L, CHANGES } = ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs");'
+        kept = module + "L.check(); return L.items.map(i => [i.kind, i.text ?? i.picture.slice(0, 14)])"
+        self.js(put, {"text/plain": "before"})
+        self.js("document.getElementById('cmd_lunoClipboard').doCommand()")
+        popup = "const w = Services.wm.getMostRecentWindow('luno:clipboard'), d = w?.document; "
+        self.assertTrue(self.until(popup + "return !!d && d.getElementById('off')?.hidden === false && !w.location.href.includes('blank')"))
+        self.js(popup + "d.getElementById('on').click()")
+        self.assertTrue(self.until(module + "return L.enabled"))
+        self.assertEqual(self.js(kept), [])  # what was there before turning it on is not kept
+        for text, kind in (("a note", "text"), ("https://a.example/?utm_source=x&id=1", "link"), ("#4aa3ff", "colour"), ("const a = () => {};", "code")):
+            self.js(put, {"text/plain": text})
+            self.assertEqual(self.js(kept)[0], [kind, text])
+        self.js(put, {"text/plain": "hunter2", "x-kde-passwordManagerHint": "secret"})
+        self.assertEqual(len(self.js(kept)), 4)
+        self.js("""const c = new OffscreenCanvas(20, 10); c.getContext("2d").fillRect(0, 0, 9, 9);
+          const data = await (await c.convertToBlob()).arrayBuffer();
+          const t = Cc["@mozilla.org/widget/transferable;1"].createInstance(Ci.nsITransferable); t.init(null); t.addDataFlavor("application/x-moz-nativeimage");
+          t.setTransferData("application/x-moz-nativeimage", Cc["@mozilla.org/image/tools;1"].getService(Ci.imgITools).decodeImageFromArrayBuffer(data, "image/png"));
+          Services.clipboard.setData(t, null, Ci.nsIClipboard.kGlobalClipboard);""")
+        self.assertEqual(self.js(kept)[0], ["picture", "data:image/png"])
+        self.assertEqual(self.js(popup + "const f = d.getElementById('find'); f.value = 'utm'; f.dispatchEvent(new w.Event('input')); return [...d.querySelectorAll('#list li .what')].map(n => n.textContent)"), ["https://a.example/?utm_source=x&id=1"])
+        self.js(popup + "const s = d.querySelector('#list select'); s.value = 'Clean link'; s.dispatchEvent(new w.Event('change'))")
+        self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:clipboard')"))
+        self.assertEqual(self.js(kept)[0], ["link", "https://a.example/?id=1"])
+        mode = os.stat(os.path.join(self.browser.profile, "luno-clipboard.json")).st_mode & 0o777
+        self.assertEqual(mode, 0o600)
+        self.assertEqual(self.js(module + "L.clear(); await L.enable(false); return [L.items.length, L.enabled]"), [0, False])
 
     def test_galaxy(self):
         self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="en" windowtype="luno:clipboard">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; img-src chrome: data:; style-src chrome: 'unsafe-inline'; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Clipboard</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/edit-paste.svg">
+  <link rel="stylesheet" href="chrome://browser/content/luno/clipboard.css">
+  <script type="module" src="chrome://browser/content/luno/clipboard.mjs"></script>
+</head>
+<body>
+  <section id="off" hidden>
+    <img src="chrome://browser/content/luno/luno-day.svg" alt="">
+    <h1>Remember what you copy?</h1>
+    <p>Text, links, colours, code and pictures you copy in any app while luno is open, kept on this computer only. Passwords marked as secret and anything copied in a private window are left out.</p>
+    <button type="button" id="on">Turn on</button>
+  </section>
+  <main id="history" hidden>
+    <header>
+      <input type="search" id="find" placeholder="Search what you copied" aria-label="Search what you copied" autofocus>
+      <div id="kinds" role="group" aria-label="Kind"></div>
+    </header>
+    <ul id="list" role="listbox" aria-label="Copied"></ul>
+    <p id="empty" hidden></p>
+    <footer><span id="help">Enter copies. Arrows move.</span><button type="button" id="clear">Clear</button><button type="button" id="stop">Turn off</button></footer>
+  </main>
+</body>
+</html>
