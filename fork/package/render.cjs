@@ -11,7 +11,7 @@ const page = `<body style="width:493px;height:312px;background:#fff"><div style=
 const banner = `<body style="width:493px;height:58px;background:#fff"><img src="${luno}" width="42" style="position:absolute;right:12px;top:8px">`;
 (async () => {
   const browser = await chromium.launch();
-  for (const [html, width, height, scale, file] of [[mac, 640, 540, 1, "background.png"], [mac, 640, 540, 2, "background@2x.png"],
+  for (const [html, width, height, scale, file] of [[mac, 640, 660, 1, "background.png"], [mac, 640, 660, 2, "background@2x.png"],
     [page, 493, 312, 2, "installer-page.jpg"], [banner, 493, 58, 2, "installer-banner.jpg"]]) {
     const p = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
     await p.setContent(font + html);

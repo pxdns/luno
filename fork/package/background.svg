@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="540" viewBox="0 0 640 540">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="660" viewBox="0 0 640 660">
   <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8cc4fb"/><stop offset="1" stop-color="#e4f2ff"/></linearGradient></defs>
-  <path fill="url(#s)" d="M0 0h640v540H0z"/>
-  <g fill="#f1f8ff" transform="translate(0 -22)"><circle cx="40" cy="340" r="62"/><circle cx="130" cy="352" r="50"/><circle cx="225" cy="336" r="64"/><circle cx="330" cy="356" r="52"/><circle cx="425" cy="338" r="62"/><circle cx="520" cy="352" r="50"/><circle cx="606" cy="334" r="66"/><path d="M0 345h640v240H0z"/></g>
-  <g fill="#fff" transform="translate(0 -14)"><circle cx="0" cy="392" r="52"/><circle cx="90" cy="404" r="58"/><circle cx="190" cy="398" r="46"/><circle cx="290" cy="408" r="60"/><circle cx="390" cy="400" r="48"/><circle cx="490" cy="408" r="60"/><circle cx="585" cy="400" r="52"/><circle cx="650" cy="392" r="42"/></g>
-  <path fill="#fff" d="M0 390h640v150H0z"/>
+  <path fill="url(#s)" d="M0 0h640v660H0z"/>
+  <g fill="#f1f8ff" transform="translate(0 -44)"><circle cx="40" cy="340" r="62"/><circle cx="130" cy="352" r="50"/><circle cx="225" cy="336" r="64"/><circle cx="330" cy="356" r="52"/><circle cx="425" cy="338" r="62"/><circle cx="520" cy="352" r="50"/><circle cx="606" cy="334" r="66"/><path d="M0 345h640v240H0z"/></g>
+  <g fill="#fff" transform="translate(0 -38)"><circle cx="0" cy="392" r="52"/><circle cx="90" cy="404" r="58"/><circle cx="190" cy="398" r="46"/><circle cx="290" cy="408" r="60"/><circle cx="390" cy="400" r="48"/><circle cx="490" cy="408" r="60"/><circle cx="585" cy="400" r="52"/><circle cx="650" cy="392" r="42"/></g>
+  <path fill="#fff" d="M0 380h640v280H0z"/>
   <text x="320" y="62" text-anchor="middle" font-family="Schibsted Grotesk, sans-serif" fill="#0d1b3e" font-weight="600" font-size="24" letter-spacing="-.4">Drag luno into Applications</text>
-  <path d="M276 190h82m-20-20 20 20-20 20" fill="none" stroke="#0d1b3e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <g font-family="Schibsted Grotesk, sans-serif" fill="#0d1b3e" font-size="14.5"><text x="64" y="420" font-weight="700">1</text><text x="88" y="420">Drag luno into Applications, then open it there.</text>
-  <text x="64" y="452" font-weight="700">2</text><text x="88" y="452">macOS warns you, because luno has no Apple certificate yet. Choose Done.</text>
-  <text x="64" y="484" font-weight="700">3</text><text x="88" y="484">In System Settings, Privacy &amp; Security, scroll down and choose Open Anyway.</text>
-  <text x="88" y="512" font-size="13" opacity=".75">Still shut? One line fixes it: thebrowserluno.vercel.app/#fix</text></g>
+  <path d="M276 180h82m-20-20 20 20-20 20" fill="none" stroke="#0d1b3e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Schibsted Grotesk, sans-serif" fill="#0d1b3e" font-size="14.5"><text x="64" y="392" font-weight="700">1</text><text x="88" y="392">Drag luno into Applications, then open it there.</text>
+  <text x="64" y="420" font-weight="700">2</text><text x="88" y="420">macOS warns you, because luno has no Apple certificate yet. Choose Done.</text>
+  <text x="64" y="448" font-weight="700">3</text><text x="88" y="448">In System Settings, Privacy &amp; Security, scroll down and choose Open Anyway.</text>
+  <text x="88" y="476">Still shut? The fix is below, and INSTALL.md says how to run it.</text></g>
 </svg>

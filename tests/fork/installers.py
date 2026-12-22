@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the website's install.sh and fix.sh, and the installers' own questions, answering at a terminal as a person would.
+"""Runs the website's install.sh and fix/fix.sh, and the installers' own questions, answering at a terminal as a person would.
 
 usage: tests/fork/installers.py dist PICTURES     (a machine of its own only: it installs luno and removes it again)
 """
@@ -60,8 +60,9 @@ def starts(program):
 def main(dist, pictures):
     room = tempfile.mkdtemp()
     os.makedirs(pictures, exist_ok=True)
-    for name in ("install.sh", "fix.sh", "terms.txt"):
-        shutil.copy(os.path.join(ROOT, "site", name), room)
+    for name in ("install.sh", "fix/fix.sh", "terms.txt"):
+        os.makedirs(os.path.dirname(os.path.join(room, name)), exist_ok=True)
+        shutil.copy(os.path.join(ROOT, "site", name), os.path.join(room, name))
     with open(os.path.join(room, "SHA256SUMS"), "w") as sums:
         for file in glob.glob(os.path.join(os.path.abspath(dist), "luno-*")):
             if file.endswith(".sha256"):
@@ -110,15 +111,15 @@ def main(dist, pictures):
         f.write(true)
 
     if MAC:
-        code, shown = script("fix.sh", [])
+        code, shown = script("fix/fix.sh", [])
         check(not code and "nothing to fix" in shown, "fix.sh leaves a luno alone that is not held back", shown)
 
         def held():
             return "com.apple.quarantine" in subprocess.run(["xattr", "-r", APP], capture_output=True, text=True).stdout
         subprocess.run(["xattr", "-w", "com.apple.quarantine", "0081;00000000;Safari;", APP], check=True)
-        code, shown = script("fix.sh", [("Do that?", "n")])
+        code, shown = script("fix/fix.sh", [("Do that?", "n")])
         check(code and held(), "No to fix.sh changes nothing", shown)
-        code, shown = script("fix.sh", [("Do that?", "y")])
+        code, shown = script("fix/fix.sh", [("Do that?", "y")])
         with open(os.path.join(pictures, "fix.txt"), "w") as f:
             f.write(shown)
         check(not code and not held() and starts(program), "fix.sh takes the mark off, and luno still opens", shown)
@@ -127,6 +128,12 @@ def main(dist, pictures):
         for answer, opens in (("N", False), ("Y", True)):
             done = subprocess.run(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", room + "/disk"], input=answer + "\n", capture_output=True, text=True, env={**os.environ, "PAGER": "cat"})
             check((not done.returncode) == opens and (not opens or "No warranty" in done.stdout), f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", done.stdout + done.stderr)
+        # The command in the disk's own INSTALL.md, on a luno that is held back again.
+        with open(room + "/disk/INSTALL.md") as f:
+            line = re.search(r"^    (sh /Volumes/luno/\S+)$", f.read(), re.M)[1]
+        subprocess.run(["xattr", "-w", "com.apple.quarantine", "0081;00000000;Safari;", APP], check=True)
+        code, shown = person(line.replace("/Volumes/luno", room + "/disk").split(), [("Do that?", "y")])
+        check(not code and not held() and starts(program), "the fix on the disk itself works as its INSTALL.md says", shown)
         subprocess.run(["hdiutil", "detach", room + "/disk", "-quiet"], check=True)
         return
 

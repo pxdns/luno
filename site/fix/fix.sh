@@ -2,11 +2,11 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
-# For a Mac that will not open luno. It takes one mark off luno.app: "this came from the internet", which makes macOS stop apps that
-# have no paid Apple certificate. It changes nothing else, and no other app. Afterwards macOS no longer checks luno before it opens,
+# For a Mac that will not open luno. It runs "xattr -cr" on luno.app: that clears the marks macOS put on it, among them "this came
+# from the internet", which makes macOS stop apps that have no paid Apple certificate. It touches no other app. Afterwards macOS no longer checks luno before it opens,
 # so only use it for a luno that you got from https://github.com/pxdns/luno or its website.
 #
-#   curl -fsSL https://thebrowserluno.vercel.app/fix.sh | sh
+#   curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh
 #
 #   --yes   do not ask
 set -eu
@@ -54,12 +54,12 @@ main() {
   fi
   say
   say "  macOS stops luno because it came from the internet and has no paid Apple certificate."
-  say "  This takes that mark off luno, and off nothing else. macOS will then open it without checking it."
+  say "  This clears that mark from luno (xattr -cr), and touches no other app. macOS will then open it without checking it."
   say
   if [ "${1:-}" != --yes ]; then
     yes_typed "Do that?" "Add --yes to go on." || stop "Nothing was changed."
   fi
-  xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+  xattr -cr "$app" 2>/dev/null || true
   if xattr -r "$app" 2>/dev/null | grep -q com.apple.quarantine; then stop "macOS did not allow it. Use System Settings, Privacy & Security, Open Anyway instead."; fi
   good "Done. Open luno from Applications."
   say

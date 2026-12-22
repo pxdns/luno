@@ -114,6 +114,7 @@ def write(path, text, mode=0o644):
 def tar(folder, out):
     with tempfile.TemporaryDirectory() as more:
         write(os.path.join(more, "luno", "TERMS.txt"), terms.text())
+        shutil.copyfile(os.path.join(HERE, "INSTALL-linux.md"), os.path.join(more, "luno", "INSTALL.md"))
         write(os.path.join(more, "luno", "START.txt"), terms.HOW_LINUX)
         write(os.path.join(more, "luno", "luno.desktop"), DESKTOP)
         shutil.copyfile(os.path.join(FORK, "brand", "app", "icon128.png"), os.path.join(more, "luno", "icon128.png"))
@@ -168,13 +169,13 @@ def dmg(app, out):
     import dmgbuild
     dmgbuild.build_dmg(out, "luno", settings={
         "format": "ULMO",  # opens on macOS 10.15 and later, as the app does
-        "files": [app],
+        "files": [app, (os.path.join(HERE, "INSTALL-mac.md"), "INSTALL.md"), os.path.join(os.path.dirname(FORK), "site", "fix")],
         "symlinks": {"Applications": "/Applications"},
         "icon": os.path.join(FORK, "brand", "luno.icns"),
         "background": os.path.join(HERE, "background.png"),
-        "window_rect": ((200, 160), (640, 568)),
-        "icon_locations": {"luno.app": (170, 190), "Applications": (470, 190)},
-        "icon_size": 112,
+        "window_rect": ((200, 80), (640, 688)),
+        "icon_locations": {"luno.app": (170, 180), "Applications": (470, 180), "INSTALL.md": (170, 556), "fix": (470, 556)},
+        "icon_size": 104,
         "text_size": 13,
         # Shown before the disk opens. macOS has room for one page: what to do next is written in the disk's window.
         "license": {"default-language": "en_US", "licenses": {"en_US": terms.rtf(12).encode()}, "buttons": {"en_US": (

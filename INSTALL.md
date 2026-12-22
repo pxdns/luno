@@ -44,11 +44,11 @@ This happens when you downloaded the `.dmg` in a browser. luno has no paid Apple
 System Settings, Privacy & Security, or run:
 
 ```sh
-curl -fsSL https://thebrowserluno.vercel.app/fix.sh | sh
+curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh
 ```
 
-It asks first, then takes the "came from the internet" mark off luno and off nothing else. macOS then opens luno without checking it, so use it only
-for a luno from this page. The script: [fix.sh](site/fix.sh).
+It asks first, then runs `xattr -cr` on luno, which clears the "came from the internet" mark. It touches no other app. macOS then opens luno without checking it, so use it only
+for a luno from this page. The script: [fix.sh](site/fix/fix.sh).
 
 ## Download it yourself
 

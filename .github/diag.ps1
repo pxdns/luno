@@ -8,3 +8,4 @@ $w.SendKeys('%a'); Start-Sleep 2; Shot 2
 $w.SendKeys('%i'); Start-Sleep 20; Shot 3
 $w.AppActivate('luno Setup'); $w.SendKeys('%f'); Start-Sleep 6; Shot 4
 "msiexec ended: $($p.HasExited) $($p.ExitCode); opened: $((Get-Process luno -ErrorAction SilentlyContinue).Path)"
+# 2
