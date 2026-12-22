@@ -41,17 +41,24 @@ jobs:
           rm ./*.sha256
           sha256sum -c SHA256SUMS
           ls -la
+      - name: A virus check for every file, by its own fingerprint
+        run: |
+          {
+            cat fork/package/NOTES.md
+            printf '\n**Check a file for viruses** on VirusTotal. If it says not found, nobody has checked it there yet: choose your download on its front page.\n\n'
+            awk '{ sub(/^\*/, "", $2); printf "- [%s](https://www.virustotal.com/gui/file/%s)\n", $2, $1 }' dist/SHA256SUMS
+          } > notes.md
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=(--notes-file fork/package/NOTES.md --title "luno ${GITHUB_REF_NAME}" --verify-tag)
+          flags=(--notes-file notes.md --title "luno ${GITHUB_REF_NAME}" --verify-tag)
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease);; esac
           export GH_REPO="$GITHUB_REPOSITORY"
           # Published from GitHub's own page, the release is there already and only lacks its files.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --notes-file fork/package/NOTES.md --title "luno ${GITHUB_REF_NAME}"
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --title "luno ${GITHUB_REF_NAME}"
           else
             gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}"
           fi

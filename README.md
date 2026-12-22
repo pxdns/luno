@@ -36,6 +36,9 @@ import it. luno has no sync service of its own: between your computers it can sy
 
 ## Get it
 
+On Mac and Linux: `curl -fsSL https://thebrowserluno.vercel.app/install.sh | sh`. On Windows, in PowerShell:
+`irm https://thebrowserluno.vercel.app/install.ps1 | iex`. [INSTALL.md](INSTALL.md) says what they do and has a virus check for every file.
+
 [Releases](https://github.com/pxdns/luno/releases) hold the finished versions. Each push to `main` also builds all six:
 open the newest [build](https://github.com/pxdns/luno/actions/workflows/build.yml), then Artifacts.
 
