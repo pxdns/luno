@@ -227,16 +227,23 @@ def screen_picture(folder, name):
 TRAY = r"""Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -Namespace Luno -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.IntPtr e);'
 $root = [Windows.Automation.AutomationElement]::RootElement
-function Named($part) { $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like $part -and $_.Current.ClassName -notlike 'Mozilla*' } | Select-Object -First 1 }
+function Seen($from) { $from.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.BoundingRectangle.Width -gt 4 -and $_.Current.BoundingRectangle.X -ge 0 } }
+function Named($part) { Seen $root | Where-Object { $_.Current.Name -like $part } | Select-Object -First 1 }
+function Tray { $root.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'Shell_TrayWnd|Overflow|XamlExplorer|TopLevelWindowForOverflow' } | ForEach-Object { $_; Seen $_ } | ForEach-Object { "  $($_.Current.ClassName) | $($_.Current.Name) | $($_.Current.ControlType.ProgrammaticName) | $($_.Current.BoundingRectangle)" } }
 function Press($e) { $r = $e.Current.BoundingRectangle; [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($r.X + $r.Width / 2)), ([int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 400; [Luno.Mouse]::mouse_event(2, 0, 0, 0, 0); [Luno.Mouse]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2 }
 function Picture($r, $to) { $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save($to) }
 $icon = Named '*luno Keepsake*'
-if (-not $icon -or $icon.Current.IsOffscreen -or $icon.Current.BoundingRectangle.Width -lt 1) {
+if (-not $icon) {
   $more = Named '*hidden icons*'
   if (-not $more) { $more = Named '*Chevron*' }
-  if ($more) { "opening: $($more.Current.Name)"; Press $more; $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
+  if (-not $more) { # nameless on Windows Server: the first button beside the clock
+    $corner = $root.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), 'TrayNotifyWnd'))
+    if ($corner) { $more = Seen $corner | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -First 1 }
+  }
+  if ($more) { "opening: $($more.Current.Name) $($more.Current.BoundingRectangle)"; Press $more; Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) ($args[1] -replace 'icon', 'hidden'); $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
 }
-if ($icon) { "found: $($icon.Current.Name) $($icon.Current.BoundingRectangle) off the screen: $($icon.Current.IsOffscreen)"; Picture $icon.Current.BoundingRectangle $args[1]; Press $icon } else { 'no icon' }
+if (-not $icon) { Tray }
+if ($icon) { "found: $($icon.Current.Name) $($icon.Current.BoundingRectangle)"; Picture $icon.Current.BoundingRectangle $args[1]; Press $icon } else { 'no icon' }
 Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) $args[0]
 $line = Named 'Kept by luno'
 if ($line) { Press $line; 'pressed the line' } else { 'no such line in the menu' }
@@ -274,6 +281,7 @@ def tray(b, folder):
     while (now := b.js(clipboard + "return L.look()?.text")) != "Kept by luno" and time.time() < until:
         time.sleep(.3)
     b.js(clipboard + "await L.enable(false); L.clear();")
+    assert os.path.exists(icon), "the icon is not on the screen"
     with Image.open(icon) as seen:
         grey = seen.convert("L")
         width, height = grey.size
