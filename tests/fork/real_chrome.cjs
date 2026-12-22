@@ -44,7 +44,9 @@ const server = http.createServer((q, r) => { r.setHeader("content-type", "text/h
         await page.goto("https://chromewebstore.google.com/search/dark%20reader?hl=en", { timeout: 20000 });
         const link = page.locator('a[href*="/detail/dark-reader/"]').first();
         await link.waitFor({ state: "attached", timeout: 10000 });
-        await page.goto(new URL(await link.getAttribute("href"), "https://chromewebstore.google.com/").href);
+        const address = new URL(await link.getAttribute("href"), "https://chromewebstore.google.com/").href;
+        await page.waitForTimeout(2000); // the page is still settling, and would call this one off
+        await page.goto(address).catch(() => page.goto(address));
         await page.getByRole("button", { name: /Add to Chrome|Get/ }).first().click({ timeout: 10000 });
         for (let i = 0; i < 20 && !seen.extension; i++) {
           await page.waitForTimeout(1000);

@@ -80,8 +80,8 @@ def main():
     b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
     try:
         found = b.js(SYNC + "return LunoChromeSync.profiles()")
-        assert [f["browser"] for f in found] == ["chrome"], found
-        b.js(SYNC + "await LunoChromeSync.link((await LunoChromeSync.profiles())[0])")
+        assert [f["browser"] for f in found].count("chrome") == 1, found  # Windows has Edge as well
+        b.js(SYNC + "await LunoChromeSync.link(args[0])", next(f for f in found if f["browser"] == "chrome"))
         seen = b.js(STATE)
         print("      luno:", json.dumps(seen, ensure_ascii=False))
         assert seen["bookmarks"] == [{"Chrome": ["Lakes", {"Trips": ["Rivers"]}]}], "the bookmarks"
@@ -109,7 +109,7 @@ def main():
         time.sleep(3)
         said = b.js('const d = window.lunoSettings.document; const says = ["name", "status"].map(n => d.getElementById("luno-chrome-" + n).textContent); window.lunoSettings.close(); return says')
         print("      Settings says:", said)
-        b.js("Services.prefs.setStringPref('browser.toolbars.bookmarks.visibility', 'always'); window.openTrustedLinkIn('about:logins', 'tab')")
+        b.js("CustomizableUI.setToolbarVisibility('PersonalToolbar', 'always'); window.openTrustedLinkIn('about:logins', 'tab')")
         time.sleep(3)
         b.shot(os.path.join(pictures, "real-chrome.png"))
         print(f"ok   luno follows Chrome {there['version']} on this computer")

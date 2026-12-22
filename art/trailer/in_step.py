@@ -99,7 +99,7 @@ def main():
     while not (os.path.exists(state) and '"info_cache"' in open(state).read()):  # Chrome writes its list of profiles a little later
         assert time.time() < until, "Chrome did not start"
         time.sleep(.5)
-    b = Browser(luno, {"browser.toolbars.bookmarks.visibility": "always", "zen.welcome-screen.seen": True, "layout.css.devPixelsPerPx": "2", "network.dns.localDomains": names, "network.proxy.type": 0, "dom.security.https_first": False,
+    b = Browser(luno, {"zen.welcome-screen.seen": True, "layout.css.devPixelsPerPx": "2", "network.dns.localDomains": names, "network.proxy.type": 0, "dom.security.https_first": False,
                        "luno.intro.seen": True, "zen.view.grey-out-inactive-windows": False, "luno.island.enabled": False})
     film = None
     try:
@@ -115,8 +115,10 @@ def main():
         do("mousemove", *here)
         time.sleep(3)
         if sys.argv[4:] == ["look"]:
+            click(*setting("luno-chrome-link"))
+            time.sleep(3)
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "x11grab", "-video_size", "2880x1800", "-i", os.environ["DISPLAY"], "-frames:v", "1", out], check=True)
-            print(setting("luno-chrome-link"))
+            print(folder())
             return
         film = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "x11grab", "-framerate", "25", "-video_size", "2880x1800", "-i", os.environ["DISPLAY"],
                                  "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", out], stdin=subprocess.PIPE)

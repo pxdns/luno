@@ -661,3 +661,24 @@ panel {
     backdrop-filter: blur(18px);
   }
 }
+
+/* Someone who always wants their bookmarks bar, in Chrome perhaps, sees it without looking for it at the edge of the window. */
+@media -moz-pref("browser.toolbars.bookmarks.visibility", "always") {
+  :root[zen-single-toolbar="true"][zen-has-bookmarks]:not([zen-compact-mode="true"], [inDOMFullscreen="true"], [customizing]) #zen-appcontent-navbar-wrapper {
+    height: 34px !important;
+    opacity: 1 !important;
+    transition: none !important;
+
+    & #zen-appcontent-navbar-container {
+      pointer-events: auto !important;
+    }
+
+    & .titlebar-buttonbox-container {
+      max-height: 100% !important;
+
+      & .titlebar-button {
+        padding-block: 8px !important;
+      }
+    }
+  }
+}

@@ -258,6 +258,11 @@ section {
   }
 }
 
+#chrome video {
+  width: min(1320px, 100%, 118svh);
+  aspect-ratio: 16 / 10;
+}
+
 .window {
   position: relative;
   width: min(1240px, 100%, 100svh);

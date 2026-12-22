@@ -96,6 +96,10 @@ export function translate(chrome) {
 }
 
 function setPref(name, value) {
+  if (name == "browser.toolbars.bookmarks.visibility") { // the preference alone would show in new windows only
+    const { CustomizableUI } = ChromeUtils.importESModule("moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs");
+    CustomizableUI.setToolbarVisibility("PersonalToolbar", value);
+  }
   const set = { boolean: "setBoolPref", number: "setIntPref", string: "setStringPref" }[typeof value];
   Services.prefs[set](name, value);
 }

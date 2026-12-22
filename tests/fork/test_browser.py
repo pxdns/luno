@@ -330,9 +330,11 @@ class Luno(unittest.TestCase):
             passwords: Services.prefs.prefHasUserValue("signon.rememberSignons"),
             chat: may("https://chat.example/", "desktop-notification"), maps: may("https://maps.example/", "geo"), zoom,
             search: [engine.name, engine.getSubmission("two words").uri.spec],
+            bar: document.documentElement.hasAttribute("zen-has-bookmarks"),
           };""")
+        self.js("CustomizableUI.setToolbarVisibility('PersonalToolbar', 'never')")
         self.assertEqual(done, {"name": "Sam", "ok": True, "extensions": 1, "page": 1, "home": "https://news.example/", "font": 19, "small": False, "ask": True,
-                                "folder": folder, "passwords": False, "chat": 1, "maps": 2, "zoom": 1.44, "search": ["Example Search", "https://search.example/?q=two+words"]})
+                                "folder": folder, "passwords": False, "chat": 1, "maps": 2, "zoom": 1.44, "search": ["Example Search", "https://search.example/?q=two+words"], "bar": True})
 
     def test_stays_in_step_with_chrome(self):
         folder = os.path.join(os.environ["HOME"], ".config", "chromium", "Default")
@@ -729,6 +731,17 @@ class Luno(unittest.TestCase):
         self.assertTrue(self.until(titles))
         self.js("Services.prefs.setBoolPref('luno.newtab.bookmarks', false)")
         self.assertTrue(self.until("return document.querySelector('.luno-bookmarks').hidden"))
+
+    def test_bookmarks_bar(self):
+        """Always means always, and only then."""
+        bar = """const bar = document.getElementById("zen-appcontent-navbar-wrapper"), page = gBrowser.selectedBrowser.getBoundingClientRect();
+          return [Number(getComputedStyle(bar).opacity), page.top >= bar.getBoundingClientRect().bottom - 1]"""
+        self.assertEqual(self.js(bar)[0], 0)
+        try:
+            self.js("CustomizableUI.setToolbarVisibility('PersonalToolbar', 'always')")
+            self.assertTrue(self.until(bar.replace("return [", "return JSON.stringify([") + ") == '[1,true]'"))
+        finally:
+            self.js("CustomizableUI.setToolbarVisibility('PersonalToolbar', 'never')")
 
     def test_tour(self):
         self.js("document.getElementById('cmd_lunoTour').doCommand()")
