@@ -52,6 +52,18 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await p.waitForFunction(() => !document.documentElement.classList.contains("lenis-scrolling"));
   ok("the wheel glides to a stop, and menu links glide to their section");
 
+  const opened = () => p.evaluate(() => [Number(document.querySelector(".inside").style.getPropertyValue("--e")), [...document.querySelectorAll(".inside li")].map((l) => [l.querySelector("b").innerText, Number(getComputedStyle(l).opacity), l.getBoundingClientRect()])]);
+  await scroll(p, ".inside", 0);
+  assert.equal((await opened())[0], 0);
+  await scroll(p, ".inside", 0.7);
+  const [apart, named] = await opened();
+  assert.equal(apart, 1);
+  assert.deepEqual(named.map((l) => l[0]), ["The sky", "The page", "uBlock Origin", "Spaces", "Search", "Halo"]);
+  assert.ok(named.every(([, seen, box], i) => seen == 1 && box.right < 1440 && box.bottom < 900 && (!i || box.bottom <= named[i - 1][2].top + 1)), JSON.stringify(named));
+  await scroll(p, ".inside", 1);
+  assert.equal((await opened())[0], 0);
+  ok("the window comes apart into six layers, each with its name, and closes again");
+
   await scroll(p, ".late", 0);
   const dark = () => p.evaluate(() => [document.documentElement.classList.contains("night-now"), getComputedStyle(document.querySelector(".sky .night")).opacity, getComputedStyle(document.querySelector(".late .stack img:last-child")).opacity]);
   assert.deepEqual(await dark(), [false, "0", "0"]);

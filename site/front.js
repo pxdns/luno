@@ -30,7 +30,7 @@ function explode() {
   const p = progress(inside), apart = ease(clamp((p - 0.06) / 0.3)) * (1 - ease(clamp((p - 0.84) / 0.16)));
   inside.style.setProperty("--e", apart.toFixed(4));
   inside.style.setProperty("--turn", (p - 0.5).toFixed(4));
-  const list = labels[0].parentElement.getBoundingClientRect(), column = list.width * (innerWidth < 760 ? 0.72 : 0.66);
+  const list = labels[0].parentElement.getBoundingClientRect(), column = list.width * (innerWidth < 760 ? 0.72 : 0.68);
   const corners = layers.map((i) => i.getBoundingClientRect());
   const start = Math.max(column, ...corners.map((c) => c.left - list.left + (innerWidth < 760 ? 18 : 60)));
   labels.forEach((label, i) => {
