@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* global Terminal, FitAddon */
+const { LunoLook, CHANGED } = ChromeUtils.importESModule("resource:///modules/LunoLook.sys.mjs");
 const { LunoTerminal } = ChromeUtils.importESModule("resource:///modules/LunoTerminal.sys.mjs");
 const clipboard = Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper);
 const mac = navigator.platform.startsWith("Mac");
@@ -19,8 +20,13 @@ const LIGHT = {
 };
 
 const scheme = matchMedia("(prefers-color-scheme: dark)");
+const fontFamily = () => (LunoLook.terminalFont ? `"${LunoLook.terminalFont}", ` : "") + 'ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace';
+await LunoLook.start();
+if (LunoLook.terminalFont) {
+  await document.fonts.load(`14px "${LunoLook.terminalFont}"`).catch(console.error); // it is measured as soon as it is used
+}
 const term = new Terminal({
-  fontFamily: 'ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace',
+  fontFamily: fontFamily(),
   fontSize: 14,
   lineHeight: 1.15,
   cursorBlink: true,
@@ -33,6 +39,13 @@ const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
 term.open(document.getElementById("terminal"));
 fit.fit();
+async function newFont() {
+  await document.fonts.load(`14px ${fontFamily()}`).catch(console.error);
+  term.options.fontFamily = fontFamily();
+  fit.fit();
+}
+Services.obs.addObserver(newFont, CHANGED);
+window.addEventListener("unload", () => Services.obs.removeObserver(newFont, CHANGED), { once: true });
 
 let shell = null;
 

@@ -8,6 +8,10 @@ ChromeUtils.defineESModuleGetters(lazy, {
   LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
   LunoIsland: "resource:///modules/LunoIsland.sys.mjs",
   LunoClipboard: "resource:///modules/LunoClipboard.sys.mjs",
+  LunoDownloads: "resource:///modules/LunoDownloads.sys.mjs",
+  LunoLook: "resource:///modules/LunoLook.sys.mjs",
+  LunoTour: "resource:///modules/LunoTour.sys.mjs",
+  PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
 
@@ -17,6 +21,8 @@ const PAGES = {
   break: { file: "break.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a02}" },
   galaxy: { file: "galaxy.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a04}" },
   clipboard: { file: "clipboard.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a05}" },
+  spaces: { file: "spaces.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a06}" },
+  downloads: { file: "downloads.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a07}" },
 };
 
 /** Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to these. */
@@ -60,6 +66,9 @@ export const LunoStartup = {
       return;
     }
     this.decorate(window);
+    lazy.LunoLook.start().catch(console.error);
+    lazy.LunoDownloads.start().catch(console.error);
+    lazy.LunoTour.offer(window);
     lazy.LunoChromeExtensions.watch(window);
     lazy.LunoUpdate.checkInBackground(window);
     if (Services.prefs.getBoolPref("luno.clipboard.enabled", false)) {
@@ -86,8 +95,16 @@ export const LunoStartup = {
     Services.prefs.addObserver("luno.newtab.blur", blur);
     window.addEventListener("unload", () => Services.prefs.removeObserver("luno.newtab.blur", blur), { once: true });
     blur();
-    home.append(make("div", { className: "luno-mark" }), clock, day, rest, this.darkChoice(window, home, make));
+    home.append(make("div", { className: "luno-mark" }), clock, day, rest, this.bookmarks(window, make), this.darkChoice(window, home, make));
     document.getElementById("tabbrowser-tabbox").append(home);
+    const picture = () => {
+      const url = lazy.LunoLook.picture;
+      home.toggleAttribute("own-picture", !!url);
+      home.style.setProperty("--luno-picture", url ? `url("${url}")` : "none");
+    };
+    Services.obs.addObserver(picture, "luno-look-changed");
+    window.addEventListener("unload", () => Services.obs.removeObserver(picture, "luno-look-changed"), { once: true });
+    picture();
     const tick = () => {
       const now = new Date();
       clock.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -95,6 +112,43 @@ export const LunoStartup = {
       window.setTimeout(tick, 60000 - (Date.now() % 60000) + 20); // on the minute, not every second
     };
     tick();
+  },
+
+  /** The first bookmarks of the toolbar, on the new tab, once the person asks for them. */
+  bookmarks(window, make) {
+    const PREF = "luno.newtab.bookmarks";
+    const { PlacesUtils } = lazy;
+    const row = make("nav", { className: "luno-bookmarks" });
+    row.setAttribute("aria-label", "Bookmarks");
+    const fill = async () => {
+      row.hidden = !Services.prefs.getBoolPref(PREF, false);
+      if (row.hidden) {
+        return;
+      }
+      const found = [];
+      const guid = PlacesUtils.bookmarks.toolbarGuid;
+      await PlacesUtils.bookmarks.fetch({ parentGuid: guid }, b => found.push(b));
+      const pages = found.filter(b => b.type == PlacesUtils.bookmarks.TYPE_BOOKMARK).sort((a, b) => a.index - b.index).slice(0, 12);
+      row.replaceChildren(...pages.map(({ title, url }) => {
+        const link = make("button", { title: url.href });
+        link.append(make("img", { src: "page-icon:" + url.href, alt: "" }), make("span", { textContent: title || url.host }));
+        link.addEventListener("click", event => window.openTrustedLinkIn(url.href, window.whereToOpenLink(event) == "current" ? "tab" : window.whereToOpenLink(event)));
+        return link;
+      }));
+    };
+    const later = () => {
+      window.clearTimeout(row.wait);
+      row.wait = window.setTimeout(() => fill().catch(console.error), 200);
+    };
+    const events = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed"];
+    PlacesUtils.observers.addListener(events, later);
+    Services.prefs.addObserver(PREF, later);
+    window.addEventListener("unload", () => {
+      PlacesUtils.observers.removeListener(events, later);
+      Services.prefs.removeObserver(PREF, later);
+    }, { once: true });
+    later();
+    return row;
   },
 
   /** In dark mode the new tab's sky can stay bright, be dimmed, or turn to night. */

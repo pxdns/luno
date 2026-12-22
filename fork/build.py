@@ -76,7 +76,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\nluno-action-galaxy = Galaxy Toy\nluno-action-clipboard = Clipboard History\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Take a Break\nluno-action-galaxy = Galaxy Toy\nluno-action-clipboard = Clipboard History\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-tour = Tour of luno\n"
         if name.endswith("/zen-migration.ftl"):
             new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
@@ -89,14 +89,27 @@ def put_folder(files, source, target):
             files[target + name] = f.read()
 
 
+def as_webp(body):
+    """The picture as WebP. It takes seconds and never changes, so it is kept beside the downloads."""
+    kept = os.path.join(HERE, "cache", "pictures", hashlib.sha256(body).hexdigest() + ".webp")
+    if not os.path.exists(kept):
+        small = io.BytesIO()
+        Image.open(io.BytesIO(body)).convert("RGBA").save(small, "WEBP", quality=88, method=6)
+        os.makedirs(os.path.dirname(kept), exist_ok=True)
+        with open(f"{kept}.{os.getpid()}", "wb") as f:
+            f.write(small.getvalue())
+        os.replace(f.name, kept)
+    with open(kept, "rb") as f:
+        return f.read()
+
+
 def shrink_pictures(files):
     """Large PNGs as WebP under the same names: the engine looks at the content, not the name."""
-    for name, body in files.items():
-        if name.endswith(".png") and len(body) > 30_000 and body.startswith(b"\x89PNG"):
-            small = io.BytesIO()
-            Image.open(io.BytesIO(body)).convert("RGBA").save(small, "WEBP", quality=88, method=6)
-            if small.tell() < len(body) * .8:
-                files[name] = small.getvalue()
+    large = [n for n, body in files.items() if n.endswith(".png") and len(body) > 30_000 and body.startswith(b"\x89PNG")]
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        for name, small in zip(large, pool.map(as_webp, [files[n] for n in large])):
+            if len(small) < len(files[name]) * .8:
+                files[name] = small
 
 
 def replace_art(files, where):

@@ -3,6 +3,7 @@
     python3 -m unittest discover -s tests/fork        (pip package: cryptography)
 """
 import base64
+import hashlib
 import http.server
 import io
 import json
@@ -12,6 +13,7 @@ import shutil
 import sqlite3
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -40,6 +42,8 @@ def tone(seconds=20, rate=8000, pitch=440):
 
 
 TONE = tone()
+with open(os.path.join(ROOT, "tests", "shell", "ArchivoBlack-Regular.ttf"), "rb") as f:
+    FONT = f.read()
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -51,7 +55,14 @@ class Site(http.server.BaseHTTPRequestHandler):
         port = self.server.server_port
         page = (f'<!doctype html><title>News</title><h1>News</h1><img id="picture" src="http://pictures.test:{port}/photo.gif">'
                 f'<img id="advert" src="http://ad.doubleclick.net:{port}/banner.gif">').encode()
-        body, kind = {"/": (page, "text/html"), "/radio": (RADIO, "text/html"), "/tone.wav": (TONE, "audio/wav")}.get(self.path, (PIXEL, "image/gif"))
+        if self.path.startswith("/css2?"):  # as Google Fonts answers
+            name = self.path.split("family=")[1].split(":")[0].split("&")[0]
+            if name != "Quiet%20Sans":
+                self.send_error(400)
+                return
+            face = "/* {} */\n@font-face {{ font-family: 'Quiet Sans'; font-style: normal; font-weight: {}; src: url(http://news.test:{}/{}.ttf) format('truetype'); }}\n"
+            page = "".join(face.format(subset, weight, port, subset) for weight in (400, 700) for subset in ("cyrillic", "latin")).encode()
+        body, kind = {"/latin.ttf": (FONT, "font/ttf"), "/cyrillic.ttf": (b"wrong", "font/ttf"), self.path if self.path.startswith("/css2?") else None: (page, "text/css"), "/": (page, "text/html"), "/radio": (RADIO, "text/html"), "/tone.wav": (TONE, "audio/wav")}.get(self.path, (PIXEL, "image/gif"))
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -411,6 +422,146 @@ class Luno(unittest.TestCase):
             self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:island')"))
         finally:
             self.js("Services.prefs.clearUserPref('luno.island.enabled'); Services.prefs.clearUserPref('media.autoplay.default'); gBrowser.removeCurrentTab()")
+
+    def lock_or_unlock(self, *answers):
+        """Uses the Space's own command, and answers the prompts it opens; None cancels one."""
+        self.js("""const answers = [...args[0]];
+          const answer = subject => {
+            const d = subject.document, text = answers.shift(), dialog = d.querySelector("dialog");
+            if (text === null || text === undefined) { subject.setTimeout(() => dialog.cancelDialog(), 0); return; }
+            d.getElementById("password1Textbox").value = text;
+            subject.setTimeout(() => dialog.acceptDialog(), 0);
+          };
+          window.testLeft = null;
+          setTimeout(async () => {
+            Services.obs.addObserver(answer, "common-dialog-loaded");
+            try { await gZenWorkspaces.toggleSpaceLock(); } finally { Services.obs.removeObserver(answer, "common-dialog-loaded"); window.testLeft = answers.length; }
+          }, 300);""", list(answers))
+        time.sleep(2.5)  # Marionette closes any prompt that it notices, so it must not look yet
+        self.assertEqual(self.until("return window.testLeft === null ? null : [window.testLeft]"), [0])
+
+    def test_own_picture_and_fonts(self):
+        look = 'const { LunoLook: L } = ChromeUtils.importESModule("resource:///modules/LunoLook.sys.mjs"); const home = document.getElementById("luno-home"); '
+        with tempfile.TemporaryDirectory() as folder:
+            picture = os.path.join(folder, "mine.gif")
+            with open(picture, "wb") as f:
+                f.write(PIXEL)
+            wrong = os.path.join(folder, "wrong.png")
+            with open(wrong, "w") as f:
+                f.write("<svg onload='x()'/>")
+            refused = "try { await L.%s(args[0]); return 'taken' } catch (e) { return e.message }"
+            self.assertIn("cannot be used", self.js(look + refused % "setPicture", wrong))
+            self.assertIn("cannot be used", self.js(look + refused % "addFont", wrong))
+            self.assertTrue(self.js(look + "await L.setPicture(args[0]); return home.hasAttribute('own-picture') && getComputedStyle(home, '::before').backgroundImage.includes('/luno-look/')", picture))
+            self.assertFalse(self.js(look + "await L.removePicture(); return home.hasAttribute('own-picture')"))
+            self.assertEqual(self.js(look + "return IOUtils.getChildren(PathUtils.join(PathUtils.profileDir, 'luno-look'))"), [])
+            font = os.path.join(folder, "Quiet Mono-Bold.ttf")
+            with open(font, "wb") as f:
+                f.write(FONT)
+            self.assertEqual(self.js(look + "await L.addFont(args[0]); return L.families", font), [{"family": "Quiet Mono", "weights": [700], "google": False}])
+        self.js("Services.prefs.setStringPref('luno.font.google', args[0])", f"http://news.test:{self.server.server_port}")
+        self.assertEqual(self.js(look + "try { await L.addGoogleFont('No Such Font'); } catch (e) { return e.message }"), "Google Fonts has no font of that name.")
+        self.assertEqual(self.js(look + "return L.addGoogleFont(' Quiet  Sans ')"), "Quiet Sans")
+        shown = "return [getComputedStyle(document.getElementById('urlbar')).fontFamily.replaceAll('\"', '').split(',')[0], (await document.fonts.load('14px \"Quiet Sans\"')).length > 0]"
+        self.assertEqual(self.js(look + "L.use('interface', 'Quiet Sans'); " + shown), ['Quiet Sans', True])
+        self.js("ChromeUtils.importESModule('resource:///modules/LunoStartup.sys.mjs').LunoStartup.openTerminal(window)")
+        self.js(look + "L.use('terminal', 'Quiet Mono')")
+        self.assertTrue(self.until("return gBrowser.selectedBrowser.contentDocument?.querySelector('.xterm') && gBrowser.selectedBrowser.contentWindow.getComputedStyle(gBrowser.selectedBrowser.contentDocument.querySelector('.xterm-rows, .xterm-char-measure-element')).fontFamily.includes('Quiet Mono')"))
+        self.js("gBrowser.removeCurrentTab()")
+        self.assertEqual(self.js(look + "for (const { family } of L.families) await L.removeFont(family); return [L.interfaceFont, L.families]"), ["", []])
+        self.assertEqual(self.js("return IOUtils.getChildren(PathUtils.join(PathUtils.profileDir, 'luno-look'))")[0][-10:], "fonts.json")
+
+    def test_new_tab_bookmarks(self):
+        self.js("await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, title: 'Quiet news', url: 'https://quiet.example/' }); Services.prefs.setBoolPref('luno.newtab.bookmarks', true)")
+        titles = "return [...document.querySelectorAll('.luno-bookmarks:not([hidden]) span')].some(n => n.textContent == 'Quiet news')"
+        self.assertTrue(self.until(titles))
+        self.js("Services.prefs.setBoolPref('luno.newtab.bookmarks', false)")
+        self.assertTrue(self.until("return document.querySelector('.luno-bookmarks').hidden"))
+
+    def test_tour(self):
+        self.js("document.getElementById('cmd_lunoTour').doCommand()")
+        steps = self.js("""const seen = []; let next;
+          while ((next = document.querySelector('.luno-tour-next')) && seen.length < 20) {
+            const light = document.querySelector('.luno-tour-light').getBoundingClientRect(), card = document.querySelector('.luno-tour-card').getBoundingClientRect();
+            const inside = card.left >= 0 && card.top >= 0 && card.right <= innerWidth && card.bottom <= innerHeight;
+            seen.push([document.getElementById('luno-tour-title').textContent, document.activeElement == next && inside]);
+            next.click();
+          } return seen""")
+        self.assertGreaterEqual(len(steps), 6)
+        self.assertEqual([s for s in steps if not s[1]], [])
+        self.assertTrue(self.js("return !document.getElementById('luno-tour') && Services.prefs.getBoolPref('luno.tour.done')"))
+
+    def test_saved_and_archived_spaces(self):
+        spaces = 'const { LunoSpaces: L } = ChromeUtils.importESModule("resource:///modules/LunoSpaces.sys.mjs"); const Z = gZenWorkspaces; '
+        port = self.server.server_port
+        self.js(spaces + "await Z.createAndSaveWorkspace('Trip', undefined, false)")
+        self.open(f"http://news.test:{port}/")
+        self.js("const t = gBrowser.addTrustedTab(args[0], { createLazyBrowser: true, inBackground: true, lazyTabTitle: 'Later' }); t.setAttribute('zen-workspace-id', gZenWorkspaces.activeWorkspace); gZenWorkspaces.moveTabToWorkspace(t, gZenWorkspaces.activeWorkspace)", f"http://pictures.test:{port}/")
+        entry = self.js(spaces + "return L.archive(window)")
+        self.assertEqual(sorted((t["url"], t["title"]) for t in entry["tabs"]), [(f"http://news.test:{port}/", "News"), (f"http://pictures.test:{port}/", "Later")])
+        order = [t["title"] for t in entry["tabs"]]
+        self.assertTrue(self.until("return !gZenWorkspaces.getWorkspaces().some(s => s.name == 'Trip')"))
+        self.js("document.getElementById('cmd_lunoSavedSpaces').doCommand()")
+        page = "const d = gBrowser.selectedBrowser.contentDocument; "
+        self.assertTrue(self.until("return gURLBar.value == 'luno://spaces' && gBrowser.selectedBrowser.contentDocument.querySelectorAll('#list > li').length == 1"))
+        self.js(page + "[...d.querySelectorAll('#list button')].find(b => b.textContent == 'Open').click()")
+        self.assertTrue(self.until("return gZenWorkspaces.getActiveWorkspace().name == 'Trip'"))
+        self.assertEqual(self.until("return gZenWorkspaces.allStoredTabs.filter(t => t.getAttribute('zen-workspace-id') == gZenWorkspaces.activeWorkspace && !t.hasAttribute('zen-empty-tab')).map(t => t.label)", wanted=order, seconds=6), order)
+        self.assertEqual(self.js(spaces + "return (await L.list()).length"), 0)  # out of the archive again
+        self.js(spaces + "const id = Z.activeWorkspace; await Z.changeWorkspaceWithID(Z.getWorkspaces().find(s => s.uuid != id).uuid); await Z.removeWorkspace(id)")
+
+    def test_locked_space(self):
+        if not sys.platform.startswith("linux"):
+            self.skipTest("macOS and Windows ask in their own way")
+        self.js("await gZenWorkspaces.createAndSaveWorkspace('Private', undefined, false)")
+        locked = "return [!!gZenWorkspaces.getActiveWorkspace().locked, gZenWorkspaces.isSpaceLocked(gZenWorkspaces.activeWorkspace)]"
+        self.lock_or_unlock("calm sea", "calm sea")
+        self.assertEqual(self.until(locked, wanted=[True, False]), [True, False])
+        self.assertNotIn("calm sea", self.js("return Services.prefs.getStringPref('luno.spaces.password')"))
+        self.js("gZenWorkspaces.lockSpacesNow()")
+        self.assertEqual(self.js(locked), [True, True])
+        self.assertIn("locked Space", self.js("try { await ChromeUtils.importESModule('resource:///modules/LunoSpaces.sys.mjs').LunoSpaces.save(window) } catch (e) { return e.message }"))
+        self.lock_or_unlock("wrong", None)
+        self.assertEqual(self.js(locked), [True, True])
+        self.lock_or_unlock("calm sea")
+        self.assertEqual(self.until(locked, wanted=[False, False]), [False, False])
+        self.js("const Z = gZenWorkspaces, id = Z.activeWorkspace; await Z.changeWorkspaceWithID(Z.getWorkspaces().find(s => s.uuid != id).uuid); await Z.removeWorkspace(id)")
+
+    def test_downloads_know_where_they_came_from(self):
+        downloads = 'const { LunoDownloads: L } = ChromeUtils.importESModule("resource:///modules/LunoDownloads.sys.mjs"); '
+        base = f"http://news.test:{self.server.server_port}/"
+        sha256 = hashlib.sha256(FONT).hexdigest()
+        with tempfile.TemporaryDirectory() as folder:
+            self.js("Services.prefs.setIntPref('browser.download.folderList', 2); Services.prefs.setStringPref('browser.download.dir', args[0]); Services.prefs.setBoolPref('luno.downloads.by-space', true)", folder)
+            space = self.js("return gZenWorkspaces.getActiveWorkspace().name")
+            self.open(base)
+            click = "await gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.getActor('MarionetteCommands').executeScript(\"const a = document.createElement('a'); a.href = '/latin.ttf'; a.download = 'quiet.ttf'; document.body.append(a); a.click()\", [], {})"
+            for _ in range(2):
+                self.js(click)
+                time.sleep(0.8)
+            got = self.until(downloads + "return L.list(window).length == 2 && L.list(window)")
+            newest = got[0]
+            self.assertEqual((newest["url"], newest["page"], newest["sha256"], newest["space"]["name"]), (base + "latin.ttf", base, sha256, space))
+            self.assertEqual(newest["same"], "quiet.ttf")
+            self.assertEqual(os.path.dirname(newest["path"]), os.path.join(folder, "luno", space.replace("/", "_")))
+            self.assertIn("no SHA-256", self.js(downloads + "try { await L.verify(args[0], 'abc') } catch (e) { return e.message }", newest["id"]))
+            self.js("document.getElementById('cmd_lunoDownloads').doCommand()")
+            page = "const d = gBrowser.selectedBrowser.contentDocument; "
+            self.assertTrue(self.until("return gURLBar.value == 'luno://downloads' && gBrowser.selectedBrowser.contentDocument.querySelectorAll('#list > li').length == 2"))
+            paste = page + "const li = d.getElementById(args[0]); li.querySelector('input').value = args[1]; li.querySelector('form').requestSubmit()"
+            self.js(paste, newest["id"], f"{sha256}  quiet.ttf")
+            self.assertTrue(self.until(page + "return d.getElementById('say').textContent.endsWith('is right.')"))
+            self.js(paste, newest["id"], "0" * 64)
+            self.assertTrue(self.until(page + "return d.getElementById('say').textContent.includes('Do not open it')"))
+            self.js("await gZenWorkspaces.createAndSaveWorkspace('Trip: two', undefined, true)")
+            moved = self.js(downloads + "await L.move(args[0], { id: 'x', name: 'Trip: two' }); const { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs'); const all = await (await Downloads.getList(Downloads.PUBLIC)).getAll(); const p = L.list(window)[0].path; return [p, await IOUtils.exists(p), all.some(x => x.target.path == p && x.target.exists)]", newest["id"])
+            self.assertEqual(moved, [os.path.join(folder, "luno", "Trip_ two", newest["name"]), True, True])
+            with open(moved[0], "wb") as f:
+                f.write(b"something else")  # the file is read again, not trusted from memory
+            self.assertFalse(self.js(downloads + "return L.verify(args[0], args[1])", newest["id"], sha256))
+            self.js("Services.obs.notifyObservers(null, 'browser:purge-session-history')")
+            self.assertEqual(self.js(downloads + "return L.list(window)"), [])
+            self.js("for (const p of ['browser.download.folderList', 'browser.download.dir', 'luno.downloads.by-space']) Services.prefs.clearUserPref(p); gBrowser.removeCurrentTab(); await gZenWorkspaces.removeWorkspace(gZenWorkspaces.getWorkspaces().find(s => s.name == 'Trip: two').uuid)")
 
     def test_galaxy(self):
         self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")

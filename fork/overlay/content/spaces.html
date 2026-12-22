@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; img-src chrome: data:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Saved Spaces</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/library.svg">
+  <link rel="stylesheet" href="chrome://browser/content/luno/lists.css">
+  <script type="module" src="chrome://browser/content/luno/spaces.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>Saved Spaces</h1>
+    <button type="button" id="save">Save this Space</button>
+    <button type="button" id="archive">Archive this Space</button>
+  </header>
+  <p id="say" role="status"></p>
+  <ul id="list"></ul>
+  <p id="empty" hidden>Nothing saved yet. Save a Space to keep a copy of its tabs, or archive one to put it away until you need it.</p>
+</body>
+</html>

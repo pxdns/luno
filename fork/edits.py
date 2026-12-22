@@ -112,6 +112,13 @@ APP = {
                 </html:label>
                 <html:moz-toggle id="luno-island" class="zen-settings-toggle" data-pref="luno.island.enabled"/>
               </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-downloads-by-space">
+                  <html:span>A download folder for each Space</html:span>
+                  <html:span class="zen-settings-row-description">New downloads go into a folder named after the Space you are in, inside your Downloads folder.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-downloads-by-space" class="zen-settings-toggle" data-pref="luno.downloads.by-space"/>
+              </html:div>
             </html:div>
           </html:div>
           <html:div class="zen-settings-group">
@@ -119,11 +126,56 @@ APP = {
             <html:div class="zen-settings-card">
               <html:div class="zen-settings-row">
                 <html:label class="zen-settings-row-text" for="luno-newtab-blur">
-                  <html:span>Soften the sky</html:span>
-                  <html:span class="zen-settings-row-description">Blurs the clouds behind luno. All the way left is sharp.</html:span>
+                  <html:span>Soften the background</html:span>
+                  <html:span class="zen-settings-row-description">Blurs the sky, or your own picture. All the way left is sharp.</html:span>
                 </html:label>
                 <html:input id="luno-newtab-blur" type="range" min="0" max="40" step="1" data-pref="luno.newtab.blur"/>
               </html:div>
+              <html:div class="zen-settings-row">
+                <html:span class="zen-settings-row-text">
+                  <html:span>Your own picture</html:span>
+                  <html:span id="luno-picture-status" class="zen-settings-row-description" role="status">Shows a picture of yours instead of the sky.</html:span>
+                </html:span>
+                <html:button id="luno-picture-choose" class="zen-settings-button">Choose…</html:button>
+                <html:button id="luno-picture-remove" class="zen-settings-button" hidden="hidden">Remove</html:button>
+              </html:div>
+              <html:div class="zen-settings-row zen-settings-toggle-row">
+                <html:label class="zen-settings-row-text" for="luno-newtab-bookmarks">
+                  <html:span>Bookmarks</html:span>
+                  <html:span class="zen-settings-row-description">The first twelve of your bookmarks toolbar.</html:span>
+                </html:label>
+                <html:moz-toggle id="luno-newtab-bookmarks" class="zen-settings-toggle" data-pref="luno.newtab.bookmarks"/>
+              </html:div>
+            </html:div>
+          </html:div>
+          <html:div class="zen-settings-group">
+            <html:h2>Fonts</html:h2>
+            <html:div class="zen-settings-card">
+              <html:div class="zen-settings-row">
+                <html:label class="zen-settings-row-text" for="luno-font-interface"><html:span>luno itself</html:span></html:label>
+                <html:select id="luno-font-interface"/>
+              </html:div>
+              <html:div class="zen-settings-row">
+                <html:label class="zen-settings-row-text" for="luno-font-terminal"><html:span>The terminal</html:span></html:label>
+                <html:select id="luno-font-terminal"/>
+              </html:div>
+              <html:div class="zen-settings-row">
+                <html:label class="zen-settings-row-text" for="luno-font-name">
+                  <html:span>Add from Google Fonts</html:span>
+                  <html:span class="zen-settings-row-description">Downloaded once and kept on this computer. Google sees your address when you press Add, and not after that.</html:span>
+                </html:label>
+                <html:input id="luno-font-name" type="text" list="luno-font-names" placeholder="Name of a font" maxlength="60"/>
+                <html:datalist id="luno-font-names"/>
+                <html:button id="luno-font-google" class="zen-settings-button">Add</html:button>
+              </html:div>
+              <html:div class="zen-settings-row">
+                <html:span class="zen-settings-row-text">
+                  <html:span>Add a font file</html:span>
+                  <html:span id="luno-font-status" class="zen-settings-row-description" role="status">WOFF2, WOFF, TTF or OTF.</html:span>
+                </html:span>
+                <html:button id="luno-font-file" class="zen-settings-button">Choose…</html:button>
+              </html:div>
+              <html:div id="luno-font-list" class="zen-settings-row" hidden="hidden"/>
             </html:div>
           </html:div>
 """),
@@ -205,7 +257,27 @@ APP = {
     "modules/zen/ZenSpaceManager.mjs": [
         ("      theme: nsZenThemePicker.getTheme([]),\n",
          "      theme: this.isPrivateWindow ? nsZenThemePicker.getTheme([]) : this.lunoTheme(),\n"),
-        ("  async createAndSaveWorkspace(\n", f"""  lunoTheme() {{
+        ("      lazy.ZenSpaceLock.markUnlocked(space.uuid);\n      space.locked = true;\n",
+         """      const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
+      const { LunoSpaces } = ChromeUtils.importESModule("resource:///modules/LunoSpaces.sys.mjs");
+      if (AppConstants.platform == "linux" && !(await LunoSpaces.readyToLock(window))) {
+        return;
+      }
+      lazy.ZenSpaceLock.markUnlocked(space.uuid);
+      space.locked = true;
+"""),
+        ("  async createAndSaveWorkspace(\n", f"""  /** Saves or archives the Space whose menu is open. */
+  async lunoKeep(archive) {{
+    const {{ LunoSpaces }} = ChromeUtils.importESModule("resource:///modules/LunoSpaces.sys.mjs");
+    const id = this.#contextMenuData?.workspaceId || this.activeWorkspace;
+    try {{
+      await (archive ? LunoSpaces.archive(window, id) : LunoSpaces.save(window, id));
+    }} catch (e) {{
+      Services.prompt.alert(window, "Saved Spaces", e.message);
+    }}
+  }}
+
+  lunoTheme() {{
     const palettes = {SPACE_COLOURS};
     const palette = palettes[(this.getWorkspaces()?.length ?? 0) % palettes.length];
     return nsZenThemePicker.getTheme(
@@ -224,6 +296,15 @@ APP = {
   async createAndSaveWorkspace(
 """),
     ],
+    # Linux has no fingerprint or sign-in prompt to ask, so luno asks for a password of its own.
+    "modules/zen/ZenSpaceLock.sys.mjs": [
+        ('["macosx", "win"].includes(AppConstants.platform)', '["macosx", "win", "linux"].includes(AppConstants.platform)'),
+        ("  async #authenticate(aWindow) {\n", """  async #authenticate(aWindow) {
+    if (AppConstants.platform == "linux") {
+      return ChromeUtils.importESModule("resource:///modules/LunoSpaces.sys.mjs").LunoSpaces.unlock(aWindow);
+    }
+"""),
+    ],
     # ---- luno's own look, start-up and terminal ----
     C + "browser.xhtml": [
         ('<link rel="stylesheet" type="text/css" href="chrome://browser/content/zen-styles/zen-media-controls.css" />',
@@ -235,7 +316,10 @@ APP = {
          '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'
          '  <menuitem label="Clipboard History" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'),
         ('  <command id="cmd_zenCopyCurrentURL" />\n',
-         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n'),
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n'),
+        ('  <menuitem id="context_zenDeleteWorkspace" ',
+         '  <menuitem label="Save a Copy" command="cmd_lunoSaveSpace"/>\n  <menuitem label="Archive" command="cmd_lunoArchiveSpace"/>\n'
+         '  <menuitem label="Saved Spaces" command="cmd_lunoSavedSpaces"/>\n  <menuitem id="context_zenDeleteWorkspace" '),
         ('    <key id="key_sanitize" ',
          '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="v" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
     ],
@@ -249,7 +333,15 @@ APP = {
          "    cmd_lunoGalaxy: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "galaxy"),\n'
          "    cmd_lunoClipboard: () =>\n"
-         '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(window),'),
+         '      ChromeUtils.importESModule("resource:///modules/LunoClipboard.sys.mjs").LunoClipboard.open(window),\n'
+         "    cmd_lunoTour: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoTour.sys.mjs").LunoTour.start(window),\n'
+         "    cmd_lunoSavedSpaces: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "spaces"),\n'
+         "    cmd_lunoDownloads: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "downloads"),\n'
+         "    cmd_lunoSaveSpace: () => gZenWorkspaces.lunoKeep(false),\n"
+         "    cmd_lunoArchiveSpace: () => gZenWorkspaces.lunoKeep(true),"),
     ],
     C + "ZenStartup.mjs": [
         ("      this.#initialized.resolve();\n",
@@ -278,6 +370,21 @@ APP = {
     l10nId: "luno-action-clipboard",
     command: "cmd_lunoClipboard",
     icon: "chrome://browser/skin/zen-icons/edit-paste.svg",
+  },
+  {
+    l10nId: "luno-action-saved-spaces",
+    command: "cmd_lunoSavedSpaces",
+    icon: "chrome://browser/skin/zen-icons/library.svg",
+  },
+  {
+    l10nId: "luno-action-downloads",
+    command: "cmd_lunoDownloads",
+    icon: "chrome://browser/skin/zen-icons/downloads.svg",
+  },
+  {
+    l10nId: "luno-action-tour",
+    command: "cmd_lunoTour",
+    icon: "chrome://browser/skin/zen-icons/lightbulb.svg",
   },
   {
     l10nId: "zen-action-open-private-window",
@@ -340,6 +447,24 @@ APP = {
 
 NO_KEY = "no-key"
 GRE = {
+    # Each Space can have a download folder of its own.
+    "modules/DownloadIntegration.sys.mjs": [
+        ("""        directoryPath = await this.getSystemDownloadsDirectory();
+    }
+    return directoryPath;
+  },
+
+  /**
+   * Returns the user screenshots directory asynchronously.
+""", """        directoryPath = await this.getSystemDownloadsDirectory();
+    }
+    return ChromeUtils.importESModule("resource:///modules/LunoDownloads.sys.mjs").LunoDownloads.folder(directoryPath);
+  },
+
+  /**
+   * Returns the user screenshots directory asynchronously.
+"""),
+    ],
     "modules/AppConstants.sys.mjs": [
         ('MOZ_APP_NAME: "zen"', 'MOZ_APP_NAME: "luno"'),
         ('MOZ_APP_BASENAME: "Zen"', 'MOZ_APP_BASENAME: "luno"'),
@@ -464,6 +589,7 @@ pref("zen.theme.border-radius", 16);
 // How soft the sky behind luno is, in pixels.
 // What is playing, at the top of the screen.
 pref("luno.island.enabled", true);
+pref("luno.downloads.by-space", false);
 // Clipboard history: luno://clipboard.
 pref("luno.clipboard.enabled", false);
 pref("luno.newtab.blur", 6);

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Runs the tests of the built browser (tests/fork) in parallel, each part on a screen of its own.
 
-usage: scripts/test-fork [PARTS]      needs Xvfb; openbox and pulseaudio make more of them possible
+usage: scripts/test-fork [WORD...]    only the tests with one of these words in their names
+LUNO_TEST_PARTS is how many run at once. Needs Xvfb; openbox and pulseaudio make more of them possible
 """
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,6 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests", "fork")
+LIMIT = int(os.environ.get("LUNO_TEST_LIMIT", 90))  # seconds
 sys.path.insert(0, TESTS)
 
 
@@ -22,8 +25,10 @@ def names(suite):
 
 
 def main():
-    parts = int(sys.argv[1]) if len(sys.argv) > 1 else min(4, max(1, (os.cpu_count() or 2) // 2))
-    every = sorted(names(unittest.defaultTestLoader.discover(TESTS)))
+    parts = int(os.environ.get("LUNO_TEST_PARTS", 0)) or min(4, max(1, (os.cpu_count() or 2) // 2))
+    words = sys.argv[1:]
+    every = [n for n in sorted(names(unittest.defaultTestLoader.discover(TESTS))) if not words or any(w in n for w in words)]
+    parts = min(parts, len(every))
     started, runs, failed = [], [], False
     with tempfile.TemporaryDirectory(prefix="luno-tests-") as folder:
         def helper(command, **more):
@@ -43,11 +48,23 @@ def main():
                 helper(["openbox"], env=env)
                 helper(["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", f"--load=module-native-protocol-unix socket={sound} auth-anonymous=1",
                         "--load=module-null-sink sink_name=out"], env={**env, "HOME": home, "XDG_RUNTIME_DIR": home, "PULSE_RUNTIME_PATH": home})
+                deadline = time.time() + 5
+                while shutil.which("pulseaudio") and not os.path.exists(sound) and time.time() < deadline:
+                    time.sleep(0.05)
                 log = open(os.path.join(folder, f"log{part}"), "w+")
-                runs.append((subprocess.Popen([sys.executable, "-m", "unittest", "-v", *every[part::parts]], cwd=TESTS, env=env, stdout=log, stderr=log), log))
+                runs.append((subprocess.Popen([sys.executable, "-m", "unittest", "-v", *every[part::parts]], cwd=TESTS, env=env, stdout=log, stderr=log, start_new_session=True), log))
             begin = time.time()
             for run, log in runs:
-                failed |= run.wait() != 0
+                try:
+                    failed |= run.wait(max(1, LIMIT - (time.time() - begin))) != 0
+                except subprocess.TimeoutExpired:
+                    failed = True
+                    os.killpg(run.pid, signal.SIGINT)  # so that it says where it was
+                    try:
+                        run.wait(10)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(run.pid, signal.SIGKILL)
+                    print(f"stopped after {LIMIT} seconds")
                 log.seek(0)
                 print(log.read())
             print(f"{'FAILED' if failed else 'OK'}: {len(every)} tests in {parts} parts, {time.time() - begin:.0f} s")
@@ -55,7 +72,11 @@ def main():
             for process in reversed(started):
                 process.terminate()
             for process in started:
-                process.wait()
+                try:
+                    process.wait(3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
     return failed
 
 

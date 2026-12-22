@@ -1,0 +1,160 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Pages that list things: luno://spaces and luno://downloads. */
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --ink: light-dark(#0f2347, #eef4ff);
+  --quiet: light-dark(#4b6288, #a9b9da);
+  --line: light-dark(rgb(15 35 71 / 0.1), rgb(255 255 255 / 0.1));
+  --card: light-dark(rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.07));
+  --blue: light-dark(#1b5fd0, #8fc3ff);
+  min-height: 100%;
+  background: light-dark(linear-gradient(#d5eafd, #f6fbff), linear-gradient(#0d1531, #1b2752)) fixed;
+}
+
+body {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 7vh 28px 60px;
+  font: 14.5px/1.5 system-ui;
+  color: var(--ink);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+button,
+select,
+input {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 15px;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  background: var(--card);
+}
+
+button:hover {
+  filter: brightness(0.96);
+}
+
+input {
+  border: 1px solid var(--line);
+  font-weight: 400;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+#say {
+  min-height: 1.5em;
+  margin: 12px 0;
+  color: var(--quiet);
+}
+
+#empty {
+  color: var(--quiet);
+}
+
+#list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  /* on a card, which has their usual colour */
+  & button,
+  & select {
+    background: var(--line);
+  }
+
+  & details {
+    flex: 1;
+    min-width: 240px;
+    overflow-wrap: anywhere;
+  }
+
+  & summary {
+    font-weight: 600;
+    padding: 4px;
+
+    & small {
+      display: block;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--quiet);
+    }
+  }
+
+  & ol {
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    color: var(--quiet);
+  }
+
+  & dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 5px 14px;
+    margin: 10px 4px;
+    font-size: 13.5px;
+  }
+
+  & dt {
+    color: var(--quiet);
+  }
+
+  & dd {
+    margin: 0;
+  }
+
+  & form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 8px;
+
+    & input {
+      flex: 1;
+      min-width: 200px;
+    }
+  }
+
+  & code {
+    font: 11.5px ui-monospace, monospace;
+  }
+}

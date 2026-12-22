@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; img-src chrome: data:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>Downloads</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/downloads.svg">
+  <link rel="stylesheet" href="chrome://browser/content/luno/lists.css">
+  <script type="module" src="chrome://browser/content/luno/downloads.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>Downloads</h1>
+    <button type="button" id="clear">Clear this list</button>
+  </header>
+  <p id="say" role="status"></p>
+  <ul id="list"></ul>
+  <p id="empty" hidden>What you download shows up here, with where it came from.</p>
+</body>
+</html>
