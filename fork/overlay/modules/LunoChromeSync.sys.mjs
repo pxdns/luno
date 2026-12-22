@@ -205,7 +205,12 @@ export const LunoChromeSync = {
       set("passwords-problem", locked || refused ? `${locked ? some : "The passwords"} could not be read. In Chrome's password settings, export them to a file, then import that file in luno's Passwords.` : "");
     }
     if (first) {
-      set("first-problem", problems.includes("cards") ? "Your cards did not come over: luno needs a keyring on this computer to keep them in." : "");
+      const read = resources.some(r => r?.type == types.PAYMENT_METHODS);
+      set("first-problem", problems.includes("cards")
+        ? "Your cards did not come over: luno needs a keyring on this computer to keep them in."
+        : !read && (await this.count(folder, "Web Data", "credit_cards"))
+          ? "Your cards did not come over: Chrome keeps them to itself on this system."
+          : "");
     }
     const others = problems.filter(what => what != "cards");
     set("problem", [others.length && `Some of this did not come over: ${others.join(", ")}.`, get("first-problem"), get("passwords-problem")].filter(Boolean).join(" "));
@@ -214,16 +219,18 @@ export const LunoChromeSync = {
 
   /** Chrome on Windows locks passwords to itself; other apps cannot, and should not, open those. */
   async boundToChrome(folder) {
-    let count = 0;
-    for (const name of ["Login Data", "Login Data For Account"]) {
-      const path = PathUtils.join(folder, name);
-      if (await IOUtils.exists(path)) {
-        const [row] = await lazy.MigrationUtils.getRowsFromDBWithoutLocks(path, "Chrome passwords",
-          "SELECT COUNT(*) AS n FROM logins WHERE blacklisted_by_user = 0 AND substr(password_value, 1, 3) = x'763230'"); // v20
-        count += row.getResultByName("n");
-      }
+    const locked = "logins WHERE blacklisted_by_user = 0 AND substr(password_value, 1, 3) = x'763230'"; // v20
+    return (await this.count(folder, "Login Data", locked)) + (await this.count(folder, "Login Data For Account", locked));
+  },
+
+  /** How many rows one of Chrome's files has. */
+  async count(folder, name, what) {
+    const path = PathUtils.join(folder, name);
+    if (!(await IOUtils.exists(path))) {
+      return 0;
     }
-    return count;
+    const [row] = await lazy.MigrationUtils.getRowsFromDBWithoutLocks(path, "Chrome's " + name, `SELECT COUNT(*) AS n FROM ${what}`);
+    return row.getResultByName("n");
   },
 
   /** Chrome's bookmarks live in one folder, which is made anew when they have changed. */

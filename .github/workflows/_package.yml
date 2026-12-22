@@ -82,6 +82,8 @@ jobs:
           # First the pictures for the website: nothing has asked for a permission yet.
           python art/trailer/desktop.py /Applications/luno.app/Contents/MacOS/luno pictures || echo "no pictures of the island"
           python tests/fork/smoke.py /Applications/luno.app/Contents/MacOS/luno pictures
+          npm install --global --silent playwright-core@1.63.0
+          python tests/fork/real_chrome.py /Applications/luno.app/Contents/MacOS/luno pictures
       - name: Install and open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -107,6 +109,11 @@ jobs:
           python art/trailer/desktop.py "$env:ProgramFiles\luno\luno.exe" pictures  # for the website; no picture is no failure
           python tests/fork/smoke.py "$env:ProgramFiles\luno\luno.exe" pictures
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path "$env:ProgramFiles\Google\Chrome\Application\chrome.exe") {
+            npm install --global --silent playwright-core@1.63.0
+            python tests/fork/real_chrome.py "$env:ProgramFiles\luno\luno.exe" pictures
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } else { "no Chrome on this machine, so following it was NOT checked" }
           $p = Start-Process msiexec -ArgumentList '/x', "$PWD\dist\luno-${{ matrix.name }}.msi", '/qn' -Wait -PassThru
           if ($p.ExitCode -or (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "uninstalling failed: $($p.ExitCode)"; exit 1 }
       - uses: actions/upload-artifact@v4
