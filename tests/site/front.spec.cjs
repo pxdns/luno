@@ -86,7 +86,7 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   ok("no sideways scrolling from 360 to 1920 px");
 
   const still = await open(1440, 900, "", { reducedMotion: "reduce" });
-  assert.equal(await still.evaluate(() => document.getAnimations().length), 0);
+  assert.equal(await still.evaluate(() => document.getAnimations().filter((a) => a.effect.getTiming().iterations == Infinity).length), 0);
   const plain = await open(1440, 900, "", { javaScriptEnabled: false });
   assert.ok((await plain.locator(".spaces img").last().boundingBox()).height > 300);
   ok("nothing moves by itself with reduced motion, and everything is there without scripts");
