@@ -215,6 +215,7 @@ function renderRail() {
       onkeydown: (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { const all = [...document.querySelectorAll("#space-list .space-btn")]; const n = all[all.indexOf(b) + (e.key === "ArrowDown" ? 1 : -1)]; if (n) { n.focus(); e.preventDefault(); } } },
       oncontextmenu: (e) => { e.preventDefault(); spaceMenu(e.clientX, e.clientY, x); } },
       ic(x.icon, 19), i < 9 ? el("span", { class: "num", "aria-hidden": "true" }, String(i + 1)) : "", x.locked ? el("span", { class: "lock" }, ic("lock", 8)) : "");
+    b.dataset.space = x.id;
     b.style.setProperty("--c", x.color); b.style.setProperty("--on-c", C.on(x.color));
     list.append(b);
   });
@@ -293,7 +294,11 @@ function render(light) {
   if (lastSpace !== null && lastSpace !== s.id) { const p = $("panel"); p.classList.remove("switching"); void p.offsetWidth; p.classList.add("switching"); }
   lastSpace = s.id;
   document.title = `${s.name} — luno`;
+  // Both lists are rebuilt from scratch, so put the keyboard back on the same tab or Space afterwards.
+  const f = document.activeElement?.closest?.("#panel .tab, #space-list .space-btn");
+  const same = f && (f.dataset.tab ? `#panel .tab[data-tab="${f.dataset.tab}"]` : `#space-list .space-btn[data-space="${f.dataset.space}"]`);
   renderRail(); renderPanel(s);
+  if (same) document.querySelector(same)?.focus({ preventScroll: true });
   const t = activeTab(), A = Appearance.A.icons;
   const setIcon = (id, ref, size = 17) => { const b = $(id); b.replaceChildren(ic(ref, size)); };
   setIcon("collapse", "panel"); setIcon("back", "back"); setIcon("forward", "forward"); setIcon("reload", "reload");

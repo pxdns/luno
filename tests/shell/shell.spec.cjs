@@ -264,7 +264,11 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   await page.keyboard.press("ArrowDown");
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("role")), "tab");
   assert.equal(await page.locator('#space-list [role=tab][aria-selected="true"]').count(), 1);
-  ok("arrow-key navigation in the tab list and Space rail; exactly one current tab / selected Space");
+  for (const sel of ["#space-list .space-btn", "#tabs .tab"]) { // a refresh rebuilds both lists; the keyboard must stay put
+    await page.locator(sel).last().focus();
+    assert.ok(await page.evaluate((q) => { const old = document.activeElement; Luno.render(); return !old.isConnected && document.activeElement === [...document.querySelectorAll(q)].at(-1); }, sel), `focus survives a refresh: ${sel}`);
+  }
+  ok("arrow-key navigation in the tab list and Space rail survives refreshes; exactly one current tab / selected Space");
   await page.click("#add-space"); await page.getByRole("menuitem", { name: "New Space…" }).click();
   const focusable = await page.evaluate(() => { const f = [...document.querySelectorAll(".dialog input,.dialog textarea,.dialog button:not(:disabled)")]; return f.length; });
   for (let i = 0; i < focusable + 2; i++) await page.keyboard.press("Tab");
