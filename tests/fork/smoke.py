@@ -266,8 +266,16 @@ if (-not $icon) {
   }
   if ($more) { "opening: $($more.Current.Name) $($more.Current.BoundingRectangle)"; Press $more; Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) ($args[1] -replace 'icon', 'hidden'); $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
 }
-if (-not $icon) { Tray }
-if ($icon) { "found: $($icon.Current.Name) $($icon.Current.BoundingRectangle)"; Picture $icon.Current.BoundingRectangle $args[1]; Press $icon } else { 'no icon' }
+$old = if (-not $icon) { Named 'Overflow Notification Area' }
+if ($old) { # the taskbar before Windows 11 does not name its icons: from the newest on, the one that opens luno's menu
+  $r = $old.Current.BoundingRectangle
+  :all for ($y = $r.Bottom - 20; $y -gt $r.Y; $y -= 40) { for ($x = $r.Right - 20; $x -gt $r.X; $x -= 40) {
+    $cell = New-Object Windows.Rect ($x - 20), ($y - 20), 40, 40
+    Picture $cell $args[1]
+    Press @{ Current = @{ BoundingRectangle = $cell } }
+    if (Named 'Kept by luno') { "found: by its menu, at $cell"; break all }
+  } }
+} elseif ($icon) { "found: $($icon.Current.Name) $($icon.Current.BoundingRectangle)"; Picture $icon.Current.BoundingRectangle $args[1]; Press $icon } else { 'no icon'; Tray }
 Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) $args[0]
 $line = Named 'Kept by luno'
 if ($line) { Press $line; 'pressed the line' } else { 'no such line in the menu' }
