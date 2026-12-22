@@ -2,7 +2,7 @@ name: diag
 on: { push: { branches: ["claude/kind-cerf-xepl1r"] } }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, windows-2025] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

@@ -14,6 +14,11 @@ function confirm() {
   if (process.platform == "darwin") {
     return run("osascript", "-e", `tell application "System Events" to tell process "Google Chrome"
       set frontmost to true
+      try
+        set value of attribute "AXEnhancedUserInterface" to true
+      end try
+      delay 2
+      set seen to ""
       repeat with w in windows
         repeat with e in (entire contents of w)
           try
@@ -21,10 +26,11 @@ function confirm() {
               click e
               return "pressed"
             end if
+            if role of e is "AXButton" then set seen to seen & (name of e as text) & "/" & (description of e as text) & ", "
           end try
         end repeat
       end repeat
-      return "no such button"
+      return "no such button among " & (count of windows) & " windows: " & seen
     end tell`);
   }
   if (process.platform == "win32") {
