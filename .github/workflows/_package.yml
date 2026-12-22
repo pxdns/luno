@@ -124,6 +124,19 @@ jobs:
           $env:LUNO_AGREE = '1'; $env:LUNO_FILES = "file:///$($PWD.Path.Replace('\', '/'))/dist"
           powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw site\install.ps1 | Invoke-Expression; exit `$LASTEXITCODE"
           if ($LASTEXITCODE -or -not (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "install.ps1 failed"; exit 1 }
+          # The website's fix for Windows, on an installer that a browser marked, and on one that is not ours.
+          $env:LUNO_YES = '1'
+          $down = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+          New-Item -ItemType Directory -Force $down | Out-Null
+          Copy-Item dist\luno-${{ matrix.name }}.msi $down
+          Set-Content "$down\luno-windows-other.msi" 'not luno'
+          foreach ($f in 'luno-${{ matrix.name }}', 'luno-windows-other') { Set-Content "$down\$f.msi" -Stream Zone.Identifier "[ZoneTransfer]`r`nZoneId=3" }
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw site\fix\fix.ps1 | Invoke-Expression; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE) { "fix.ps1 failed"; exit 1 }
+          if (Get-Item "$down\luno-${{ matrix.name }}.msi" -Stream Zone.Identifier -ErrorAction SilentlyContinue) { "fix.ps1 left the mark"; exit 1 }
+          if (-not (Get-Item "$down\luno-windows-other.msi" -Stream Zone.Identifier -ErrorAction SilentlyContinue)) { "fix.ps1 unblocked a file that is not luno"; exit 1 }
+          "ok - fix.ps1 unblocks luno's installer and nothing else"
+          Remove-Item "$down\luno-windows-*.msi"
           (Get-Content dist\SHA256SUMS) -replace '^\w{8}', '00000000' | Set-Content dist\SHA256SUMS
           powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw site\install.ps1 | Invoke-Expression; exit `$LASTEXITCODE"
           if (-not $LASTEXITCODE) { "install.ps1 took a changed download"; exit 1 }

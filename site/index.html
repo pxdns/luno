@@ -260,6 +260,11 @@
         <p><small>This runs <code>xattr -cr</code> on luno, which clears the mark that says it came from the internet. It touches no other app. It asks first. macOS then opens luno without checking it, so use it only for a luno from here. <a href="fix/fix.sh">Read the script</a>.</small></p>
         <div class="line"><code>curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh</code><button type="button" hidden>Copy</button></div>
       </div>
+      <div id="fix-windows">
+        <h3>Windows warns about luno?</h3>
+        <p><small>Paste it into PowerShell. It looks for luno in your Downloads, checks that it is the published file, asks, and takes the same mark off it. No setting of Windows changes. <a href="fix/fix.ps1">Read the script</a>.</small></p>
+        <div class="line"><code>irm https://thebrowserluno.vercel.app/fix/fix.ps1 | iex</code><button type="button" hidden>Copy</button></div>
+      </div>
     </div>
     <p><small>The warnings come because luno has no paid Apple or Microsoft certificate yet. The <a href="https://github.com/pxdns/luno">source</a> is open, and so is the list of <a href="https://github.com/pxdns/luno/releases/latest">every file and its checksum</a>. Each one can be <a href="https://github.com/pxdns/luno/blob/main/INSTALL.md#download-it-yourself">checked for viruses</a> on VirusTotal.</small></p>
   </section>

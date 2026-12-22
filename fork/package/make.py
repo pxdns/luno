@@ -167,9 +167,17 @@ Description: The calm browser
 
 def dmg(app, out):
     import dmgbuild
+    with tempfile.TemporaryDirectory() as more:
+        fix = os.path.join(more, "fix")
+        os.mkdir(fix)
+        shutil.copy(os.path.join(os.path.dirname(FORK), "site", "fix", "fix.sh"), fix)
+        window(dmgbuild, app, fix, out)
+
+
+def window(dmgbuild, app, fix, out):
     dmgbuild.build_dmg(out, "luno", settings={
         "format": "ULMO",  # opens on macOS 10.15 and later, as the app does
-        "files": [app, (os.path.join(HERE, "INSTALL-mac.md"), "INSTALL.md"), os.path.join(os.path.dirname(FORK), "site", "fix")],
+        "files": [app, (os.path.join(HERE, "INSTALL-mac.md"), "INSTALL.md"), fix],
         "symlinks": {"Applications": "/Applications"},
         "icon": os.path.join(FORK, "brand", "luno.icns"),
         "background": os.path.join(HERE, "background.png"),

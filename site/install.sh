@@ -24,7 +24,7 @@ look() {
   blue='' green='' red='' gold='' grey='' bold='' plain=''
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
     e=$(printf '\033')
-    blue="$e[38;5;75m" green="$e[38;5;78m" red="$e[38;5;203m" gold="$e[38;5;222m" grey="$e[38;5;247m" bold="$e[1m" plain="$e[0m"
+    blue="${e}[38;5;75m" green="${e}[38;5;78m" red="${e}[38;5;203m" gold="${e}[38;5;222m" grey="${e}[38;5;247m" bold="${e}[1m" plain="${e}[0m"
   fi
 }
 
@@ -97,6 +97,7 @@ which_file() {
 # Follows a download's size on the disk and draws it as a bar.
 download() {
   total=$(curl -fsSLI "$FILES/$file" 2>/dev/null | tr -d '\r' | awk 'tolower($1) == "content-length:" { n = $2 } END { print n + 0 }') || total=0
+  : >"$work/$file"
   curl -fsSL --retry 3 "$FILES/$file" -o "$work/$file" &
   job=$!
   if [ -t 1 ] && [ "${total:-0}" -gt 0 ]; then
@@ -146,7 +147,7 @@ on_linux() {
     as=
     if [ "$(id -u)" != 0 ]; then
       command -v sudo >/dev/null || stop "This needs an administrator. To install it only for you, add --portable."
-      as=sudo
+      as="sudo"
       step "Installing needs an administrator, so your computer may ask for your password."
     fi
     # Agreed to above, so the package does not ask again.
@@ -161,15 +162,15 @@ on_linux() {
 next() {
   printf '\n  %sluno is installed.%s\n\n' "$bold$green" "$plain"
   if [ "$system" = mac ]; then
-    say "  $gold1$plain  Open luno from Applications."
+    say "  ${gold}1${plain}  Open luno from Applications."
   elif [ "$kind" = deb ]; then
-    say "  $gold1$plain  Open luno from your apps, or type: luno"
+    say "  ${gold}1${plain}  Open luno from your apps, or type: luno"
   else
-    say "  $gold1$plain  Open luno from your apps, or run: ~/.local/bin/luno"
+    say "  ${gold}1${plain}  Open luno from your apps, or run: ~/.local/bin/luno"
     grep "This Ubuntu limits" "$work/log" | sed 's/^/     /' || true
   fi
-  say "  $gold2$plain  The first time, it shows you around, and can bring your things from another browser."
-  say "  $gold3$plain  Something wrong? https://github.com/pxdns/luno/issues"
+  say "  ${gold}2${plain}  The first time, it shows you around, and can bring your things from another browser."
+  say "  ${gold}3${plain}  Something wrong? https://github.com/pxdns/luno/issues"
   say
 }
 

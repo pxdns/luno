@@ -20,7 +20,7 @@ look() {
   blue='' green='' red='' gold='' grey='' bold='' plain=''
   if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
     e=$(printf '\033')
-    blue="$e[38;5;75m" green="$e[38;5;78m" red="$e[38;5;203m" gold="$e[38;5;222m" grey="$e[38;5;247m" bold="$e[1m" plain="$e[0m"
+    blue="${e}[38;5;75m" green="${e}[38;5;78m" red="${e}[38;5;203m" gold="${e}[38;5;222m" grey="${e}[38;5;247m" bold="${e}[1m" plain="${e}[0m"
   fi
 }
 
@@ -43,7 +43,10 @@ main() {
   for place in /Applications/luno.app "$HOME/Applications/luno.app"; do
     if [ -z "$app" ] && [ -e "$place/Contents/MacOS/luno-bin" ]; then app="$place"; fi
   done
-  [ -n "$app" ] || stop "luno is not in Applications. Drag it there first, then run this again."
+  if [ -z "$app" ]; then  # somewhere else on this Mac, but not on a disk that only installs it
+    app=$(mdfind 'kMDItemCFBundleIdentifier == "io.github.pxdns.luno"' 2>/dev/null | grep -v '^/Volumes/' | head -1 || true)
+  fi
+  [ -n "$app" ] && [ -e "$app/Contents/MacOS/luno-bin" ] || stop "No luno was found on this Mac. Drag it into Applications first, then run this again."
   if ! codesign --verify --deep --strict "$app" 2>/dev/null; then
     stop "This copy of luno is damaged or was changed. Get it again at https://thebrowserluno.vercel.app/#get"
   fi

@@ -15,11 +15,22 @@ jobs:
           mkdir fork/out/luno.app/Contents/Resources; cp fork/brand/luno.icns fork/out/luno.app/Contents/Resources/
           printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>luno</string><key>CFBundleIdentifier</key><string>x.luno</string><key>CFBundleIconFile</key><string>luno.icns</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > fork/out/luno.app/Contents/Info.plist
           python fork/package/make.py macos-x64
-          open dist/luno-macos-x64.dmg; sleep 15; screencapture -x shots/1.png
-          osascript -e 'tell application "System Events" to key code 36' || true
-          sleep 12; screencapture -x shots/2.png
-          osascript -e 'tell application "System Events" to get name of every process whose background only is false' || true
-          ls /Volumes
+          printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-macos-x64.dmg >/dev/null; open /Volumes/luno; sleep 8; screencapture -x shots/2.png
+          osascript -e 'tell application "Finder" to close every window' || true
+          (cd site && python -m http.server 8123 >/dev/null 2>&1 &) ; sleep 2
+          printf 'export LUNO_SITE=http://127.0.0.1:8123\ncd; clear\ncurl -fsSL $LUNO_SITE/install.sh | sh\n' > $HOME/run.command; chmod +x $HOME/run.command
+          open -a Terminal $HOME/run.command; sleep 8
+          osascript -e 'tell application "Terminal" to set bounds of front window to {60, 40, 1000, 1040}' || true
+          osascript -e 'tell application "Terminal" to set current settings of front window to settings set "Pro"' || true
+          sleep 1; screencapture -x shots/3.png
+          osascript -e 'tell application "Terminal" to do script "y" in front window' || true
+          sleep 2; screencapture -x shots/4.png
+          sleep 40; screencapture -x shots/5.png; ls -d /Applications/luno.app
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/luno.app
+          printf 'cd; clear\ncurl -fsSL http://127.0.0.1:8123/fix/fix.sh | sh\n' > $HOME/fix.command; chmod +x $HOME/fix.command
+          open -a Terminal $HOME/fix.command; sleep 12
+          osascript -e 'tell application "Terminal" to do script "y" in front window' || true
+          sleep 12; screencapture -x shots/6.png; xattr -r /Applications/luno.app | grep -c quarantine || true
       - { uses: actions/upload-artifact@v4, if: always(), with: { name: shots-mac, path: shots } }
   windows:
     runs-on: windows-2022

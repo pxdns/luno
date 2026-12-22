@@ -50,6 +50,18 @@ curl -fsSL https://thebrowserluno.vercel.app/fix/fix.sh | sh
 It asks first, then runs `xattr -cr` on luno, which clears the "came from the internet" mark. It touches no other app. macOS then opens luno without checking it, so use it only
 for a luno from this page. The script: [fix.sh](site/fix/fix.sh).
 
+## Windows warns about luno
+
+This happens when you downloaded the `.msi` in a browser. Either choose More info, then Run anyway, or run this in PowerShell:
+
+```powershell
+irm https://thebrowserluno.vercel.app/fix/fix.ps1 | iex
+```
+
+It looks for luno in your Downloads, on the desktop and among your programs, checks that the installer is the published file, asks, and takes the
+"came from the internet" mark off it. It changes no setting of Windows. Smart App Control, which some Windows 11 PCs have on, can still refuse apps
+without a paid certificate. The script: [fix.ps1](site/fix/fix.ps1).
+
 ## Download it yourself
 
 Version 1.0.0:
