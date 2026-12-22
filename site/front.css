@@ -561,6 +561,102 @@ html:not(.js) :is(.spaces, .late) .stack {
   }
 }
 
+/* a MacBook, drawn; what is on its screen is real */
+.js .mac {
+  height: 380svh;
+
+  & .pin {
+    position: sticky;
+    top: 0;
+  }
+
+  & .screen img {
+    opacity: var(--on, 0);
+
+    &:first-child {
+      opacity: 1;
+    }
+  }
+}
+
+.mac small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.laptop {
+  width: min(1180px, 100%, 104svh);
+  filter: drop-shadow(0 50px 60px rgb(8 34 84 / 0.4));
+
+  & .lid {
+    position: relative;
+    margin-inline: 7%;
+    padding: 1.05%;
+    border-radius: 2.6% 2.6% 0 0 / 4% 4% 0 0;
+    background: #06070a;
+    box-shadow: inset 0 0 0 1.5px #8d949f, inset 0 0 0 3px #1b1d22;
+  }
+
+  & .screen {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.6% 1.6% 0 0 / 2.5% 2.5% 0 0;
+    background: #000;
+    container-type: inline-size;
+  }
+
+  & img {
+    display: block;
+    width: 100%;
+    height: auto;
+
+    &:not(:first-child) {
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  /* As large as it is on the screen in the picture (--notch: its width of the screen), and the lens in it. */
+  & .notch {
+    --size: calc(var(--notch, 12.2) * 1cqi);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--size);
+    height: calc(var(--size) * 0.173);
+    translate: -50%;
+    border-radius: 0 0 calc(var(--size) * 0.054) calc(var(--size) * 0.054);
+    background:
+      radial-gradient(circle at 46% 38%, #7f9cd8 0 0.6%, transparent 1.1%) 0 0 / 100% 100%,
+      radial-gradient(circle at 50% 48%, #1d2f57 0 1.2%, #0a1022 2%, #15181f 2.5%, transparent 2.9%) 0 0 / 100% 100%,
+      #000;
+  }
+
+  & .deck {
+    position: relative;
+    height: clamp(9px, 1.7vw, 22px);
+    border-radius: 3px 3px 999px 999px / 3px 3px 100% 100%;
+    background: linear-gradient(#f0f2f5, #c3c8d0 22%, #a3a9b3 55%, #6d737e);
+
+    /* the hollow to open it by */
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 15%;
+      height: 42%;
+      translate: -50%;
+      border-radius: 0 0 10px 10px;
+      background: linear-gradient(#8f959f, #b9bec7);
+    }
+  }
+}
+
+html:not(.js) .laptop img:not(:first-child) {
+  position: static;
+}
+
 /* day turns to night, outside and in */
 .js .late {
   height: 300svh;
@@ -684,6 +780,10 @@ footer {
 
   .names {
     font-size: 14px;
+  }
+
+  .laptop .lid {
+    margin-inline: 3%;
   }
 
   .rise .window,

@@ -148,6 +148,8 @@ APP = {
                   <html:span>Your calendar in the island</html:span>
                   <html:span id="luno-calendar-status" class="zen-settings-row-description" role="status">Paste the private address in iCal format from Google Calendar, iCloud or Outlook, or choose an .ics file.</html:span>
                 </html:label>
+              </html:div>
+              <html:div class="zen-settings-row luno-calendar-row">
                 <html:input id="luno-calendar" type="url" placeholder="https://…/basic.ics"/>
                 <html:button id="luno-calendar-add" class="zen-settings-button">Add</html:button>
                 <html:button id="luno-calendar-file" class="zen-settings-button">Choose file…</html:button>

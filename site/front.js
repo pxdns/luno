@@ -4,6 +4,8 @@ const root = document.documentElement;
 const scenes = [...document.querySelectorAll("[data-scene]")];
 const late = document.querySelector(".late");
 const spaces = document.querySelector(".spaces");
+const mac = document.querySelector(".mac");
+const onMac = [...mac.querySelectorAll(".screen img")];
 const pictures = [...spaces.querySelectorAll(".stack img")];
 const names = [...spaces.querySelectorAll(".names li")];
 
@@ -26,8 +28,14 @@ function draw() {
       scene.style.setProperty("--p", p.toFixed(4));
     }
   }
-  const at = progress(spaces) * (pictures.length - 0.4);
-  pictures.forEach((picture, i) => picture.style.setProperty("--on", i ? ease(clamp((at - i + 0.35) / 0.45)).toFixed(4) : 1));
+  /** One picture after another as the scene goes by; returns which one it is at. */
+  const turn = (scene, all, quick) => {
+    const at = progress(scene) * (all.length - 0.4);
+    all.forEach((picture, i) => picture.style.setProperty("--on", i ? ease(clamp((at - i + 0.35) / quick)).toFixed(4) : 1));
+    return at;
+  };
+  const at = turn(spaces, pictures, 0.45);
+  turn(mac, onMac, 0.25);
   const now = Math.min(names.length - 1, Math.max(0, Math.floor(at + 0.13)));
   names.forEach((name, i) => name.classList.toggle("now", i == now));
 

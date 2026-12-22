@@ -78,7 +78,7 @@ const inside = () => ({
   timer: 62,
   calendar: 16 + Math.max(1, $("events").children.length) * 38,
   clipboard: 16 + Math.max(1, $("copied").children.length) * 32,
-  system: 88,
+  system: 16 + Math.ceil(Math.max(2, $("meters").children.length) / 2) * 36,
 })[view];
 const clear = () => (LunoIsland.notch ? LunoIsland.notch.height + BELOW : 0);
 const height = () => clear() + inside() + LunoIsland.downloads.length * 40 + 42;
