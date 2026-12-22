@@ -159,6 +159,11 @@ def change_app(files):
     sites = json.loads(files["defaults/settings/main/top-sites.json"])
     sites["data"] = [s for s in sites["data"] if "mozilla" not in s["url"]]
     files["defaults/settings/main/top-sites.json"] = json.dumps(sites).encode()
+    # A new profile starts with no bookmarks, not with a folder of Mozilla's.
+    name = "chrome/browser/content/browser/default-bookmarks.html"
+    files[name], n = re.subn(rb"<dl><p>.*</dl>", b"<dl><p>\n</dl>", files[name], flags=re.S)
+    if n != 1:
+        sys.exit(f"{name}: its list was not found")
     replace_art(files, "app")
     rename_strings(files)
     files["defaults/preferences/firefox.js"] += edits.PREFS.encode()

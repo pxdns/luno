@@ -225,6 +225,32 @@ class Luno(unittest.TestCase):
     def test_identity(self):
         self.assertEqual(self.js("return [Services.appinfo.name, Services.appinfo.vendor, document.title.includes('Firefox') || document.title.includes('Zen')]"), ["luno", "luno", False])
 
+    def test_help_is_for_luno(self):
+        """Nothing of Mozilla's in the bookmarks or behind the help menu."""
+        found = self.js("""
+          const list = [], walk = n => { if (n.uri) list.push(n.uri); (n.children ?? []).forEach(walk); };
+          walk(await PlacesUtils.promiseBookmarksTree(""));
+          return list.filter(a => /mozilla|firefox/.test(a));""")
+        self.assertEqual(found, [])
+        for item, address in {"menu_openHelp": "https://github.com/pxdns/luno#readme", "feedbackPage": "https://github.com/pxdns/luno/issues"}.items():
+            with self.subTest(item):
+                went = self.js("""
+                  const real = window.openTrustedLinkIn;
+                  let to = null;
+                  window.openTrustedLinkIn = address => { to = address; };
+                  document.getElementById(args[0]).doCommand();
+                  window.openTrustedLinkIn = real;
+                  return to;""", item)
+                self.assertEqual(went, address)
+        shown = self.js("""
+          PanelUI.ensureReady?.();
+          const view = PanelMultiView.getViewNode(document, "PanelUI-helpView");
+          PanelUI._onHelpViewShow.call(view, { target: view });
+          const labels = [...view.querySelectorAll("toolbarbutton")].filter(b => !b.hidden).map(b => b.id);
+          return labels;""")
+        self.assertIn("appMenu_feedbackPage", shown)
+        self.assertNotIn("appMenu_helpSwitchDevice", shown)
+
     def test_addresses(self):
         for shown, real in {"luno://settings": "about:preferences", "luno://terminal": "about:terminal", "luno://extensions": "about:addons"}.items():
             with self.subTest(shown):

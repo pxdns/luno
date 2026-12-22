@@ -29,6 +29,9 @@ APP = {
         ("content=\"default-src 'none'; style-src chrome:; object-src 'none'\"", "content=\"default-src 'none'; style-src chrome:; img-src chrome:; object-src 'none'\""),
         ("  </head>\n", "    <link rel=\"stylesheet\" href=\"chrome://browser/content/luno/newtab.css\" />\n  </head>\n"),
     ],
+    "chrome/browser/content/browser/utilityOverlay.js": [
+        ('function openHelpLink(aHelpTopic) {\n', 'function openHelpLink(aHelpTopic) {\n  if (aHelpTopic == "firefox-help") {\n    openTrustedLinkIn("'+REPO+'#readme", "tab");\n    return;\n  }\n'),
+    ],
     # ---- names, links and services that belong to Zen ----
     "defaults/preferences/firefox-branding.js": [
         ("https://zen-browser.app/whatsnew?v=%VERSION%", ""),
@@ -362,6 +365,7 @@ APP = {
         ("      onlySvgIcons: true,\n", "      emojiAsSVG: true,\n"),
     ],
     C + "browser.xhtml": [
+        ('      <menuitem id="helpSwitchDevice"\n', '      <menuitem id="helpSwitchDevice" hidden="true"\n'),
         ('      <hbox id="PanelUI-zen-emojis-picker-list" />\n',
          '      <hbox id="PanelUI-zen-emojis-picker-list" />\n'
          '      <html:label id="luno-emoji-tint"><html:input type="checkbox"/><html:span>Tint in the colour of the Space</html:span></html:label>\n'),
@@ -752,6 +756,8 @@ pref("browser.contentblocking.report.monitor.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
 pref("browser.contentblocking.report.proxy.enabled", false);
 pref("signon.firefoxRelay.feature", "disabled");
+pref("identity.fxaccounts.toolbar.pxiToolbarEnabled", false);
+pref("app.feedback.baseURL", "https://github.com/pxdns/luno/issues");
 pref("browser.newtabpage.activity-stream.default.sites", "https://www.youtube.com/,https://www.wikipedia.org/,https://github.com/,https://www.reddit.com/");
 pref("zen.updates.show-update-notification", false);
 pref("zen.live-folders.github.skip-new-pr-ui-check", true);

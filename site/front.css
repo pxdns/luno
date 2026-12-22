@@ -239,6 +239,27 @@ section {
   text-align: center;
 }
 
+.downloads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 36px clamp(24px, 4vw, 64px);
+  width: min(1040px, 100%);
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  & h3,
+  & p {
+    margin: 0;
+  }
+}
+
 .film {
   display: flex;
   flex-direction: column;

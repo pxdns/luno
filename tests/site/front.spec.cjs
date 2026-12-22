@@ -89,7 +89,6 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
     for (const l of await q.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")))) {
       links++;
       const [file, id] = l.split("#");
-      if (/^https:/.test(l)) assert.ok(!/releases\/(latest|download)/.test(l), "no link to a release that does not exist");
       else {
         assert.ok(!file || fs.existsSync(path.join(root, file)), l);
         if (id) assert.match(fs.readFileSync(path.join(root, file || page), "utf8"), new RegExp(`id="${id}"`));
@@ -98,6 +97,14 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
     await q.close();
   }
   ok(`every link leads somewhere (${links})`);
+
+  // Each system's own files, by the names the release gives them.
+  const made = fs.readFileSync(path.join(root, "../.github/workflows/_package.yml"), "utf8").match(/(?<=name: )(linux|macos|windows)-\w+/g)
+    .flatMap((s) => ({ l: ["deb", "tar.xz"], m: ["dmg"], w: ["msi"] })[s[0]].map((kind) => `luno-${s}.${kind}`));
+  const latest = "https://github.com/pxdns/luno/releases/latest/download/";
+  const offered = await p.$$eval(".downloads a", (all) => all.map((a) => a.href));
+  assert.deepEqual(offered.map((a) => a.replace(latest, "")).sort(), made.sort());
+  ok(`every download is offered, by its real name (${offered.length})`);
 
   // The address the browser itself opens for its licences, privacy and terms.
   const edits = fs.readFileSync(path.join(root, "../fork/edits.py"), "utf8");
