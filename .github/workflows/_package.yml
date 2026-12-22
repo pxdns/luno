@@ -1,4 +1,4 @@
-# Reusable: builds, smoke-tests and packages luno for every supported target.
+# Reusable: builds luno for every system on that system, opens it there, and packs the downloads.
 # Called by build.yml (PRs/main), release.yml (tags) and nightly.yml.
 name: package
 on:
@@ -15,76 +15,96 @@ jobs:
   package:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: macos-arm64,  os: macos-15,         target: aarch64-apple-darwin,      smoke: true }
-          - { name: macos-x64,    os: macos-15,         target: x86_64-apple-darwin,       smoke: false } # cross-compiled on arm64 runner
-          - { name: windows-x64,  os: windows-2022,     target: x86_64-pc-windows-msvc,    smoke: true }
-          - { name: linux-x64,    os: ubuntu-24.04,     target: x86_64-unknown-linux-gnu,  smoke: true }
-          - { name: linux-arm64,  os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, smoke: true }
+          - { name: linux-x64, os: ubuntu-24.04 }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: macos-arm64, os: macos-15 }
+          - { name: macos-x64, os: macos-15-intel }
+          - { name: windows-x64, os: windows-2022 }
+          - { name: windows-arm64, os: windows-11-arm }
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Read pinned toolchain
         id: tc
-        shell: bash
         run: echo "channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.tc.outputs.channel }}
-          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
-          workspaces: |
-            .
-            desktop
-      - name: Desktop build libraries (Linux only)
+          workspaces: fork/launcher
+      - uses: actions/cache@v4
+        with:
+          path: fork/cache
+          key: fork-${{ matrix.name }}-${{ hashFiles('fork/upstream.json') }}
+      - run: python -m pip install --quiet pillow==13.0.0
+      - name: Build
+        run: python fork/build.py --platform ${{ matrix.name }}
+      - name: Pack (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
-      - name: Build (release, locked)
-        shell: bash
-        run: cargo build --locked --release --target ${{ matrix.target }} -p luno-app
-      - name: Build the native app (release, locked)
-        shell: bash
-        run: cargo build --locked --release --target ${{ matrix.target }} --manifest-path desktop/Cargo.toml
-      - name: Smoke test
-        if: matrix.smoke
-        shell: bash
-        run: |
-          exe=target/${{ matrix.target }}/release/luno
-          [ -f "$exe.exe" ] && exe="$exe.exe"
-          "$exe" version
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | "$exe" mcp --grant read | grep -q '"name":"luno"'
-      - name: Package + checksum
-        shell: bash
-        run: python3 scripts/package.py ${{ matrix.name }} ${{ matrix.target }}
-      - name: Verify DMG layout (macOS only)
+        run: python fork/package/make.py ${{ matrix.name }}
+      - name: Pack (Mac)
         if: runner.os == 'macOS'
-        shell: bash
         run: |
-          dmg=dist/luno-${{ matrix.name }}.dmg
-          test -f "$dmg"
-          hdiutil attach "$dmg" -mountpoint /Volumes/LunoCheck -nobrowse -quiet
-          test -x /Volumes/LunoCheck/Luno.app/Contents/MacOS/luno-launcher
-          test -x /Volumes/LunoCheck/Luno.app/Contents/MacOS/luno-desktop
-          test -L /Volumes/LunoCheck/Applications
-          [ "$(readlink /Volumes/LunoCheck/Applications)" = "/Applications" ]
-          hdiutil detach /Volumes/LunoCheck -quiet
-      - name: Build MSI (Windows only; untested until first CI run)
+          python -m pip install --quiet dmgbuild==2.0.0
+          python fork/package/make.py ${{ matrix.name }}
+      - name: Pack (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          PATH="$PATH:$USERPROFILE/.dotnet/tools" python fork/package/make.py ${{ matrix.name }}
+      # What follows uses the download itself, installed the way a person would.
+      - name: Install and open it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb ./dist/luno-${{ matrix.name }}.deb
+          xvfb-run -a -s "-screen 0 1440x900x24" python tests/fork/smoke.py /usr/bin/luno pictures
+      - name: Install and open it (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach dist/luno-${{ matrix.name }}.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
+          [ "$(readlink /Volumes/luno-check/Applications)" = /Applications ]
+          ditto /Volumes/luno-check/luno.app /Applications/luno.app
+          hdiutil detach /Volumes/luno-check -quiet
+          codesign --verify --deep --strict /Applications/luno.app
+          python tests/fork/smoke.py /Applications/luno.app/Contents/MacOS/luno pictures
+      - name: Install and open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          dotnet tool install --global wix --version 5.0.2
-          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)' | Select-Object -First 1).Matches.Groups[1].Value
-          wix build packaging/windows/luno.wxs -d Version=$v -d ExePath=target/${{ matrix.target }}/release/luno.exe -d DesktopPath=desktop/target/${{ matrix.target }}/release/luno-desktop.exe -d AssetsDir=$PWD/ui/assets -arch x64 -o dist/luno-windows-x64.msi
-          $h = (Get-FileHash dist/luno-windows-x64.msi -Algorithm SHA256).Hash.ToLower()
-          "$h  luno-windows-x64.msi" | Out-File -Encoding ascii dist/luno-windows-x64.msi.sha256
+          $p = Start-Process msiexec -ArgumentList '/i', "$PWD\dist\luno-${{ matrix.name }}.msi", '/qn', '/l*v', 'msi.log' -Wait -PassThru
+          if ($p.ExitCode) { Get-Content msi.log -Tail 60; exit $p.ExitCode }
+          foreach ($f in 'luno.exe', 'luno-bin.exe') {
+            $i = (Get-Item "$env:ProgramFiles\luno\$f").VersionInfo
+            "$f $($i.ProductName) $($i.FileVersion) $($i.CompanyName)"
+            if ($i.ProductName -ne 'luno') { exit 1 }
+          }
+          python tests/fork/smoke.py "$env:ProgramFiles\luno\luno.exe" pictures
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process msiexec -ArgumentList '/x', "$PWD\dist\luno-${{ matrix.name }}.msi", '/qn' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "uninstalling failed: $($p.ExitCode)"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: luno-${{ matrix.name }}
-          path: |
-            dist/luno-${{ matrix.name }}.*
+          path: dist/luno-${{ matrix.name }}.*
           if-no-files-found: error
+          compression-level: 0
           retention-days: ${{ inputs.retention-days }}

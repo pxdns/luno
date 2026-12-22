@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8cc4fb"/><stop offset="1" stop-color="#e4f2ff"/></linearGradient></defs>
+  <path fill="url(#s)" d="M0 0h640v400H0z"/>
+  <g fill="#f1f8ff"><circle cx="40" cy="340" r="62"/><circle cx="130" cy="352" r="50"/><circle cx="225" cy="336" r="64"/><circle cx="330" cy="356" r="52"/><circle cx="425" cy="338" r="62"/><circle cx="520" cy="352" r="50"/><circle cx="606" cy="334" r="66"/><path d="M0 345h640v55H0z"/></g>
+  <g fill="#fff"><circle cx="0" cy="392" r="52"/><circle cx="90" cy="404" r="58"/><circle cx="190" cy="398" r="46"/><circle cx="290" cy="408" r="60"/><circle cx="390" cy="400" r="48"/><circle cx="490" cy="408" r="60"/><circle cx="585" cy="400" r="52"/><circle cx="650" cy="392" r="42"/></g>
+  <text x="320" y="62" text-anchor="middle" font-family="Schibsted Grotesk, -apple-system, Helvetica, sans-serif" font-weight="600" font-size="24" letter-spacing="-.4" fill="#0d1b3e">Drag luno into Applications</text>
+  <path d="M276 190h82m-20-20 20 20-20 20" fill="none" stroke="#0d1b3e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

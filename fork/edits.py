@@ -567,6 +567,7 @@ GRE = {
 }
 
 # API keys are issued to Zen. Patterns, because the values change.
+# The Windows release leaves the unused ones out.
 KEYS = ["MOZ_GOOGLE_LOCATION_SERVICE_API_KEY", "MOZ_GOOGLE_CALENDAR_API_KEY",
         "MOZ_GOOGLE_SAFEBROWSING_API_KEY", "MOZ_MOZILLA_API_KEY"]
 
@@ -627,10 +628,16 @@ pref("browser.ml.chat.enabled", false);
 BINARY = [
     (b"https://zen-browser.app/about/", b"https://github.com/pxdns/luno", b"\0"),
     (b"Maybe try to reinstall Zen?", b"Please reinstall luno.", b" "),
-    (b"Running Zen as root", b"Running it as root", b" "),
+    (b"Running Zen as root", b"Running it as root", b" "),  # not in the Windows program
 ]
 
 # Not needed at run time, or belongs to a service luno does not use.
 REMOVE = ["updater", "updater.exe", "updater.ini", "updater.app", "update-settings.ini", "icons/updater.png", "pingsender",
           "pingsender.exe", "precomplete", "removed-files", "libonnxruntime.so", "libonnxruntime.dylib", "libmozinference.so", "libmozinference.dylib", "mozinference.dll",
-          "onnxruntime.dll", "application.ini"]
+          "onnxruntime.dll", "application.ini",
+          # Windows: Mozilla's own installer, update service and background tasks.
+          "maintenanceservice.exe", "maintenanceservice_installer.exe", "default-browser-agent.exe", "uninstall",
+          "private_browsing.exe", "firefox.VisualElementsManifest.xml", "private_browsing.VisualElementsManifest.xml",
+          "browser/VisualElements",
+          # macOS: the same, and Zen's own signing profile.
+          "../Library", "../embedded.provisionprofile", "../_CodeSignature", "Assets.car"]

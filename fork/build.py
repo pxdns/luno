@@ -4,10 +4,14 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Builds luno from a published Zen Browser release.
 
-usage: fork/build.py [--platform linux-x64] [--cache DIR] [--out DIR]
+usage: fork/build.py [--platform NAME] [--cache DIR] [--out DIR]
+
+NAME is linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64 or windows-arm64. The launcher is
+compiled for it, so build each on its own system (either Mac can build both Mac versions).
 
 Downloads the pinned release and uBlock Origin, checks both against the checksums in
-upstream.json, applies edits.py and overlay/, and writes a ready-to-run folder to OUT/luno.
+upstream.json, applies edits.py and overlay/, and writes a ready-to-run folder to OUT/luno
+(OUT/luno.app on a Mac).
 """
 import argparse
 import concurrent.futures
@@ -15,11 +19,15 @@ import hashlib
 import io
 import json
 import os
+import platform
+import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -163,7 +171,7 @@ def change_app(files):
     icons = "chrome/browser/skin/classic/browser/zen-icons/"
     for group, target in (("interface", icons), ("spaces", icons + "selectable/")):
         for name in os.listdir(os.path.join(HERE, "icons", group)):
-            if target + name not in files:
+            if target + name not in files and name not in ("boost-hollow.svg", "clipboard.svg"):  # only on a Mac
                 sys.exit(f"{target}{name}: Zen no longer has this icon")
         put_folder(files, os.path.join(HERE, "icons", group), target)
     known = {f"{icons}{g}{n}" for g, d in (("", "interface"), ("selectable/", "spaces"))
@@ -192,8 +200,8 @@ def change_engine(files):
     constants = files["modules/AppConstants.sys.mjs"].decode()
     for key in edits.KEYS:
         constants, n = re.subn(rf'({key}:\s*)"[^"]*"', rf'\1"no-{key.lower().replace("_", "-")}"', constants)
-        if n != 1:
-            sys.exit(f"AppConstants.sys.mjs: {key} not found")
+        if n != 1 and f"{key}:" in constants:
+            sys.exit(f"AppConstants.sys.mjs: {key} was not removed")
     files["modules/AppConstants.sys.mjs"] = constants.encode()
 
 
@@ -226,7 +234,7 @@ def patch_binary(path):
     with open(path, "rb") as f:
         body = f.read()
     for old, new, pad in edits.BINARY:
-        if body.count(old) < 1:
+        if old not in body and not (path.endswith(".dll") and old.endswith(b"as root")):
             sys.exit(f"{path}: {old!r} not found")
         body = body.replace(old, new + pad * (len(old) - len(new)))
     with open(path, "wb") as f:
@@ -255,13 +263,101 @@ EnableProfileMigrator=1
 """
 
 
-def launcher():
+RUST = {"macos-arm64": "aarch64-apple-darwin", "macos-x64": "x86_64-apple-darwin"}
+
+
+def launcher(name):
     folder = os.path.join(HERE, "launcher")
-    subprocess.run(["cargo", "build", "--locked", "--release"], cwd=folder, check=True)
-    return os.path.join(folder, "target", "release", "luno.exe" if os.name == "nt" else "luno")
+    target = ["--target", RUST[name]] if name in RUST else []
+    subprocess.run(["cargo", "build", "--locked", "--release", *target], cwd=folder, check=True)
+    return os.path.join(folder, "target", *target[1:], "release", "luno.exe" if os.name == "nt" else "luno")
 
 
-def change(resources, binaries, engine, library, ublock):
+def thin(path, cpu):
+    """Keeps one processor's half of a Mac program that holds two."""
+    with open(path, "rb") as f:
+        body = f.read()
+    if body[:4] != b"\xca\xfe\xba\xbe":
+        return
+    for i in range(struct.unpack(">I", body[4:8])[0]):
+        kind, _, offset, size, _ = struct.unpack(">5I", body[8 + i * 20 : 28 + i * 20])
+        if kind == cpu:
+            with open(path, "wb") as f:
+                f.write(body[offset : offset + size])
+            return
+    sys.exit(f"{path}: has no part for this processor")
+
+
+def info_plist(path):
+    with open(path, "rb") as f:
+        info = plistlib.load(f)
+    for key in ("SMPrivilegedExecutables", "CFBundleIconName"):
+        del info[key]
+    info.update(CFBundleExecutable="luno", CFBundleIdentifier="io.github.pxdns.luno", CFBundleName="luno",
+                CFBundleGetInfoString=f"luno {VERSION}", CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION,
+                CFBundleIconFile="luno.icns")
+    for kind in info["CFBundleDocumentTypes"]:
+        kind["CFBundleTypeIconFile"] = "luno.icns"
+    for kind in info["CFBundleURLTypes"]:
+        kind.pop("CFBundleURLIconFile", None)
+    info = {k: re.sub(r"\bZen\b", "luno", v) if isinstance(v, str) else v for k, v in info.items()}
+    with open(path, "wb") as f:
+        plistlib.dump(info, f)
+
+
+def unpack_mac(archive, target, name):
+    """The app from Zen's disk image, for one processor."""
+    with tempfile.TemporaryDirectory() as folder:
+        if sys.platform == "darwin":
+            subprocess.run(["hdiutil", "attach", archive, "-mountpoint", folder, "-nobrowse", "-readonly", "-quiet"], check=True)
+            try:
+                shutil.copytree(os.path.join(folder, "Zen.app"), target, symlinks=True)
+            finally:
+                subprocess.run(["hdiutil", "detach", folder, "-force", "-quiet"], check=False)
+        else:  # good enough to look at the result; 7z objects to the image's link to /Applications
+            subprocess.run(["7z", "x", "-y", "-o" + folder, archive], stdout=subprocess.DEVNULL, check=False)
+            shutil.copytree(os.path.join(folder, "Zen", "Zen.app"), target, symlinks=True)
+    cpu = {"macos-arm64": 0x0100000C, "macos-x64": 0x01000007}[name]
+    for folder, _, names in os.walk(target):
+        for file in names:
+            path = os.path.join(folder, file)
+            if not os.path.islink(path):
+                thin(path, cpu)
+
+
+def finish_mac(app):
+    contents = os.path.join(app, "Contents")
+    resources = os.path.join(contents, "Resources")
+    info_plist(os.path.join(contents, "Info.plist"))
+    for name in ("firefox.icns", "document.icns"):
+        os.remove(os.path.join(resources, name))
+    shutil.copy(os.path.join(HERE, "brand", "luno.icns"), resources)
+    with open(os.path.join(resources, "en.lproj", "InfoPlist.strings"), "w", encoding="utf-16") as f:
+        f.write('CFBundleName = "luno";\n')
+    programs = os.path.join(contents, "MacOS")
+    for helper in ("gpu-helper", "media-plugin-helper", "plugin-container"):
+        path = os.path.join(programs, helper + ".app", "Contents", "Info.plist")
+        with open(path, "rb") as f:
+            info = plistlib.load(f)
+        # The engine looks for the program inside by its old name, so only the shown name changes.
+        info["CFBundleName"] = info["CFBundleDisplayName"] = "luno " + helper.replace("-", " ")
+        with open(path, "wb") as f:
+            plistlib.dump(info, f)
+    if sys.platform == "darwin":
+        # Changed programs need a new signature to run at all on Apple silicon. "-" is a signature
+        # without a name: a Mac still warns about a downloaded copy until luno has an Apple certificate.
+        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+
+
+def finish_windows(target):
+    if os.name == "nt":
+        import windows
+        for name in ("luno.exe", "luno-bin.exe", "plugin-container.exe", "nmhproxy.exe", "notification-helper.exe"):
+            windows.brand(os.path.join(target, name), os.path.join(HERE, "brand", "luno.ico"), VERSION)
+
+
+def change(resources, binaries, engine, library, ublock, name):
     """Applies every change to an unpacked release. The two folders differ only on macOS."""
     ini = os.path.join(resources, "application.ini")
     with open(ini) as f:
@@ -271,9 +367,9 @@ def change(resources, binaries, engine, library, ublock):
                 pool.submit(omni, os.path.join(resources, "omni.ja"), change_engine)]
         for job in jobs:
             job.result()
-    for name in edits.REMOVE:
+    for unwanted in edits.REMOVE:
         for folder in {resources, binaries}:
-            path = os.path.join(folder, *name.split("/"))
+            path = os.path.join(folder, *unwanted.split("/"))
             if os.path.isdir(path):
                 shutil.rmtree(path)
             elif os.path.exists(path):
@@ -282,31 +378,36 @@ def change(resources, binaries, engine, library, ublock):
         f.write(application_ini(original))
     patch_binary(os.path.join(binaries, library))
     os.replace(os.path.join(binaries, engine), os.path.join(binaries, "luno-bin" + os.path.splitext(engine)[1]))
-    mine = launcher()
+    mine = launcher(name)
     shutil.copy(mine, os.path.join(binaries, os.path.basename(mine)))
     extensions = os.path.join(resources, "distribution", "extensions")
     os.makedirs(extensions)
     shutil.copyfile(ublock, os.path.join(extensions, "uBlock0@raymondhill.net.xpi"))
     icons = os.path.join(resources, "browser", "chrome", "icons", "default")
     if os.path.isdir(icons):
-        for name in os.listdir(icons):
-            size = re.search(r"\d+", name)[0]
-            shutil.copyfile(os.path.join(HERE, "brand", "app", f"icon{size}.png"), os.path.join(icons, name))
+        for icon in os.listdir(icons):
+            size = re.search(r"\d+", icon)[0]
+            shutil.copyfile(os.path.join(HERE, "brand", "app", f"icon{size}.png"), os.path.join(icons, icon))
     legal = os.path.join(resources, "legal")
     shutil.copytree(os.path.join(HERE, "licenses"), legal)
     shutil.copy(os.path.join(HERE, "NOTICE.md"), legal)
 
 
+def this_platform():
+    cpu = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+    return {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux") + "-" + cpu
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--platform", default="linux-x64", choices=sorted(ZEN["files"]))
+    parser.add_argument("--platform", default=this_platform(), choices=sorted(ZEN["files"]))
     parser.add_argument("--cache", default=os.path.join(HERE, "cache"))
     parser.add_argument("--out", default=os.path.join(HERE, "out"))
     args = parser.parse_args()
     name, sha256 = ZEN["files"][args.platform]
     archive = fetch(ZEN["base"] + name, sha256, args.cache)
     ublock = fetch(UBLOCK["url"], UBLOCK["sha256"], args.cache)
-    target = os.path.join(args.out, "luno")
+    target = os.path.join(args.out, "luno.app" if args.platform.startswith("macos") else "luno")
     shutil.rmtree(target, ignore_errors=True)
     os.makedirs(args.out, exist_ok=True)
     if args.platform.startswith("linux"):
@@ -314,7 +415,18 @@ def main():
             t.extractall(args.out, filter="data")
         os.replace(os.path.join(args.out, "zen"), target)
         os.remove(os.path.join(target, "zen"))  # the same program as zen-bin
-        change(target, target, "zen-bin", "libxul.so", ublock)
+        change(target, target, "zen-bin", "libxul.so", ublock, args.platform)
+    elif args.platform.startswith("macos"):
+        unpack_mac(archive, target, args.platform)
+        contents = os.path.join(target, "Contents")
+        change(os.path.join(contents, "Resources"), os.path.join(contents, "MacOS"), "zen", "XUL", ublock, args.platform)
+        finish_mac(target)
+    else:
+        with tempfile.TemporaryDirectory(dir=args.out) as folder:
+            subprocess.run(["7z", "x", "-y", "-o" + folder, archive], stdout=subprocess.DEVNULL, check=True)
+            os.replace(os.path.join(folder, "core"), target)
+        change(target, target, "zen.exe", "xul.dll", ublock, args.platform)
+        finish_windows(target)
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(target) for f in fs)
     print(f"built {target}: {size / 1e6:.0f} MB")
 

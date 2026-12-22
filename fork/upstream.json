@@ -6,7 +6,12 @@
     "commit": "74e8945911ee5bbbda32d31e25c6ca128751d024",
     "base": "https://github.com/zen-browser/desktop/releases/download/1.27.1b/",
     "files": {
-      "linux-x64": ["zen.linux-x86_64.tar.xz", "5191e6107b8bd476addcc1e0997a35f4eb9092a106761578c32f75b9f58a25a9"]
+      "linux-x64": ["zen.linux-x86_64.tar.xz", "5191e6107b8bd476addcc1e0997a35f4eb9092a106761578c32f75b9f58a25a9"],
+      "linux-arm64": ["zen.linux-aarch64.tar.xz", "59dff27c93866288beced9a6eaa8d54acc6ec7729db13f4dfbdd1777f98686b7"],
+      "macos-arm64": ["zen.macos-universal.dmg", "b8fe12337a940662ce647684bb012dc11fcac5b2643163ded81d393ae9e47cdd"],
+      "macos-x64": ["zen.macos-universal.dmg", "b8fe12337a940662ce647684bb012dc11fcac5b2643163ded81d393ae9e47cdd"],
+      "windows-x64": ["zen.installer.exe", "fd6c2a5143868c7600bd6903f1d08c79932c03cb0fad624472586c1d7f0db37e"],
+      "windows-arm64": ["zen.installer-arm64.exe", "3c6656306a8405decdfbd407b94d86fa534f6ae1922702cccfd3405d17f6a6c8"]
     }
   },
   "ublock": {

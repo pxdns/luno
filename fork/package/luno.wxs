@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- luno's Windows installer, for WiX 5. fork/package/make.py builds it. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="luno" Manufacturer="luno contributors" Version="$(var.Version)" UpgradeCode="6B1C7E52-3D0A-4C57-9F4B-1A2E8D5C7F10" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of luno is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="luno.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="luno.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://thebrowserluno.vercel.app" />
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="luno" />
+    </StandardDirectory>
+    <Feature Id="Main" Title="luno">
+      <Files Directory="INSTALLFOLDER" Include="$(var.Folder)\**">
+        <Exclude Files="$(var.Folder)\luno.exe" />
+      </Files>
+      <Component Id="Launcher" Directory="INSTALLFOLDER">
+        <File Id="LunoExe" Source="$(var.Folder)\luno.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="luno" Icon="luno.ico" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+          <Shortcut Id="Desktop" Directory="DesktopFolder" Name="luno" Icon="luno.ico" WorkingDirectory="INSTALLFOLDER" Advertise="yes" />
+        </File>
+        <!-- Lists luno in Windows' own "Default apps"; choosing it stays with the person. -->
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Clients\StartMenuInternet\luno">
+          <RegistryValue Value="luno" />
+          <RegistryValue Key="DefaultIcon" Value="[#LunoExe],0" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#LunoExe]&quot;" />
+          <RegistryKey Key="Capabilities">
+            <RegistryValue Name="ApplicationName" Value="luno" />
+            <RegistryValue Name="ApplicationDescription" Value="The calm browser" />
+            <RegistryValue Name="ApplicationIcon" Value="[#LunoExe],0" />
+            <RegistryValue Key="StartMenu" Name="StartMenuInternet" Value="luno" />
+            <RegistryValue Key="URLAssociations" Name="http" Value="lunoURL" />
+            <RegistryValue Key="URLAssociations" Name="https" Value="lunoURL" />
+            <RegistryValue Key="FileAssociations" Name=".htm" Value="lunoHTML" />
+            <RegistryValue Key="FileAssociations" Name=".html" Value="lunoHTML" />
+            <RegistryValue Key="FileAssociations" Name=".xhtml" Value="lunoHTML" />
+            <RegistryValue Key="FileAssociations" Name=".svg" Value="lunoHTML" />
+            <RegistryValue Key="FileAssociations" Name=".pdf" Value="lunoHTML" />
+          </RegistryKey>
+        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\RegisteredApplications" Name="luno" Value="Software\Clients\StartMenuInternet\luno\Capabilities" />
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\lunoURL">
+          <RegistryValue Value="luno address" />
+          <RegistryValue Name="URL Protocol" Value="" />
+          <RegistryValue Key="DefaultIcon" Value="[#LunoExe],0" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#LunoExe]&quot; -osint -url &quot;%1&quot;" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\lunoHTML">
+          <RegistryValue Value="luno document" />
+          <RegistryValue Key="DefaultIcon" Value="[#LunoExe],0" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#LunoExe]&quot; -osint -url &quot;%1&quot;" />
+        </RegistryKey>
+      </Component>
+    </Feature>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+  </Package>
+</Wix>
