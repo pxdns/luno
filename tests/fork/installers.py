@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Runs the website's install.sh and fix/fix.sh, and the installers' own questions, answering at a terminal as a person would.
 
-usage: tests/fork/installers.py dist PICTURES, or disk FILE.dmg on a Mac before anything has opened that file     (a machine of its own only: it installs luno and removes it again)
+usage: tests/fork/installers.py dist PICTURES, or disk FILE.dmg PICTURES on a Mac     (a machine of its own only: it installs luno and removes it again)
 """
 import functools
 import glob
 import http.server
 import os
+import plistlib
 import pty
 import re
 import select
@@ -57,13 +58,17 @@ def starts(program):
     return "luno" in subprocess.run([program, "--version"], capture_output=True, text=True, timeout=60).stdout
 
 
-def disk(dmg):
-    """A Mac asks for a disk's terms until someone agrees, and then remembers it: so this comes before anything opens the disk."""
-    place = tempfile.mkdtemp() + "/disk"
-    for answer, opens in (("N", False), ("Y", True)):
-        _, shown = person(["hdiutil", "attach", dmg, "-nobrowse", "-mountpoint", place], [("Y/N", answer)], {"PAGER": "cat"})
-        check("No warranty" in shown and os.path.ismount(place) == opens, f"the disk asks for the terms first, and {'opens after Agree' if opens else 'stays shut after Disagree'}", shown)
-    subprocess.run(["hdiutil", "detach", place, "-quiet"], check=True)
+def disk(dmg, pictures):
+    """The terms are in the disk, and opening it as a person does shows them. (hdiutil in a terminal opens it without asking.)"""
+    info = subprocess.run(["hdiutil", "imageinfo", dmg], capture_output=True, text=True).stdout
+    terms = plistlib.loads(subprocess.run(["hdiutil", "udifderez", "-xml", dmg], capture_output=True, check=True).stdout)
+    check("Software License Agreement: true" in info and b"No warranty" in terms["RTF "][0]["Data"], "the disk carries the terms", info)
+    before = os.listdir("/Volumes")
+    subprocess.run(["open", dmg], check=True)
+    time.sleep(15)
+    os.makedirs(pictures, exist_ok=True)
+    subprocess.run(["screencapture", "-x", os.path.join(pictures, "terms.png")])
+    check(os.listdir("/Volumes") == before, "opened from the Finder, it stays shut until someone agrees")
 
 
 def main(dist, pictures):
@@ -161,6 +166,6 @@ def main(dist, pictures):
 
 if __name__ == "__main__":
     if sys.argv[1] == "disk":
-        disk(sys.argv[2])
+        disk(*sys.argv[2:4])
     else:
         main(*sys.argv[1:3])

@@ -12,6 +12,7 @@ jobs:
           pip install -q dmgbuild==2.0.0 pillow==13.0.0
           mkdir -p fork/out/luno.app/Contents/MacOS; cp /bin/echo fork/out/luno.app/Contents/MacOS/luno
           python fork/package/make.py macos-x64
-          python tests/fork/installers.py disk dist/luno-macos-x64.dmg
+          python tests/fork/installers.py disk dist/luno-macos-x64.dmg pictures
           printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-macos-x64.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
           ls /Volumes/luno-check; hdiutil detach /Volumes/luno-check -quiet
+      - { uses: actions/upload-artifact@v4, if: always(), with: { name: shots-mac, path: pictures } }
