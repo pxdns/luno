@@ -414,6 +414,55 @@ panel {
   }
 }
 
+/* ---- AI control ---- */
+#luno-ai-pill {
+  position: absolute;
+  z-index: 5;
+  bottom: 18px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 40px);
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  color: #fff;
+  background: #14264d;
+  box-shadow: 0 6px 24px rgb(9 20 48 / 0.35);
+  font-size: 13px;
+
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & button {
+    flex: none;
+    border: none;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font: inherit;
+    font-weight: 500;
+    color: inherit;
+    background: rgb(255 255 255 / 0.16);
+
+    &:hover {
+      background: rgb(255 255 255 / 0.26);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+    }
+  }
+}
+
+.tabbrowser-tab[luno-ai] .tab-background {
+  outline: 2px solid #4a95ee !important;
+  outline-offset: -2px;
+}
+
 /* ---- The tour ---- */
 #luno-tour {
   position: fixed;

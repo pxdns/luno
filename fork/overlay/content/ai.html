@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; img-src chrome: data:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <title>AI control</title>
+  <link rel="icon" href="chrome://browser/skin/zen-icons/extension.svg">
+  <link rel="stylesheet" href="chrome://browser/content/luno/lists.css">
+  <script type="module" src="chrome://browser/content/luno/ai.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>AI control</h1>
+    <button type="button" id="switch" role="switch">Turn on</button>
+  </header>
+  <p>An assistant on this computer can use luno for you: look at pages, open them, click and type. It works with any app that speaks MCP, the Model Context Protocol. luno asks you first, every time one connects.</p>
+  <p>It never reaches private windows, locked Spaces, luno's own pages, your saved passwords or your files. It cannot fill in a password.</p>
+  <p id="say" role="status"></p>
+  <section id="on" hidden>
+    <h2>Connect an assistant</h2>
+    <p>Put this in its MCP settings. Keep luno open while you use it.</p>
+    <pre id="settings" tabindex="0"></pre>
+    <button type="button" id="copy">Copy</button>
+    <h2>Connected now</h2>
+    <ul id="list"></ul>
+    <p id="empty">Nothing is connected.</p>
+    <h2>What it did</h2>
+    <p>Since luno opened. What it typed is not kept.</p>
+    <ol id="log" reversed></ol>
+  </section>
+</body>
+</html>

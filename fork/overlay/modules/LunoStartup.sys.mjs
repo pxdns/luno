@@ -4,6 +4,7 @@
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  LunoAgent: "resource:///modules/LunoAgent.sys.mjs",
   LunoChromeExtensions: "resource:///modules/LunoChromeExtensions.sys.mjs",
   LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
   LunoIsland: "resource:///modules/LunoIsland.sys.mjs",
@@ -23,6 +24,7 @@ const PAGES = {
   clipboard: { file: "clipboard.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a05}" },
   spaces: { file: "spaces.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a06}" },
   downloads: { file: "downloads.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a07}" },
+  ai: { file: "ai.html", id: "{5b1f7f0e-3d0c-4f0e-9a55-6a1f1c7d1a08}" },
 };
 
 /** Without URI_SAFE_FOR_UNTRUSTED_CONTENT, websites cannot open or link to these. */
@@ -68,6 +70,7 @@ export const LunoStartup = {
     this.decorate(window);
     lazy.LunoLook.start().catch(console.error);
     lazy.LunoDownloads.start().catch(console.error);
+    lazy.LunoAgent.start().catch(console.error);
     lazy.LunoTour.offer(window);
     lazy.LunoChromeExtensions.watch(window);
     lazy.LunoUpdate.checkInBackground(window);

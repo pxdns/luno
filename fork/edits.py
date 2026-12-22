@@ -316,7 +316,7 @@ APP = {
          '  <menuitem label="Take a Break" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'
          '  <menuitem label="Clipboard History" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'),
         ('  <command id="cmd_zenCopyCurrentURL" />\n',
-         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n'),
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n  <command id="cmd_lunoAI" />\n'),
         ('  <menuitem id="context_zenDeleteWorkspace" ',
          '  <menuitem label="Save a Copy" command="cmd_lunoSaveSpace"/>\n  <menuitem label="Archive" command="cmd_lunoArchiveSpace"/>\n'
          '  <menuitem label="Saved Spaces" command="cmd_lunoSavedSpaces"/>\n  <menuitem id="context_zenDeleteWorkspace" '),
@@ -338,6 +338,8 @@ APP = {
          '      ChromeUtils.importESModule("resource:///modules/LunoTour.sys.mjs").LunoTour.start(window),\n'
          "    cmd_lunoSavedSpaces: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "spaces"),\n'
+         "    cmd_lunoAI: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "ai"),\n'
          "    cmd_lunoDownloads: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "downloads"),\n'
          "    cmd_lunoSaveSpace: () => gZenWorkspaces.lunoKeep(false),\n"
@@ -380,6 +382,11 @@ APP = {
     l10nId: "luno-action-downloads",
     command: "cmd_lunoDownloads",
     icon: "chrome://browser/skin/zen-icons/downloads.svg",
+  },
+  {
+    l10nId: "luno-action-ai",
+    command: "cmd_lunoAI",
+    icon: "chrome://browser/skin/zen-icons/extension.svg",
   },
   {
     l10nId: "luno-action-tour",
@@ -590,6 +597,7 @@ pref("zen.theme.border-radius", 16);
 // What is playing, at the top of the screen.
 pref("luno.island.enabled", true);
 pref("luno.downloads.by-space", false);
+pref("luno.ai.enabled", false);
 // Clipboard history: luno://clipboard.
 pref("luno.clipboard.enabled", false);
 pref("luno.newtab.blur", 6);

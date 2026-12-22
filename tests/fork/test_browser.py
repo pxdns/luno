@@ -3,13 +3,16 @@
     python3 -m unittest discover -s tests/fork        (pip package: cryptography)
 """
 import base64
+import contextlib
 import hashlib
 import http.server
 import io
 import json
 import math
 import os
+import re
 import shutil
+import socket
 import sqlite3
 import struct
 import subprocess
@@ -42,6 +45,48 @@ def tone(seconds=20, rate=8000, pitch=440):
 
 
 TONE = tone()
+SHOP = b"""<!doctype html><title>Quiet shop</title><h1>Quiet shop</h1><p>Tea for calm evenings.</p>
+<a href="/">Home</a> <span hidden>not shown</span>
+<form action="/shop" onsubmit="event.preventDefault(); done.textContent = 'Sent: ' + who.value + ', ' + size.value + ', ' + gift.checked">
+<label>Your name <input id="who" name="who"></label><label>Password <input type="password" id="secret" value="hunter2"></label>
+<label>Size <select id="size"><option value="s">Small</option><option value="l">Large</option></select></label>
+<label><input type="checkbox" id="gift"> A gift</label><button>Order</button></form><p id="done"></p>
+<button id="menu">Menu</button><div id="host"></div><iframe src="http://pictures.test:%d/frame"></iframe>
+<div style="position:relative"><button id="under">Under</button><div style="position:absolute;inset:0;background:#fff">Cover</div></div>
+<script>menu.addEventListener('pointerdown', e => { if (e.isTrusted) menu.textContent = 'Menu is open' });
+const root = host.attachShadow({ mode: 'closed' }); root.innerHTML = '<button>Inside</button>'; root.firstChild.onclick = e => { e.target.textContent = 'Pressed inside' };
+</script>"""
+
+
+class Assistant:
+    """An assistant's app: starts `luno --mcp` and speaks MCP over its pipes."""
+
+    def __init__(self, arguments):
+        self.process = subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.last = 0
+
+    def ask(self, method, params=None):
+        self.last += 1
+        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.last, "method": method, "params": params or {}}) + "\n")
+        self.process.stdin.flush()
+        return self.last
+
+    def hear(self, number):
+        answer = json.loads(self.process.stdout.readline())
+        assert answer["id"] == number, answer
+        return answer.get("result", answer.get("error"))
+
+    def tool(self, name, /, **arguments):
+        got = self.hear(self.ask("tools/call", {"name": "browser_" + name, "arguments": arguments}))
+        return got["isError"], got["content"][0].get("text", got["content"][0])
+
+    def close(self):
+        with contextlib.suppress(BrokenPipeError):  # luno may have ended it already
+            self.process.stdin.close()
+        self.process.wait(10)
+        self.process.stdout.close()
+        self.process.stderr.close()
+
 with open(os.path.join(ROOT, "tests", "shell", "ArchivoBlack-Regular.ttf"), "rb") as f:
     FONT = f.read()
 
@@ -62,7 +107,7 @@ class Site(http.server.BaseHTTPRequestHandler):
                 return
             face = "/* {} */\n@font-face {{ font-family: 'Quiet Sans'; font-style: normal; font-weight: {}; src: url(http://news.test:{}/{}.ttf) format('truetype'); }}\n"
             page = "".join(face.format(subset, weight, port, subset) for weight in (400, 700) for subset in ("cyrillic", "latin")).encode()
-        body, kind = {"/latin.ttf": (FONT, "font/ttf"), "/cyrillic.ttf": (b"wrong", "font/ttf"), self.path if self.path.startswith("/css2?") else None: (page, "text/css"), "/": (page, "text/html"), "/radio": (RADIO, "text/html"), "/tone.wav": (TONE, "audio/wav")}.get(self.path, (PIXEL, "image/gif"))
+        body, kind = {"/latin.ttf": (FONT, "font/ttf"), "/cyrillic.ttf": (b"wrong", "font/ttf"), self.path if self.path.startswith("/css2?") else None: (page, "text/css"), "/shop": (SHOP % self.server.server_port, "text/html"), "/frame": (b"<title>Frame</title><button onclick=\"textContent='Pressed'\">Framed</button>", "text/html"), "/": (page, "text/html"), "/radio": (RADIO, "text/html"), "/tone.wav": (TONE, "audio/wav")}.get(self.path, (PIXEL, "image/gif"))
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -562,6 +607,120 @@ class Luno(unittest.TestCase):
             self.js("Services.obs.notifyObservers(null, 'browser:purge-session-history')")
             self.assertEqual(self.js(downloads + "return L.list(window)"), [])
             self.js("for (const p of ['browser.download.folderList', 'browser.download.dir', 'luno.downloads.by-space']) Services.prefs.clearUserPref(p); gBrowser.removeCurrentTab(); await gZenWorkspaces.removeWorkspace(gZenWorkspaces.getWorkspaces().find(s => s.name == 'Trip: two').uuid)")
+
+    def assistant(self, answer, checked=True):
+        """Connects one, and answers luno's question with a button: 0 act, 1 refuse, 2 look."""
+        self.js("""window.testAsked = null;
+          Services.obs.addObserver(function answer(subject) {
+            Services.obs.removeObserver(answer, "common-dialog-loaded");
+            const d = subject.document;
+            subject.setTimeout(() => {
+              window.testAsked = d.getElementById("infoBody").textContent;
+              if (d.getElementById("checkbox").checked != args[1]) d.getElementById("checkbox").click();
+              d.querySelector("dialog").getButton(["accept", "cancel", "extra1"][args[0]]).click();
+            }, 0);
+          }, "common-dialog-loaded");""", answer, checked)
+        one = Assistant(self.js("const how = ChromeUtils.importESModule('resource:///modules/LunoAgent.sys.mjs').LunoAgent.command; return [how.command, ...how.args]"))
+        self.addCleanup(one.close)
+        hello = one.hear(one.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "Test assistant"}}))
+        self.assertEqual((hello["serverInfo"]["name"], hello["protocolVersion"]), ("luno", "2025-06-18"))
+        time.sleep(1.5)  # Marionette closes any prompt that it notices
+        self.assertIn("Test assistant", self.until("return window.testAsked"))
+        return one
+
+    def test_ai_control(self):
+        ai = 'const { LunoAgent: L } = ChromeUtils.importESModule("resource:///modules/LunoAgent.sys.mjs"); '
+        file = self.js(ai + "return L.command.args[1]")
+        self.assertFalse(os.path.exists(file))  # off by default
+        off = subprocess.run([self.js(ai + "return L.command.command"), "--mcp", file], input="", capture_output=True, text=True, timeout=10)
+        self.assertEqual(off.returncode, 1)
+        self.assertIn("AI control is off", off.stderr)
+
+        self.js("document.getElementById('cmd_lunoAI').doCommand()")
+        page = "const d = gBrowser.selectedBrowser.contentDocument; "
+        self.assertTrue(self.until("return gURLBar.value == 'luno://ai' && !!gBrowser.selectedBrowser.contentDocument.getElementById('settings')?.textContent"))
+        self.js(page + "d.getElementById('switch').click()")
+        self.assertTrue(self.until("return IOUtils.exists(args[0])", file))
+        self.assertEqual(os.stat(file).st_mode & 0o777, 0o600)
+        with open(file) as f:
+            port, key = f.read().split()
+        with socket.create_connection(("127.0.0.1", int(port)), 5) as web:  # as a web page would
+            web.sendall(b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            self.assertEqual(web.recv(100), b"")
+
+        url = f"http://news.test:{self.server.server_port}/shop"
+        self.js("await gZenWorkspaces.createAndSaveWorkspace('Other', undefined, true)")
+        self.open(url)
+        one = self.assistant(0)
+        tools = one.hear(one.ask("tools/list"))["tools"]
+        self.assertIn("browser_click", [t["name"] for t in tools])
+        bad, tabs = one.tool("list_tabs")
+        tabs = json.loads(tabs)
+        self.assertEqual([t["url"] for t in tabs], [url])  # not luno's own page
+        tab = tabs[0]["tab"]
+
+        def see():
+            bad, tree = one.tool("get_accessibility_tree", tab=tab)
+            self.assertFalse(bad, tree)
+            return tree
+
+        def handle(line):
+            return re.search(re.escape(line) + r".*?\[(\w+)\]", see())[1]
+
+        tree = see()
+        for wanted in ('heading 1 "Quiet shop"', "Tea for calm evenings.", 'link "Home"', 'combobox "Size"', 'button "Inside"', 'button "Framed"'):
+            self.assertIn(wanted, tree)
+        self.assertNotIn("not shown", tree)
+        self.assertNotIn("hunter2", tree)
+        for tool, line, more in (("type", 'textbox "Your name"', {"text": "Ada"}), ("select", 'combobox "Size"', {"value": "Large"}), ("click", 'checkbox "A gift"', {}), ("click", 'button "Menu"', {}), ("click", 'button "Inside"', {}), ("click", 'button "Framed"', {}), ("click", 'button "Order"', {})):
+            bad, said = one.tool(tool, tab=tab, element=handle(line), **more)
+            self.assertFalse(bad, (line, said))
+        tree = see()
+        for wanted in ("Sent: Ada, l, true", 'button "Menu is open"', 'button "Pressed inside"', 'button "Pressed"'):
+            self.assertIn(wanted, tree)
+        self.assertFalse(one.tool("type", tab=tab, element=handle('textbox "Your name"'), text="Grace", submit=True)[0])
+        self.assertIn("Sent: Grace", see())
+        self.assertIn("textbox", one.tool("find_element", tab=tab, name="your NAME")[1])
+        self.assertTrue(one.tool("type", tab=tab, element=re.search(r"\[(\w+)\]", one.tool("find_element", tab=tab, name="Your name")[1])[1].replace("n", "n9"), text="x")[0])
+        self.assertIn("covers it", one.tool("click", tab=tab, element=handle('button "Under"'))[1])
+        self.assertTrue(base64.b64decode(one.tool("screenshot", tab=tab)[1]["data"]).startswith(b"\x89PNG"))
+        for wrong in ("about:config", "file:///etc/passwd", "luno://terminal", "javascript:alert(1)"):
+            self.assertTrue(one.tool("navigate", tab=tab, url=wrong)[0], wrong)
+        bad, said = one.tool("click", tab=tab, element=handle('link "Home"'))
+        self.assertEqual(json.loads(said)["title"], "News")
+        self.assertEqual(json.loads(one.tool("go_back", tab=tab)[1])["title"], "Quiet shop")
+        bad, said = one.tool("open_tab", url=f"http://pictures.test:{self.server.server_port}/frame")
+        self.assertEqual(json.loads(said)["title"], "Frame")
+        self.assertFalse(one.tool("close_tab", tab=json.loads(said)["tab"])[0])
+
+        self.assertIn("Test assistant can use luno", self.js("return document.querySelector('#luno-ai-pill span').textContent"))
+        # It was allowed in this Space only, and not while the Space is locked.
+        self.js("const Z = gZenWorkspaces, id = Z.activeWorkspace; await Z.changeWorkspaceWithID(Z.getWorkspaces().find(s => s.uuid != id).uuid)")
+        self.open(f"http://news.test:{self.server.server_port}/")
+        self.assertEqual([t["url"] for t in json.loads(one.tool("list_tabs")[1])], [url])
+        self.js("const Z = gZenWorkspaces; Z.testLock = Z.isSpaceLocked; Z.isSpaceLocked = () => true")
+        self.assertEqual(one.tool("list_tabs")[1], "[]")
+        self.assertTrue(one.tool("get_text", tab=tab)[0])
+        self.assertTrue(one.tool("open_tab", url=url)[0])
+        self.js("const Z = gZenWorkspaces; Z.isSpaceLocked = Z.testLock; delete Z.testLock")
+        log = self.js(ai + "return L.log")
+        self.assertIn({"who": "Test assistant", "tool": "browser_click", "where": "news.test", "ok": True}, [{k: e[k] for k in ("who", "tool", "where", "ok")} for e in log])
+        self.assertNotIn("Grace", json.dumps(log))
+        self.js("document.querySelector('#luno-ai-pill button:last-child').click()")
+        self.assertEqual(one.process.wait(10), 0)
+        self.assertTrue(self.until("return !document.getElementById('luno-ai-pill')"))
+
+        two = self.assistant(2, checked=False)  # may look, everywhere
+        tabs = json.loads(two.tool("list_tabs")[1])
+        self.assertEqual(len(tabs), 2)
+        self.assertIn("Quiet shop", two.tool("get_text", tab=tab)[1])
+        self.assertEqual(two.tool("reload", tab=tab), (True, "The person allowed looking only."))
+        three = self.assistant(1)
+        self.assertTrue(three.tool("list_tabs")[0])
+        self.js("Services.prefs.setBoolPref('luno.ai.enabled', false)")
+        self.assertEqual(two.process.wait(10), 0)
+        self.assertTrue(self.until("return !(await IOUtils.exists(args[0]))", file))
+        self.js("const Z = gZenWorkspaces; await Z.removeWorkspace(Z.getWorkspaces().find(s => s.name == 'Other').uuid)")
 
     def test_galaxy(self):
         self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")
