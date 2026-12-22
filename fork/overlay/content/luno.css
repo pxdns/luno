@@ -150,8 +150,9 @@ panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 4px;
+  padding-top: max(46vh, 340px); /* below the seal, which is part of the picture */
   overflow: hidden;
   border-radius: var(--zen-native-inner-radius, 12px);
   pointer-events: none;
@@ -172,16 +173,9 @@ panel {
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: url("chrome://browser/content/luno/sky-day.jpg") 47% 50% / cover no-repeat;
+    background: url("chrome://browser/content/luno/sky-day.jpg") 47.8% 35% / cover no-repeat;
   }
 
-  & .luno-seal {
-    width: min(190px, 26%);
-    margin-bottom: 6px;
-    filter: drop-shadow(0 18px 22px rgba(15, 35, 75, 0.28));
-  }
-
-  & .luno-seal.night,
   & .luno-dark-choice {
     display: none;
   }
@@ -257,27 +251,15 @@ panel {
 
     &[sky="dimmed"] {
       &::before {
-        background-image: linear-gradient(rgba(74, 98, 152, 0.92)), url("chrome://browser/content/luno/sky-day.jpg");
+        background-image: linear-gradient(rgb(112, 118, 138)), url("chrome://browser/content/luno/sky-day.jpg");
         background-blend-mode: multiply;
-      }
-
-      & .luno-seal {
-        filter: brightness(0.78) drop-shadow(0 18px 22px rgba(4, 10, 28, 0.4));
+        filter: saturate(0.62);
       }
     }
 
     &[sky="night"] {
       &::before {
         background-image: url("chrome://browser/content/luno/sky-night.jpg");
-      }
-
-      & .luno-seal.day {
-        display: none;
-      }
-
-      & .luno-seal.night {
-        display: block;
-        filter: brightness(0.92) drop-shadow(0 0 34px rgba(255, 240, 205, 0.16));
       }
     }
   }

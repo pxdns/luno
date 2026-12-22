@@ -11,7 +11,7 @@ const POSES = {
   moon: { t: 14.8, far: 9.2, rise: -.55, moon: true, shift: [.12, 0, 0] },
   worried: { t: 3.02, far: 6.8, yaw: .62, shift: [.1, 0, 0] },
   // These two are placed in the new tab's sky by newtab.py, so they take its light: low sun from below left, and the moon.
-  skyday: { t: 2.12, far: 6.6, yaw: .30, rise: -.5, light: [-.55, .55, .45], lightCol: [1.22, 1.16, 1.05], shift: [.1, 0, 0] },
+  skyday: { t: 2.35, far: 8.2, yaw: .30, rise: -.5, light: [-.55, .55, .45], lightCol: [1.22, 1.16, 1.05], shift: [.1, 0, 0] },
   skynight: { t: 14.8, far: 8.6, rise: -.55, moon: true, film: true, shift: [.12, 0, 0] },
   asleep: { t: 14.8, far: 6.4, rise: -.3, yaw: .3, blink: true, shift: [.12, -.1, 0] },
 };

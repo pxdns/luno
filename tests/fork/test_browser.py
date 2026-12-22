@@ -196,7 +196,7 @@ class Luno(unittest.TestCase):
         for sky in ("bright", "dimmed", "night"):
             self.js("document.querySelector(`.luno-dark-choice [data-sky=${args[0]}]`).click()", sky)
             self.assertEqual(self.js("return [document.getElementById('luno-home').getAttribute('sky'), document.querySelector('.luno-dark-choice [aria-pressed=true]').dataset.sky]"), [sky, sky])
-        for picture in ("sky-day.jpg", "sky-night.jpg", "seal.webp", "seal-day.webp"):
+        for picture in ("sky-day.jpg", "sky-night.jpg"):
             size = self.js("const i = new Image(); i.src = 'chrome://browser/content/luno/' + args[0]; await i.decode(); return i.naturalWidth", picture)
             self.assertGreater(size, 100, picture)
 

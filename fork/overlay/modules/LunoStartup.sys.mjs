@@ -60,8 +60,6 @@ export const LunoStartup = {
     const clock = make("time");
     const day = make("p");
     home.append(
-      make("img", { className: "luno-seal day", src: "chrome://browser/content/luno/seal-day.webp", alt: "" }),
-      make("img", { className: "luno-seal night", src: "chrome://browser/content/luno/seal.webp", alt: "" }),
       clock, day, this.darkChoice(window, home, make)
     );
     document.getElementById("tabbrowser-tabbox").append(home);
