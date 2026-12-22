@@ -13,6 +13,7 @@
 #panel {
   --height: 34px;
   appearance: none;
+  -moz-window-shadow: none;
   margin: 0;
   padding: 0;
   border: none;

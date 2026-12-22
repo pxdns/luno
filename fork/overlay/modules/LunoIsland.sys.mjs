@@ -85,7 +85,7 @@ export const LunoIsland = {
       while ((part = await stdout.readString())) {
         text += part;
       }
-      this.notch = JSON.parse(text);
+      this.notch = JSON.parse(text).notch;
     } catch (e) {
       console.error(e);
     }
@@ -106,6 +106,10 @@ export const LunoIsland = {
   async start() {
     if (!started) {
       started = true;
+      if (AppConstants.platform == "macosx") {
+        // Without this the engine keeps every panel below the menu bar, and the camera is in it.
+        Services.prefs.getDefaultBranch("").setIntPref("ui.menusCanOverlapOSBar", 1);
+      }
       Services.prefs.addObserver(ENABLED, () => (this.enabled ? this.start() : this.stop()));
       Services.obs.addObserver(() => this.stop(), "quit-application");
       Services.ww.registerNotification((_window, topic) => {

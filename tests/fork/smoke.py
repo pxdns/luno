@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import traceback
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marionette import Browser  # noqa: E402
@@ -20,9 +21,17 @@ from marionette import Browser  # noqa: E402
 PAGE = b"<!doctype html><title>A test page</title><h1 style='font:48px sans-serif'>Hello from a real page</h1><script>document.title += ' ' + (6 * 7)</script>"
 
 
-COVER = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+def picture(size=300):
+    """A blue PNG."""
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = (b"\0" + b"\x4a\xa3\xff" * size) * size
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
+
+
+COVER = picture()
 SONG = b"""<!doctype html><title>A song</title><audio src="/tone.wav" autoplay loop></audio><script>
-navigator.mediaSession.metadata = new MediaMetadata({ title: "Heard for real", artist: "luno", artwork: [{ src: "/cover.png", sizes: "1x1", type: "image/png" }] })</script>"""
+navigator.mediaSession.metadata = new MediaMetadata({ title: "Heard for real", artist: "luno", artwork: [{ src: "/cover.png", sizes: "300x300", type: "image/png" }] })</script>"""
 TONE = b"RIFF" + struct.pack("<I", 36 + 160000) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" + struct.pack("<I", 160000) + struct.pack("<hhhh", 0, 900, 0, -900) * 20000
 
 
@@ -131,6 +140,10 @@ def island(b, folder):
         assert time.time() < until, "the island did not open"
         time.sleep(.2)
     seen = {"plain": b.js(where), "real camera": b.js(module + "return L.notch;")}
+    if sys.platform == "darwin":
+        program = b.js("return Services.dirsvc.get('XREExeF', Ci.nsIFile).parent.path;") + "/luno"
+        seen["luno --notch"] = json.loads(subprocess.run([program, "--notch"], capture_output=True, text=True, check=True).stdout)
+        assert seen["luno --notch"]["screen"] == seen["plain"][4], seen
     screen_picture(folder, "island")
     left, width, height = 500, 185, 32
     b.js(module + "L.notch = args[0];", {"left": left, "width": width, "height": height})
@@ -149,6 +162,13 @@ def island(b, folder):
     return "at the top of the screen"
 
 
+KNOWN = """function run() {
+  $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
+  const item = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem;
+  return ObjC.deepUnwrap(item.nowPlayingInfo.allKeys).join(' ') + ' | artwork: ' + (item.artwork.isNil() ? 'nil' : item.artwork.description.js);
+}"""
+
+
 def now_playing(b, url):
     """What the Mac itself says is playing, with its cover. A machine without sound may stay silent: that is said, not failed."""
     if sys.platform != "darwin":
@@ -160,6 +180,8 @@ def now_playing(b, url):
     while time.time() < until and not (seen and seen["title"] == "Heard for real" and seen["art"]):
         time.sleep(.5)
         seen = b.js(track)
+    if seen and not seen["art"]:
+        print("      no cover; macOS knows:", subprocess.run(["osascript", "-l", "JavaScript", "-e", KNOWN], capture_output=True, text=True, check=False))
     if not seen:
         return "nothing was heard on this machine, so this was NOT checked"
     b.js("window.gBrowser.removeTab(window.gBrowser.selectedTab);")

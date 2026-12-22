@@ -403,6 +403,9 @@ mod system {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub use system::script;
+
 /// macOS keeps "now playing" in a framework that only its own programs may ask, `osascript` among them.
 #[cfg(target_os = "macos")]
 mod system {
@@ -429,8 +432,9 @@ function run() {
 
     const COVER: &str = r"function run(args) {
   $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
-  const info = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem.nowPlayingInfo;
-  const picture = info.valueForKey('kMRMediaRemoteNowPlayingInfoArtworkData');
+  const item = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem;
+  let picture = item.nowPlayingInfo.valueForKey('kMRMediaRemoteNowPlayingInfoArtworkData');
+  if (picture.isNil() && !item.artwork.isNil()) picture = item.artwork.imageData;
   return !picture.isNil() && picture.writeToFileAtomically(args[0], true) ? 'yes' : 'no';
 }";
     /// How often to ask for a song's picture: players often name it a little after the title.
@@ -451,7 +455,7 @@ function run() {
         }
     }
 
-    fn script(source: &str, args: &[&str]) -> Option<String> {
+    pub fn script(source: &str, args: &[&str]) -> Option<String> {
         let out = Run::new("/usr/bin/osascript")
             .args(["-l", "JavaScript", "-e", source])
             .args(args)
