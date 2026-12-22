@@ -79,6 +79,8 @@ jobs:
           ditto /Volumes/luno-check/luno.app /Applications/luno.app
           hdiutil detach /Volumes/luno-check -quiet
           codesign --verify --deep --strict /Applications/luno.app
+          # First the pictures for the website: nothing has asked for a permission yet.
+          python art/trailer/mac.py /Applications/luno.app/Contents/MacOS/luno pictures || echo "no pictures of the island"
           python tests/fork/smoke.py /Applications/luno.app/Contents/MacOS/luno pictures
       - name: Install and open it (Windows)
         if: runner.os == 'Windows'
