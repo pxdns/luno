@@ -2,207 +2,438 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// luno's trailer, flat and drawn with canvas over the film's sky (art/film/film.js). The windows are
-// pictures of the real browser (capture.py). Every scene starts on a beat of `theme.py OUT trailer`:
-// 80 beats a minute, so a bar is three seconds.
+// luno's launch film, flat and drawn with canvas. One light rises on a dark screen, becomes luno, and
+// luno becomes the logo of a new tab; from there the camera stays with the real browser (the pictures
+// of capture.py). Everything is counted in beats of the music, three to a bar: see cut.py.
 "use strict";
 
 const Trailer = (() => {
-  const DURATION = 48;
-  const { ease, mix, clamp, blendHex } = Film;
-  const PICTURES = ["newtab-day", "newtab-night", "space-home", "space-travel", "space-study", "space-weekend", "search", "terminal", "colours"];
-  const DAY = ["#4a9cf0", "#b9defc"];
-  const INK = "#081b3d";
-  // from, to, words, what the sky is like
-  const LINES = [
-    [2.6, 5.7, "Meet luno."],
-    [6.1, 11.8, "Every new tab opens on the sky."],
-    [12, 17.8, "Every part of life. Its own Space."],
-    [18.2, 22.3, "Ads, stopped at the door."],
-    [22.6, 25.4, "Type. You’re there."],
-    [25.6, 28.4, "A terminal, in a tab."],
-    [28.6, 31.4, "Any colour you want."],
-    [36.2, 40.2, "When it gets late, the sky knows."],
-  ];
-  const SPACES = [["space-home", DAY], ["space-travel", ["#ee9670", "#ffdcc8"]], ["space-study", ["#43ad9b", "#c6f0e6"]], ["space-weekend", ["#8b7bdc", "#dfd7fb"]]];
-  const LATER = [["search", 22.5, ["#ee9670", "#ffdcc8"]], ["terminal", 25.5, ["#ee9670", "#ffdcc8"]], ["colours", 28.5, DAY]];
-  const skies = [[0, DAY], [13.5, SPACES[1][1]], [15, SPACES[2][1]], [16.5, SPACES[3][1]], [18, DAY], [22.5, LATER[0][2]], [28.5, DAY]];
-  const ADS = ["Sale!", "Ad", "Sign up", "Only today", "Ad", "Accept all", "Click here", "Ad", "Win!", "Subscribe", "Ad", "50% off", "Ad", "Last chance"]
-    .map((words, i) => ({ words, angle: (i % 2 ? Math.PI - 1 : -.15) + (i * .37) % 1.15, // from the sides and below, clear of the words
-      hit: 18.9 + i * .1875, colour: ["#ffd45c", "#ff8a7a", "#ffffff", "#9be3b4"][i % 4] }));
+  const BEAT = 60 / 71.96, DURATION = 48;
+  const clamp = v => Math.min(1, Math.max(0, v));
+  const mix = (a, b, x) => a + (b - a) * x;
+  const at = (a, b, t) => clamp((t - a) / (b - a));
+  /** Slow, quick, slow. */
+  const io = (a, b, t) => { const x = at(a, b, t); return x < .5 ? 16 * x ** 5 : 1 - (2 - 2 * x) ** 5 / 2; };
+  /** Arrives fast and settles. */
+  const out = (a, b, t) => 1 - (1 - at(a, b, t)) ** 5;
+  const smooth = (a, b, t) => { const x = at(a, b, t); return x * x * (3 - 2 * x); };
+  const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
+  const blend = (a, b, x) => "#" + [1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), x)).toString(16).padStart(2, "0")).join("");
 
-  function sky(t) {
-    let i = 0;
-    while (i < skies.length - 1 && skies[i + 1][0] <= t) i++;
-    const [from, to] = [skies[Math.max(0, i - 1)][1], skies[i][1]], x = ease(skies[i][0] - .1, skies[i][0] + .8, t);
-    return [0, 1].map(k => blendHex(from[k], to[k], i ? x : 1));
-  }
+  const INK = "#05070d", BLUE = "#4aa3ff";
+  const LUNO = { x: 1666 / 2880, y: 550 / 1800, r: 220 / 2880 }; // the logo in the picture of a new tab
+  const SPACES = [["Home.", "space-home", "#2f86e6"], ["Travel.", "space-travel", "#e0703f"], ["Study.", "space-study", "#1f9c86"], ["Weekend.", "space-weekend", "#7a62dc"]];
+  const COLOURS = [["colours", "#5fb0ff"], ["colours-1", "#f08fb8"], ["colours-3", "#f25e6b"], ["colours-4", "#ff8558"], ["colours-5", "#f8d558"], ["colours-6", "#34e895"], ["colours-7", "#5fc3d8"]];
+  const WORDMARK = "M4 2V34 M16 14V24A10 10 0 0 0 36 24V14 M48 34V24A10 10 0 0 1 68 24V34 M80 24A10 10 0 1 0 100 24A10 10 0 1 0 80 24";
 
-  function create(c, logo, pictures) {
-    const film = Film.create(c, logo);
-    return (t, w, h) => {
-      const u = h / 1080, W = 1180 * u, H = W * .625, top = 262 * u;
-      const night = ease(36.9, 39.2, t);
+  function create(c, logo, pictures, drawings) {
+    const icons = Object.fromEntries(Object.entries(drawings).map(([name, d]) => [name, new Path2D(d)]));
+    const shape = new Path2D(logo), word = new Path2D(WORDMARK);
+    let u, w, h, t;
 
-      /** One flat window; `x` in window widths from the middle, `up` 1 when it is in place. */
-      const card = (name, { x = 0, up = 1, zoom = 1, over, mixing = 0 } = {}) => {
-        if (up <= 0 || Math.abs(x) > 1.6) return;
-        const cw = W * zoom, ch = H * zoom, cx = w / 2 + x * W * 1.1, y = top + (H - ch) / 2 + (1 - up) * (h - top + 40 * u);
-        c.save();
-        c.beginPath();
-        c.roundRect(cx - cw / 2, y, cw, ch, 20 * u);
-        c.shadowColor = `rgba(8,34,84,${.28 + .2 * night})`;
-        c.shadowBlur = 60 * u;
-        c.shadowOffsetY = 24 * u;
-        c.fillStyle = "#dcecfb";
+    const fill = colour => { c.fillStyle = colour; c.fillRect(0, 0, w, h); };
+    const glow = (x, y, r, colour, a) => {
+      if (a <= 0) return;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, rgba(colour, a * (1 - smooth(0, 1, i / 8))));
+      fill(g);
+    };
+
+    function luno(x, y, r, { night = 0, alpha = 1, turn = 0 } = {}) {
+      if (alpha <= 0) return;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(x, y);
+      c.rotate(turn);
+      c.scale(r / 44, r / 44);
+      c.translate(-50, -50);
+      c.fillStyle = blend("#ffffff", "#16245c", night);
+      c.beginPath();
+      c.arc(50, 50, 43.4, 0, 7);
+      c.fill();
+      const blue = c.createLinearGradient(22, 12, 76, 92);
+      blue.addColorStop(0, blend("#4aa3ff", "#a9d8ff", night));
+      blue.addColorStop(1, blend("#1b2f86", "#4a86ee", night));
+      c.fillStyle = blue;
+      c.fill(shape, "evenodd");
+      c.restore();
+    }
+
+    function wordmark(x, y, size, alpha, colour = "#ffffff") {
+      if (alpha <= 0) return;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(x - 52 * size, y - 18 * size);
+      c.scale(size, size);
+      c.strokeStyle = colour;
+      c.lineWidth = 7;
+      c.lineCap = c.lineJoin = "round";
+      c.stroke(word);
+      c.restore();
+    }
+
+    /** Words rise into place one after another, and leave together. */
+    function say(words, x, y, size, from, to, { align = "center", colour = "#ffffff", weight = 650, step = .16 } = {}) {
+      if (t < from || t > to) return;
+      const leave = smooth(to - .45, to, t);
+      c.save();
+      c.font = `${weight} ${size * u}px luno`;
+      c.letterSpacing = `${-.032 * size * u}px`;
+      c.textAlign = "left";
+      const parts = words.split(" "), space = c.measureText(" ").width, wide = parts.map(p => c.measureText(p).width);
+      const all = wide.reduce((a, b) => a + b) + space * (parts.length - 1);
+      let left = x * u - (align == "center" ? all / 2 : align == "right" ? all : 0);
+      parts.forEach((part, i) => {
+        const p = out(from + i * step, from + i * step + 1.1, t);
+        c.globalAlpha = clamp(p * 1.4) * (1 - leave);
+        c.fillStyle = colour;
+        c.fillText(part, left, y * u + (1 - p) * size * .55 * u - leave * 14 * u);
+        left += wide[i] + space;
+      });
+      c.restore();
+    }
+
+    /** A picture of the browser: the point (fx, fy) of it stands at (x, y), and it is `wide` across. */
+    function screen(name, { x = 960, y = 540, wide = 1300, fx = .5, fy = .5, alpha = 1, lit = "#4aa3ff", shine = 0, frame = true, over = false } = {}) {
+      if (alpha <= 0) return;
+      const W = wide * u, H = W * .625, l = x * u - fx * W, top = y * u - fy * H;
+      if (l > w || l + W < 0 || top > h || top + H < 0) return;
+      c.save();
+      c.globalAlpha = alpha;
+      c.beginPath();
+      c.roundRect(l, top, W, H, frame ? 18 * u * W / (1300 * u) : 0);
+      if (frame && !over) {
+        c.shadowColor = rgba(lit, .38 * alpha);
+        c.shadowBlur = 130 * u;
+        c.fillStyle = "#10141f";
         c.fill();
         c.shadowColor = "transparent";
-        c.clip();
-        c.imageSmoothingQuality = "high";
-        c.drawImage(pictures[name], cx - cw / 2, y, cw, ch);
-        if (mixing) {
-          c.globalAlpha = mixing;
-          c.drawImage(pictures[over], cx - cw / 2, y, cw, ch);
-        }
-        c.restore();
-      };
-
-      const windows = () => {
-        // 6: the first window comes up out of the clouds. 12: it moves aside for the Spaces.
-        const up = ease(6, 7.3, t) * (1 - ease(17.6, 18.5, t));
-        const zoom = 1 + .025 * clamp((t - 6) / 6);
-        const at = ease(11.7, 12.7, t) + ease(13.2, 14.2, t) + ease(14.7, 15.7, t) + ease(16.2, 17.2, t);
-        if (t < 18.6) {
-          card("newtab-day", { x: -at, up, zoom });
-          SPACES.forEach(([name], i) => card(name, { x: i + 1 - at, up: t > 11.6 ? up : 0, zoom: 1.025 }));
-        }
-        if (t > 22 && t < 32) {
-          const row = ease(25.1, 26.1, t) + ease(28.1, 29.1, t);
-          LATER.forEach(([name], i) => card(name, { x: i - row, up: ease(22.2, 23.3, t) * (1 - ease(31, 32, t)), zoom: 1 + .02 * clamp((t - 22) / 9) }));
-        }
-        if (t > 35.6 && t < 41.4) {
-          card("newtab-day", { up: ease(35.7, 36.9, t) * (1 - ease(40, 41.3, t)), over: "newtab-night", mixing: night });
-        }
-      };
-
-      // The film's own opening until its luno has met the sky, and its own end for the moon.
-      const end = t >= 40.4;
-      const opening = 1 - ease(5.4, 6.4, t);
-      const dream = ease(18, 18.8, t) * (1 - ease(21.7, 22.5, t));
-      film(end ? 8.6 + (t - 40.4) * 1.15 : Math.min(t, 6), w, h, {
-        clock: t,
-        middle: true,
-        now: { dusk: 0, night: end ? 1 : night },
-        sky: end ? undefined : sky(t),
-        logo: end ? ease(40.6, 42, t) : opening,
-        between: windows,
-      });
-
-      if (dream > 0) ads(t, w, h, u, dream);
-      if (t > 31.3 && t < 36.3) breath(t, w, h, u);
-
-      c.textAlign = "center";
-      for (const [from, to, words] of LINES) {
-        const alpha = ease(from, from + .7, t) * (1 - ease(to - .5, to, t));
-        if (alpha > 0) {
-          c.globalAlpha = alpha;
-          c.fillStyle = from > 36 ? "#fff" : INK;
-          c.font = `600 ${(words == "Meet luno." ? 120 : 84) * u}px luno`;
-          c.letterSpacing = `${-2.4 * u}px`;
-          c.fillText(words, w / 2, (words == "Meet luno." ? 290 : 178) * u + 22 * u * (1 - ease(from, from + .8, t)));
-        }
       }
-      const last = ease(44.2, 45.2, t);
-      if (last > 0) {
-        c.globalAlpha = last;
-        c.fillStyle = "#fff";
-        c.letterSpacing = "0px";
-        c.font = `500 ${40 * u}px luno`;
-        c.fillText("The calm browser.", w / 2, 860 * u);
-        c.globalAlpha = last * .75;
-        c.font = `400 ${26 * u}px luno`;
-        c.fillText("thebrowserluno.vercel.app", w / 2, 915 * u);
+      c.save();
+      c.clip();
+      c.imageSmoothingQuality = "high";
+      const picture = pictures(name);
+      if (picture) c.drawImage(picture, l, top, W, H);
+      if (shine > 0 && shine < 1) { // light passes over the glass
+        const s = l + mix(-.4, 1.4, shine) * W, g = c.createLinearGradient(s - .16 * W, top, s + .16 * W, top + .12 * W);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(.5, "rgba(255,255,255,.34)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(l, top, W, H);
       }
-      c.globalAlpha = 1;
-      const black = ease(47.1, 47.9, t) + 1 - ease(0, .7, t);
-      if (black > 0) {
-        c.globalAlpha = Math.min(1, black);
-        c.fillStyle = t < 1 ? "#ffffff" : "#050a1c";
-        c.fillRect(0, 0, w, h);
-        c.globalAlpha = 1;
+      c.restore();
+      if (frame) {
+        c.lineWidth = 1.5 * u;
+        c.strokeStyle = "rgba(255,255,255,.22)";
+        c.stroke();
       }
+      c.restore();
+    }
 
-      /** Little adverts come at luno and burst. It sleeps on. */
-      function ads(t, w, h, u, alpha) {
-        const x = w / 2, y = 600 * u, r = 205 * u, nod = .05 * Math.sin(t * 1.1);
-        c.save();
-        c.globalAlpha = alpha;
-        c.translate(x, y);
-        c.scale(mix(.7, 1, alpha), mix(.7, 1, alpha));
-        for (const ad of ADS) {
-          const left = ad.hit - t;
-          if (left > 0 && left < 1.1) {
-            const far = r + 120 * u + left ** 1.25 * 980 * u;
-            c.save();
-            c.translate(Math.cos(ad.angle) * far * 1.25, Math.sin(ad.angle) * far * .8);
-            c.rotate(Math.sin(ad.angle * 3) * .12);
-            c.font = `700 ${34 * u}px luno`;
-            c.letterSpacing = "0px";
-            const wide = c.measureText(ad.words).width + 60 * u;
-            c.fillStyle = ad.colour;
+    /** The edge of a dark sun. `sweep` is how far round the light has come from below. */
+    function eclipse(x, y, r, sweep, a) {
+      if (a <= 0) return;
+      glow(x * u, (y + r * .55 * (1 - sweep)) * u, r * 2.5 * u, "#2f7fe8", .5 * a * mix(.55, 1, sweep));
+      c.save();
+      c.fillStyle = INK;
+      c.beginPath();
+      c.arc(x * u, y * u, r * u, 0, 7);
+      c.fill();
+      const reach = mix(.35, Math.PI, sweep);
+      for (const [width, alpha] of [[34, .05], [18, .10], [8, .28], [2.6, 1]]) {
+        for (let i = 0; i < 90; i++) { // brightest below, gone at the ends
+          const one = i / 90, bright = Math.pow(Math.cos(one * Math.PI / 2), mix(1.2, .15, sweep));
+          c.strokeStyle = `rgba(${mix(120, 235, bright)},${mix(180, 245, bright)},255,${a * alpha * bright})`;
+          c.lineWidth = width * u;
+          for (const side of [-1, 1]) {
             c.beginPath();
-            c.roundRect(-wide / 2, -38 * u, wide, 76 * u, 14 * u);
-            c.fill();
-            c.fillStyle = INK;
-            c.textAlign = "center";
-            c.fillText(ad.words, 0, 12 * u);
-            c.restore();
-          } else if (left <= 0 && left > -.6) {
-            const p = 1 - (1 + left / .6) ** 3;
-            c.fillStyle = ad.colour;
-            for (let i = 0; i < 8; i++) {
-              const a = i * Math.PI / 4 + ad.angle;
-              c.beginPath();
-              c.arc(Math.cos(ad.angle) * (r + 120 * u) * 1.25 + Math.cos(a) * 95 * u * p, Math.sin(ad.angle) * (r + 120 * u) * .8 + Math.sin(a) * 95 * u * p, 11 * u * (1 - p), 0, 7);
-              c.fill();
-            }
+            const from = Math.PI / 2 + side * one * reach, to = Math.PI / 2 + side * (one + 1 / 90) * reach;
+            c.arc(x * u, y * u, r * u, Math.min(from, to), Math.max(from, to) + .002);
+            c.stroke();
           }
         }
-        c.rotate(nod);
-        c.scale(r / 44, r / 44);
-        c.translate(-50, -50);
-        c.fillStyle = "#fff";
+      }
+      c.restore();
+    }
+
+    /** The lower part goes dark, for words to stand on. */
+    const stage = () => {
+      const g = c.createLinearGradient(0, h * .48, 0, h * .75);
+      for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, rgba(INK, smooth(0, 1, i / 8)));
+      fill(g);
+    };
+    const dark = (colour, a = .30, y = 1.02) => { fill(INK); glow(w / 2, y * h, 1250 * u, colour, a); };
+
+    // ---- 0: the promise ----
+    function promise() {
+      fill(INK);
+      const flare = io(5.5, 6.4, t);
+      eclipse(960, 540, mix(400, 380, at(0, 6, t)), mix(.02, .22, smooth(.2, 5.6, t)) + .78 * flare, smooth(.1, 2.2, t));
+      say("The internet is loud.", 960, 562, 82, .7, 3.2);
+      say("Your browser", 960, 516, 82, 3.4, 5.9);
+      say("doesn’t have to be.", 960, 612, 82, 3.6, 5.9);
+    }
+
+    // ---- 6: luno, and into the new tab ----
+    function reveal() {
+      const grow = out(6, 7.3, t), toTab = io(8.6, 9.7, t), back = io(9.6, 12, t);
+      const r = mix(205, 230, at(6, 9.6, t)), wide = mix(r / LUNO.r, 1240, back);
+      if (back < 1 || t < 14) dark("#2f86e6", .42 * back);
+      const drift = 1 + .018 * at(12, 14.4, t);
+      if (toTab > 0) screen("newtab-day", { x: 960, y: mix(500, 634, back), wide: wide * drift, fx: mix(LUNO.x, .5, back), fy: mix(LUNO.y, .5, back),
+        frame: back > 0, shine: at(11, 13, t) });
+      if (toTab < 1) { // daylight, until the real sky has taken its place
+        c.save();
+        c.globalAlpha = 1 - toTab;
+        const sky = c.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#3f92ef");
+        sky.addColorStop(1, "#bfe0fd");
+        c.fillStyle = sky;
         c.beginPath();
-        c.arc(50, 50, 43.4, 0, 7);
+        c.arc(w / 2, h / 2, mix(380, 1180, grow) * u, 0, 7);
         c.fill();
-        const blue = c.createLinearGradient(22, 12, 76, 92);
-        blue.addColorStop(0, "#4aa3ff");
-        blue.addColorStop(1, "#1b2f86");
-        c.fillStyle = blue;
-        c.fill(new Path2D(logo), "evenodd");
         c.restore();
       }
+      if (back <= 0) luno(960 * u, 500 * u, r * u * mix(1.9, 1, grow), { alpha: smooth(6, 6.3, t) });
+      wordmark(960 * u, (822 + 30 * (1 - out(6.7, 7.7, t))) * u, 2.5 * u, smooth(6.7, 7.3, t) * (1 - smooth(8.3, 8.9, t)));
+      say("Every new tab opens on the sky.", 960, 150, 78, 11.2, 14.1);
+    }
 
-      /** A slow breath: in for two seconds, and out again. */
-      function breath(t, w, h, u) {
-        const alpha = ease(31.6, 32.6, t) * (1 - ease(35.4, 36.2, t));
-        const size = mix(.72, 1, ease(31.5, 33.9, t) - ease(34, 36.6, t) * .8);
-        for (const [r, a] of [[400, .16], [330, .24], [262, .92]]) {
-          c.globalAlpha = alpha * a;
-          c.fillStyle = "#fff";
-          c.beginPath();
-          c.arc(w / 2, 520 * u, r * size * u, 0, 7);
-          c.fill();
-        }
-        c.globalAlpha = alpha;
-        c.fillStyle = INK;
-        c.textAlign = "center";
-        c.letterSpacing = `${-1.6 * u}px`;
-        c.font = `600 ${60 * u}px luno`;
-        c.fillText("Take a break.", w / 2, 540 * u);
-        c.globalAlpha = 1;
+    // ---- 14: type, and be there ----
+    function typing() {
+      const n = t < 14.75 ? "search-2" : t < 15.25 ? "search-4" : "search-5";
+      const arrive = io(16.1, 16.9, t), push = at(14, 16.2, t);
+      fill(INK);
+      screen(n, { wide: mix(3050, 3180, push), x: 620, y: 420, fx: .245, fy: .362, frame: false });
+      if (arrive > 0) screen("arrived", { wide: mix(2900, 1980, arrive), x: 960, y: 540, fx: mix(.55, .5, arrive), fy: mix(.3, .5, arrive), frame: false, alpha: smooth(16.05, 16.4, t) });
+      stage();
+      say("Just type.", 120, 960, 132, 14.1, 16.3, { align: "left" });
+      say("You’re there.", 120, 960, 132, 16.3, 18.3, { align: "left" });
+    }
+
+    // ---- 18: a rest, before the music opens ----
+    function rest() {
+      fill(INK);
+      glow(w / 2, h * 1.15, 1000 * u, "#2f86e6", .3 * smooth(18, 20.5, t));
+      say("A place for everything.", 960, 572, 104, 18.3, 21.1, { step: .3 });
+    }
+
+    // ---- 21: Spaces ----
+    function spaces() {
+      const i = Math.min(3, Math.floor((t - 21) / 2)), from = 21 + i * 2, [name, picture, colour] = SPACES[i];
+      const p = out(from, from + 1.1, t), wall = io(28.7, 29.9, t);
+      const paint = k => {
+        const g = c.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, blend(k, "#000000", .18));
+        g.addColorStop(1, blend(k, "#000000", .55));
+        fill(g);
+      };
+      if (wall < 1) {
+        paint(i ? SPACES[i - 1][2] : INK);
+        if (i) screen(SPACES[i - 1][1], { wide: 1500, x: 674 - 500 * p, y: 200, fx: 0, fy: 0, lit: "#000000" });
+        c.save(); // the next colour comes across with its window
+        c.beginPath();
+        c.rect(mix(w, 0, p), 0, w, h);
+        c.clip();
+        paint(colour);
+        c.restore();
+        screen(picture, { wide: 1500, x: 700 + (1 - p) * 1400 - 26 * at(from, from + 2, t), y: 200, fx: 0, fy: 0, lit: "#000000" });
+        say(name, 80, 592, 112, from + .12, i == 3 ? 28.95 : from + 2.02, { align: "left", weight: 700 });
       }
+      if (wall > 0) {
+        c.save();
+        c.globalAlpha = wall;
+        dark("#4b6fe0", .45);
+        c.restore();
+        SPACES.forEach(([, name, lit], k) => {
+          const q = out(28.8 + k * .14, 30.3 + k * .14, t);
+          screen(name, { wide: 780, x: 960 + (k - 1.5) * 590 - 34 * at(29, 33, t) + 17, y: 640 + (1 - q) * 700 + (k % 2 ? 36 : -14), lit });
+        });
+        say("Spaces.", 960, 178, 128, 29.6, 33.05);
+        say("One for every part of your life.", 960, 262, 52, 30.1, 33.05, { weight: 500, colour: "#c5d3ee", step: .08 });
+      }
+    }
+
+    // ---- 33: ads ----
+    function ads() {
+      fill(INK);
+      glow(w / 2, h / 2, 900 * u, "#2f86e6", .22);
+      const roll = io(33.5, 34.7, t), x = mix(-320, 2240, roll), r = 230;
+      const big = (words, from, colour) => {
+        const p = out(from, from + 1, t);
+        c.font = `750 ${430 * u}px luno`;
+        c.letterSpacing = `${-20 * u}px`;
+        c.textAlign = "center";
+        c.fillStyle = colour;
+        c.globalAlpha = clamp(p * 1.5) * (1 - smooth(35.7, 36.05, t));
+        c.fillText(words, w / 2, (660 + 70 * (1 - p)) * u);
+        c.globalAlpha = 1;
+      };
+      c.save(); // luno rolls through the word and leaves another behind it
+      c.beginPath();
+      c.rect(x * u, 0, w * 2, h);
+      c.clip();
+      big("Ads.", 33, "#ffffff");
+      c.restore();
+      c.save();
+      c.beginPath();
+      c.rect(-w, 0, w + x * u, h);
+      c.clip();
+      big("Gone.", 32, BLUE);
+      c.restore();
+      if (roll > 0 && roll < 1) luno(x * u, 540 * u, r * u, { turn: (x - 960) / r });
+      say("uBlock Origin, built in from the start.", 960, 862, 54, 34.4, 36.05, { weight: 500, colour: "#c5d3ee", step: .07 });
+    }
+
+    // ---- 36: colour ----
+    function colour() {
+      const x = Math.max(0, (t - 36.5) / .36), i = Math.min(COLOURS.length - 1, Math.floor(x)), k = i ? out(0, 1, x - i) : 1;
+      const lit = blend(COLOURS[Math.max(0, i - 1)][1], COLOURS[i][1], k), come = out(36, 37.2, t), wide = mix(1560, 1660, at(36, 39, t));
+      fill(INK);
+      glow(w * .62, h * .6, 1300 * u, lit, .62);
+      const place = { wide, x: 610 + 260 * (1 - come), y: 150, fx: 0, fy: 0, lit };
+      screen(COLOURS[Math.max(0, i - 1)][0], place);
+      if (i) screen(COLOURS[i][0], { ...place, alpha: k, over: true });
+      ["Make", "it", "yours."].forEach((words, n) => {
+        say(words, 100, 480 + n * 150, 150, 36.1 + n * .2, 39.4, { align: "left", weight: 700, colour: n == 2 ? blend(lit, "#ffffff", .25) : "#ffffff" });
+      });
+    }
+
+    // ---- 39: the terminal ----
+    function terminal() {
+      const n = Math.min(19, Math.max(0, Math.floor((t - 39.4) / .1)));
+      fill(INK);
+      screen("terminal-" + String(n).padStart(2, "0"), { wide: mix(4300, 4120, out(39, 42, t)), x: 120, y: 26, fx: .1665, fy: .012, frame: false });
+      say("A real terminal.", 120, 850, 132, 39.2, 42.4, { align: "left", colour: "#0b1a38", weight: 700, step: .1 });
+      say("In a tab.", 120, 985, 132, 39.8, 42.4, { align: "left", colour: "#1c6fd6", weight: 700, step: .1 });
+    }
+
+    // ---- 42: the island, at the top of the screen ----
+    function island() {
+      const wide = mix(2880, 3000, at(42, 45, t)), size = wide / 2880, open = out(42.5, 43.5, t);
+      const [W, H] = [mix(502, 760, open) * size, mix(68, 256, open) * size]; // as large as it is, closed and open
+      fill(INK);
+      screen("newtab-day", { wide, y: 0, fy: 0, frame: false });
+      c.save();
+      c.beginPath();
+      c.roundRect((960 - W / 2) * u, -1, W * u, H * u, [0, 0, mix(28, 52, open) * size * u, mix(28, 52, open) * size * u]);
+      c.shadowColor = "rgba(0,10,40,.45)";
+      c.shadowBlur = 60 * u;
+      c.fillStyle = "#000";
+      c.fill();
+      c.shadowColor = "transparent";
+      c.clip();
+      screen("island", { wide, y: 0, fy: 0, frame: false, alpha: 1 - smooth(.1, .5, open) });
+      screen("island-open-" + Math.floor(t * 6) % 8, { wide, y: 0, fy: 0, frame: false, alpha: smooth(.3, .9, open) });
+      c.restore();
+      stage();
+      say("Now playing.", 120, 890, 132, 42.3, 45.4, { align: "left", weight: 700, step: .1 });
+      say("From any app, at the top of your screen.", 124, 972, 50, 42.8, 45.4, { align: "left", weight: 500, colour: "#c5d3ee", step: .06 });
+    }
+
+    // ---- 45: everything at once ----
+    const TILES = [
+      // column, row, columns, rows of 12 by 6; words; smaller words; picture and where to look at it, or a colour
+      [0, 0, 5, 3, "Spaces", "", { picture: "space-travel", wide: 1.12, fx: 0, fy: 0 }],
+      [5, 0, 4, 2, "uBlock Origin", "Built in", { from: "#24407c", to: "#101a35", icon: "tracking-protection" }],
+      [9, 0, 3, 2, "Chrome extensions", "From the Web Store", { from: "#1f9c86", to: "#0c4a40", icon: "extension" }],
+      [5, 2, 3, 2, "", "", { from: "#3f92ef", to: "#a9d5fc", luno: true }],
+      [8, 2, 4, 2, "Terminal", "", { picture: "terminal-19", wide: 2.5, fx: .165, fy: .012, ink: "#0b1a38" }],
+      [0, 3, 3, 3, "Take a break", "", { picture: "break", wide: 3.0, fx: .413, fy: .41 }],
+      [3, 3, 2, 3, "AI control", "It asks first", { from: "#5b46c8", to: "#2a2170", icon: "sparkles" }],
+      [5, 4, 4, 2, "Clipboard history", "Kept on your computer", { picture: "clipboard", wide: 3.273, fx: .3473, fy: .288, deep: true }],
+      [9, 4, 3, 2, "Your fonts", "", { from: "#e0703f", to: "#8f3a1c", letters: true }],
+    ];
+    function everything() {
+      fill(INK);
+      glow(w / 2, h * .5, 1200 * u, "#2f6fe0", .24);
+      const leave = io(49.6, 51, t), zoom = mix(1.04, 1, out(45, 48, t)) - .012 * at(47, 51, t) + leave * .1;
+      c.save();
+      c.translate(w / 2, h / 2);
+      c.scale(zoom, zoom);
+      c.translate(-w / 2, -h / 2);
+      TILES.forEach(([col, row, cols, rows, words, more, look], i) => {
+        const p = out(45 + i * .13, 46.4 + i * .13, t), g = 18 * u, cell = 142 * u;
+        if (p <= 0) return;
+        const x = 108 * u + col * cell, y = 114 * u + row * cell + (1 - p) * 90 * u, W = cols * cell - g, H = rows * cell - g;
+        c.save();
+        c.globalAlpha = p * (1 - smooth(0, .7, leave));
+        c.beginPath();
+        c.roundRect(x, y, W, H, 26 * u);
+        c.save();
+        c.clip();
+        if (look.picture) {
+          const picture = pictures(look.picture), pw = W * look.wide, ph = pw * .625;
+          c.imageSmoothingQuality = "high";
+          if (picture) c.drawImage(picture, x - look.fx * pw, y - look.fy * ph, pw, ph);
+          if (!look.ink) {
+            const shade = c.createLinearGradient(0, y + H * (look.deep ? .2 : .45), 0, y + H * (look.deep ? .72 : 1));
+            shade.addColorStop(0, "rgba(5,10,26,0)");
+            shade.addColorStop(1, `rgba(5,10,26,${look.deep ? .97 : .78})`);
+            c.fillStyle = shade;
+            c.fillRect(x, y, W, H);
+          }
+        } else {
+          const paint = c.createLinearGradient(x, y, x + W * .4, y + H);
+          paint.addColorStop(0, look.from);
+          paint.addColorStop(1, look.to);
+          c.fillStyle = paint;
+          c.fillRect(x, y, W, H);
+        }
+        c.restore();
+        c.lineWidth = 1.5 * u;
+        c.strokeStyle = "rgba(255,255,255,.12)";
+        c.stroke();
+        if (look.icon) {
+          c.save();
+          c.translate(x + 28 * u, y + 28 * u);
+          c.scale(76 * u / 256, 76 * u / 256);
+          c.fillStyle = "rgba(255,255,255,.95)";
+          c.fill(icons[look.icon]);
+          c.restore();
+        }
+        if (look.luno && !leave) luno(x + W / 2, y + H / 2, 88 * u, { alpha: c.globalAlpha });
+        c.textAlign = "left";
+        c.letterSpacing = `${-1 * u}px`;
+        if (look.letters) {
+          c.font = `700 ${128 * u}px luno`;
+          c.fillStyle = "rgba(255,255,255,.95)";
+          c.fillText("Aa", x + 24 * u, y + 134 * u);
+        }
+        c.font = `650 ${36 * u}px luno`;
+        c.fillStyle = look.ink ?? "#ffffff";
+        c.fillText(words, x + 28 * u, y + H - (more ? 62 : 30) * u);
+        c.font = `500 ${24 * u}px luno`;
+        c.fillStyle = "rgba(255,255,255,.72)";
+        c.fillText(more, x + 28 * u, y + H - 28 * u);
+        c.restore();
+      });
+      c.restore();
+      if (leave) { // luno leaves its tile and becomes the moon
+        glow(w / 2, 420 * u, 900 * u, "#2f7fe8", .5 * leave);
+        luno(mix(960 + 62 * zoom, 960, leave) * u, mix(540 - 9 * zoom, 420, leave) * u, mix(88 * zoom, 196, leave) * u, { night: leave });
+      }
+    }
+
+    // ---- 51: the name ----
+    function name() {
+      fill(INK);
+      glow(w / 2, 420 * u, 900 * u, "#2f7fe8", .5);
+      luno(960 * u, 420 * u, mix(196, 205, at(51, 57, t)) * u, { night: 1 });
+      wordmark(960 * u, (742 + 24 * (1 - out(51.2, 52.4, t))) * u, 2.6 * u, smooth(51.2, 52, t));
+      say("The calm browser.", 960, 872, 50, 52, 99, { weight: 550, step: .12 });
+      say("Free and open source   ·   thebrowserluno.vercel.app", 960, 946, 28, 53, 99, { weight: 450, colour: "#9fb2d6", step: .04 });
+    }
+
+    const SCENES = [[0, promise], [6, reveal], [14, typing], [18, rest], [21, spaces], [33, ads], [36, colour], [39, terminal], [42, island], [45, everything], [51, name]];
+    return (seconds, width, height) => {
+      [t, w, h, u] = [seconds / BEAT, width, height, height / 1080];
+      c.globalAlpha = 1;
+      SCENES.findLast(([from]) => t >= from)[1]();
+      const black = Math.max(1 - smooth(0, .8, t), smooth(56.4, 57.4, t));
+      if (black > 0) fill(`rgba(0,0,0,${black})`);
     };
   }
-  return { create, DURATION, PICTURES };
+  return { create, DURATION, BEAT };
 })();
