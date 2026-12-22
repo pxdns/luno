@@ -143,6 +143,7 @@ jobs:
           Remove-Item dist\SHA256SUMS
           $p = Start-Process msiexec -ArgumentList '/x', "$PWD\dist\luno-${{ matrix.name }}.msi", '/qn' -Wait -PassThru
           if ($p.ExitCode -or (Test-Path "$env:ProgramFiles\luno\luno.exe")) { "uninstalling failed: $($p.ExitCode)"; exit 1 }
+          exit 0  # not the code of the refusal above
       - uses: actions/upload-artifact@v4
         if: always()
         with:
