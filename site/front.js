@@ -6,6 +6,9 @@ const late = document.querySelector(".late");
 const spaces = document.querySelector(".spaces");
 const mac = document.querySelector(".mac");
 const onMac = [...mac.querySelectorAll(".screen img")];
+const inside = document.querySelector(".inside");
+const layers = [...inside.querySelectorAll(".plate i")];
+const labels = [...inside.querySelectorAll("li")];
 const pictures = [...spaces.querySelectorAll(".stack img")];
 const names = [...spaces.querySelectorAll(".names li")];
 
@@ -16,6 +19,26 @@ const ease = (v) => v * v * (3 - 2 * v);
 function progress(scene) {
   const box = scene.getBoundingClientRect(), extra = box.height - innerHeight;
   return extra > 40 ? clamp(-box.top / extra) : clamp((innerHeight - box.top) / (innerHeight + box.height));
+}
+
+/** The window comes apart, every layer is named from the bottom up, and it closes again. */
+function explode() {
+  const box = inside.getBoundingClientRect();
+  if (!inside.classList.contains("moving") || box.bottom < 0 || box.top > innerHeight) {
+    return;
+  }
+  const p = progress(inside), apart = ease(clamp((p - 0.06) / 0.3)) * (1 - ease(clamp((p - 0.84) / 0.16)));
+  inside.style.setProperty("--e", apart.toFixed(4));
+  inside.style.setProperty("--turn", (p - 0.5).toFixed(4));
+  const list = labels[0].parentElement.getBoundingClientRect(), column = list.width * (innerWidth < 760 ? 0.72 : 0.66);
+  const corners = layers.map((i) => i.getBoundingClientRect());
+  const start = Math.max(column, ...corners.map((c) => c.left - list.left + (innerWidth < 760 ? 18 : 60)));
+  labels.forEach((label, i) => {
+    const seen = ease(clamp((p - 0.3 - i * 0.05) / 0.07)) * (1 - ease(clamp((p - 0.82) / 0.05)));
+    label.style.setProperty("--seen", seen.toFixed(4));
+    label.style.setProperty("--line", `${Math.max(0, start - 14 - (corners[i].left - list.left)).toFixed(1)}px`);
+    label.style.transform = `translate(${start.toFixed(1)}px, calc(${(corners[i].top - list.top).toFixed(1)}px - 0.72em))`;
+  });
 }
 
 let queued = false;
@@ -36,6 +59,7 @@ function draw() {
   };
   const at = turn(spaces, pictures, 0.45);
   turn(mac, onMac, 0.25);
+  explode();
   const now = Math.min(names.length - 1, Math.max(0, Math.floor(at + 0.13)));
   names.forEach((name, i) => name.classList.toggle("now", i == now));
 
@@ -49,6 +73,7 @@ function draw() {
 // scroll as they always do, and the keyboard, touch and find-in-page work as before.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   new Lenis({ autoRaf: true, lerp: 0.085, anchors: true });
+  inside.classList.add("moving"); // others see the window whole, and the names below it
 }
 
 const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
