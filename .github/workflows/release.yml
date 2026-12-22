@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -44,6 +45,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=(--generate-notes --title "luno ${GITHUB_REF_NAME}" --verify-tag)
+          flags=(--notes-file fork/package/NOTES.md --title "luno ${GITHUB_REF_NAME}" --verify-tag)
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease);; esac
           gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}" --repo "$GITHUB_REPOSITORY"

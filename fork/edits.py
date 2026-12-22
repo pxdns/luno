@@ -19,6 +19,16 @@ SPACE_COLOURS = """[
       ]"""
 
 APP = {
+    # Reached only by its address; the "+" button shows the sky without a page.
+    # Firefox's own page is never started, so waiting for it would leave the tab white for ever.
+    "modules/AboutNewTabRedirector.sys.mjs": [
+        ("  get defaultURL() {\n", "  get defaultURL() {\n    return this.getChromeURI().spec;\n    // eslint-disable-next-line no-unreachable\n"),
+        ("    if (!this.#addonInitialized) {\n", "    if (this.#addonInitialized === null) {\n"),
+    ],
+    "chrome/browser/content/browser/blanktab.html": [
+        ("content=\"default-src 'none'; style-src chrome:; object-src 'none'\"", "content=\"default-src 'none'; style-src chrome:; img-src chrome:; object-src 'none'\""),
+        ("  </head>\n", "    <link rel=\"stylesheet\" href=\"chrome://browser/content/luno/newtab.css\" />\n  </head>\n"),
+    ],
     # ---- names, links and services that belong to Zen ----
     "defaults/preferences/firefox-branding.js": [
         ("https://zen-browser.app/whatsnew?v=%VERSION%", ""),

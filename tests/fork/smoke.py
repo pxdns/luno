@@ -63,7 +63,10 @@ def new_tab(b, _):
     """The sky, the clock and the break button of an empty tab."""
     b.wait("document.querySelector('.luno-rest')?.getClientRects().length")
     time.sleep(1)
-    return "the sky is there"
+    b.js("window.gBrowser.selectedTab = window.gBrowser.addTrustedTab('about:newtab');")
+    b.wait("window.gBrowser.selectedBrowser.currentURI.spec == 'about:newtab' && !window.gBrowser.selectedBrowser.webProgress.isLoadingDocument")
+    b.js("window.gBrowser.removeTab(window.gBrowser.selectedTab);")
+    return "the sky is there, and luno://newtab opens"
 
 
 def terminal(b, _):
