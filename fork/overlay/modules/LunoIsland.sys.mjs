@@ -443,7 +443,7 @@ export const LunoIsland = {
       const mine = holder;
       mine.addEventListener("load", () => {
         before?.focus();
-        if (lazy.AppConstants.platform == "win") { // or it would be one more window of luno in the taskbar
+        if (AppConstants.platform == "win") { // or it would be one more window of luno in the taskbar
           mine.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow).visibility = false;
         }
       }, { once: true });
