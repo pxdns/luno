@@ -7,6 +7,7 @@ import http.server
 import io
 import json
 import os
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -250,6 +251,43 @@ class Luno(unittest.TestCase):
         self.assertEqual(done, {"name": "Sam", "ok": True, "extensions": 1, "page": 1, "home": "https://news.example/", "font": 19, "small": False, "ask": True,
                                 "folder": folder, "passwords": False, "chat": 1, "maps": 2, "zoom": 1.44, "search": ["Example Search", "https://search.example/?q=two+words"]})
 
+    def test_stays_in_step_with_chrome(self):
+        folder = os.path.join(os.environ["HOME"], ".config", "chromium", "Default")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "..", "Local State"), "w") as f:
+            json.dump({"profile": {"last_used": "Default", "info_cache": {"Default": {"name": "Sam"}}}}, f)
+        now = lambda: int((time.time() + 11644473600) * 1e6)
+        db = sqlite3.connect(os.path.join(folder, "History"))
+        db.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, hidden INTEGER DEFAULT 0)")
+        db.execute("CREATE TABLE visits (id INTEGER PRIMARY KEY, url INTEGER, visit_time INTEGER, transition INTEGER DEFAULT 0)")
+
+        def chrome_changes(n, bar):
+            db.execute("INSERT INTO urls (id, url, title) VALUES (?, ?, ?)", (n, f"https://visited{n}.example/", f"Page {n}"))
+            db.execute("INSERT INTO visits (url, visit_time) VALUES (?, ?)", (n, now()))
+            db.commit()
+            with open(os.path.join(folder, "Bookmarks"), "w") as f:
+                json.dump({"roots": {"bookmark_bar": {"children": bar}, "other": {"children": []}}}, f)
+
+        link = lambda name: {"type": "url", "name": name, "url": f"https://{name}.example/"}
+        sync = 'const { LunoChromeSync } = ChromeUtils.importESModule("resource:///modules/LunoChromeSync.sys.mjs");'
+        state = """
+          const tree = await PlacesUtils.promiseBookmarksTree(PlacesUtils.bookmarks.toolbarGuid);
+          const names = n => n.children ? { [n.title]: n.children.map(names) } : n.title;
+          const seen = []; for (const n of [1, 2]) seen.push(await PlacesUtils.history.hasVisits(`https://visited${n}.example/`));
+          return [(tree.children ?? []).filter(n => n.title == "Chrome").map(names), seen, Services.prefs.getStringPref("luno.chrome-sync.problem", "")];"""
+        chrome_changes(1, [link("one"), {"type": "folder", "name": "Trips", "children": [link("two")]}, {"type": "url", "name": "bad", "url": "chrome://settings/"}])
+        found = self.js(sync + "const all = await LunoChromeSync.profiles(); await LunoChromeSync.link(all.find(p => p.browser == 'chromium')); return all.find(p => p.browser == 'chromium')")
+        self.assertEqual([found["profile"], found["name"]], ["Default", "Chromium: Sam"])
+        self.assertEqual(self.js(state), [[{"Chrome": ["one", {"Trips": ["two"]}]}], [True, False], ""])
+        time.sleep(.02)
+        chrome_changes(2, [link("three")])
+        self.js(sync + "await LunoChromeSync.sync()")
+        self.assertEqual(self.js(state), [[{"Chrome": ["three"]}], [True, True], ""])
+        self.js(sync + "LunoChromeSync.unlink()")
+        self.assertEqual(self.js(state)[0], [{"Chrome": ["three"]}])  # what came over stays
+        self.assertIsNone(self.js(sync + "return LunoChromeSync.linked"))
+        db.close()
+
     def test_terminal_command(self):
         self.js("document.getElementById('cmd_lunoNewTerminal').doCommand()")
         self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:terminal'"))
@@ -262,7 +300,7 @@ class Luno(unittest.TestCase):
         self.assertEqual(self.js("return gURLBar.value"), "luno://break")
         self.js(inside + "page.querySelector('#start').click()")
         # Needs a sound output; a virtual one (pulseaudio with module-null-sink) is enough.
-        works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 800)); return c.state == 'running'")
+        works = self.js("const c = new window.AudioContext(); await new Promise(r => setTimeout(r, 2500)); return c.state == 'running'")
         if not works:
             print("\nno sound output here: the break sounds were not checked")
         for sound in ("music", "rain", "waves", "wind") if works else ():

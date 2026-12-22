@@ -74,6 +74,7 @@ def place(picture, colour, cover, front, cloud_colour, wrap, haze):
     colour = colour + (around * cover - colour) * (haze + wrap * edge)
     picture = picture * (1 - cover) + colour
     for amount, source in front:
+        amount = blur(np.repeat(amount, 3, 2), 9)[..., :1]  # soft, like the sky it will lie on
         picture = mix(picture, cloud_colour(source), amount)
         cover = cover * (1 - amount)
     return np.concatenate([picture, cover], 2)

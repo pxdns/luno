@@ -64,6 +64,42 @@ APP = {
         ("https://zen-browser.app/mods/", f"{REPO}"),
     ],
     C + "zen-components/windows/zen-settings-window.xhtml": [
+        ('  <html:script type="module" src="chrome://browser/content/zen-components/windows/settings/ZenSettingsWindow.mjs"/>\n',
+         '  <html:script type="module" src="chrome://browser/content/zen-components/windows/settings/ZenSettingsWindow.mjs"/>\n'
+         '  <html:script type="module" src="chrome://browser/content/luno/settings.mjs"/>\n'),
+        ("""          <html:div class="zen-settings-group">
+            <html:h2 data-l10n-id="zen-settings-window-startup-header"/>
+""", """          <html:div class="zen-settings-group">
+            <html:h2>Chrome on this computer</html:h2>
+            <html:div class="zen-settings-card">
+              <html:div id="luno-chrome-choose" class="zen-settings-row" hidden="hidden">
+                <html:label class="zen-settings-row-text" for="luno-chrome-profile">
+                  <html:span>Keep luno in step with Chrome</html:span>
+                  <html:span class="zen-settings-row-description">Brings your bookmarks, history, passwords, extensions and settings, then follows what changes. Stay signed in to Chrome and it keeps syncing with your other devices.</html:span>
+                </html:label>
+                <html:select id="luno-chrome-profile"/>
+                <html:button id="luno-chrome-link" class="zen-settings-button zen-settings-button-primary">Link</html:button>
+              </html:div>
+              <html:div id="luno-chrome-none" class="zen-settings-row">
+                <html:span class="zen-settings-row-text">
+                  <html:span>Keep luno in step with Chrome</html:span>
+                  <html:span class="zen-settings-row-description">No Chrome profile was found. Install Chrome and sign in there, then open Settings again.</html:span>
+                </html:span>
+              </html:div>
+              <html:div id="luno-chrome-linked" class="zen-settings-row" hidden="hidden">
+                <html:span class="zen-settings-row-text">
+                  <html:span id="luno-chrome-name"/>
+                  <html:span id="luno-chrome-status" class="zen-settings-row-description" role="status"/>
+                </html:span>
+                <html:button id="luno-chrome-now" class="zen-settings-button">Sync now</html:button>
+                <html:button id="luno-chrome-unlink" class="zen-settings-button">Unlink</html:button>
+              </html:div>
+            </html:div>
+          </html:div>
+
+          <html:div class="zen-settings-group">
+            <html:h2 data-l10n-id="zen-settings-window-startup-header"/>
+"""),
         ("""        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
 """, """        <html:section id="zen-settings-pane-appearance" class="zen-settings-pane" role="tabpanel" data-pane="appearance" hidden="hidden">
           <html:div class="zen-settings-group">
@@ -219,6 +255,10 @@ APP = {
   {
     l10nId: "zen-action-open-private-window",
 """),
+    ],
+    # A new profile starts with luno's own first steps, in a full window; an address would open a small one.
+    "modules/profiles/SelectableProfileService.sys.mjs": [
+        ('      this.launchInstance(profile, ["about:newprofile"]);\n', "      this.launchInstance(profile);\n"),
     ],
     # ---- Chrome's settings in the import wizard (see GRE) ----
     C + "migration/migration-wizard-constants.mjs": [

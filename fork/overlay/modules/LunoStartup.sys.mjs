@@ -5,6 +5,7 @@
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   LunoChromeExtensions: "resource:///modules/LunoChromeExtensions.sys.mjs",
+  LunoChromeSync: "resource:///modules/LunoChromeSync.sys.mjs",
   LunoUpdate: "resource:///modules/LunoUpdate.sys.mjs",
 });
 
@@ -57,6 +58,10 @@ export const LunoStartup = {
     this.decorate(window);
     lazy.LunoChromeExtensions.watch(window);
     lazy.LunoUpdate.checkInBackground(window);
+    if (lazy.LunoChromeSync.linked) {
+      lazy.LunoChromeSync.start();
+      window.setTimeout(() => lazy.LunoChromeSync.sync().catch(console.error), 8000); // after the tabs
+    }
   },
 
   /** Clouds behind the window's colour, and the quiet page an empty Space shows. */
