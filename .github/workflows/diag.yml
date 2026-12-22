@@ -1,0 +1,21 @@
+name: diag
+on: { push: { branches: ["claude/kind-cerf-xepl1r"] } }
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-2022, name: windows-x64 }, { os: windows-11-arm, name: windows-arm64 }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/cache@v4
+        with: { path: fork/cache, key: "fork-${{ matrix.name }}-${{ hashFiles('fork/upstream.json') }}" }
+      - run: python -m pip install --quiet pillow==13.0.0
+      - run: python fork/build.py --platform ${{ matrix.name }}
+        shell: bash
+      - run: python tests/fork/diag.py pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pictures-diag-${{ matrix.name }}", path: pictures }
