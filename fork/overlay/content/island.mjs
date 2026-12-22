@@ -8,9 +8,11 @@ const { CHANGED, LEVELS, LunoIsland } = ChromeUtils.importESModule("resource:///
 
 const $ = id => document.getElementById(id);
 const WIDTH = { small: 250, open: 380 };
+const WING = 48; // what stands out on each side of a Mac's camera
 const make = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let bars = null; // made when first drawn: it takes a tenth of a second, which every start would wait for
+let around = null; // the camera it is placed around
 let open = false, wide = false, dragging = false, closing = 0;
 
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -18,9 +20,11 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 /** Centred on the top edge of the screen. The window grows before the island does, and shrinks after it. */
 function place(grow) {
   wide = grow;
-  const width = grow ? WIDTH.open : WIDTH.small;
-  const x = Math.round(screen.left + (screen.width - width) / 2);
-  $("panel").sizeTo(width, grow ? height() : 34);
+  const { notch } = LunoIsland;
+  const width = grow ? openWidth() : notch ? notch.width + 2 * WING : WIDTH.small;
+  const middle = notch ? notch.left + notch.width / 2 : screen.width / 2;
+  const x = Math.round(screen.left + middle - width / 2);
+  $("panel").sizeTo(width, grow ? height() : notch?.height ?? 34);
   if ($("panel").state == "open") {
     $("panel").moveTo(x, screen.top);
   } else {
@@ -28,10 +32,18 @@ function place(grow) {
   }
 }
 
-const height = () => (LunoIsland.track ? 128 : 66) + LunoIsland.downloads.length * 40;
+const openWidth = () => Math.max(WIDTH.open, (LunoIsland.notch?.width ?? 0) + 4 * WING);
+const height = () => (LunoIsland.notch?.height ?? 0) + (LunoIsland.track ? 128 : 66) + LunoIsland.downloads.length * 40;
 
 function measure() {
-  $("panel").style.setProperty("--height", `${height()}px`);
+  const { notch } = LunoIsland, { style } = $("panel");
+  style.setProperty("--height", `${height()}px`);
+  style.setProperty("--wide", `${openWidth()}px`);
+  if (notch) {
+    style.setProperty("--notch-width", `${notch.width + 2 * WING}px`);
+    style.setProperty("--notch-height", `${notch.height}px`);
+  }
+  $("island").dataset.notch = !!notch;
   $("island").dataset.open = open;
 }
 
@@ -50,12 +62,14 @@ function setOpen(on) {
   }
 }
 
+const position = track => Math.min(track.length || Infinity, track.position + (track.playing ? (Date.now() - track.at) / 1000 : 0));
+
 function time() {
   const { track } = LunoIsland;
   if (!track || dragging) {
     return;
   }
-  const now = Math.min(track.length || Infinity, track.position + (track.playing ? (Date.now() - track.at) / 1000 : 0));
+  const now = position(track);
   $("time").hidden = !track.length;
   $("seek").max = Math.floor(track.length);
   $("seek").value = now;
@@ -63,12 +77,29 @@ function time() {
   $("length").textContent = clock(track.length);
 }
 
-/** The sound itself where it can be heard (Linux). Elsewhere the row stays flat: it never pretends. */
+/** How far the song or the download is, from 0 to 1. */
+function done() {
+  const { track, downloads } = LunoIsland;
+  return track ? position(track) / track.length || 0 : (downloads[0]?.progress ?? 0) / 100;
+}
+
+/** The sound itself where it can be heard (Linux). Elsewhere a ring that fills: it never pretends. */
 function draw() {
   bars ??= $("bars").getContext("2d");
   const { width, height } = $("bars");
-  const levels = LunoIsland.levels ?? [];
+  const { levels } = LunoIsland;
   bars.clearRect(0, 0, width, height);
+  if (!levels) {
+    const x = width - height / 2, radius = height / 2 - 6;
+    bars.lineWidth = 5;
+    for (const [colour, part] of [["rgb(255 255 255 / 0.22)", 1], ["#8fc3ff", done()]]) {
+      bars.strokeStyle = colour;
+      bars.beginPath();
+      bars.arc(x, height / 2, radius, -Math.PI / 2, (part * 2 - 0.5) * Math.PI);
+      bars.stroke();
+    }
+    return;
+  }
   bars.fillStyle = "#8fc3ff";
   const count = 8, step = width / count;
   for (let i = 0; i < count; i++) {
@@ -87,7 +118,6 @@ function show() {
   $("title").textContent = track?.title ?? (main ? "Downloading" : "");
   $("artist").textContent = track ? [track.artist, track.source].filter(Boolean).join(", ") : main?.name ?? "";
   $("art").src = track?.art || (track ? "chrome://browser/content/luno/luno-night.svg" : "chrome://browser/skin/zen-icons/downloads.svg");
-  $("bars").hidden = !track;
   $("more").hidden = !track;
   $("play").dataset.playing = !!track?.playing;
   $("play").ariaLabel = track?.playing ? "Pause" : "Play";
@@ -108,14 +138,13 @@ function show() {
     LunoIsland.send(`levels ${wanted ? "on" : "off"}`);
   }
   time();
-  if (track) {
-    draw();
-  }
+  draw();
   measure();
   if (!LunoIsland.shown) {
     setOpen(false);
     $("panel").hidePopup();
-  } else if (wide || $("panel").state == "closed") {
+  } else if (wide || $("panel").state == "closed" || LunoIsland.notch != around) {
+    around = LunoIsland.notch;
     place(wide);
   }
 }
@@ -146,7 +175,16 @@ window.addEventListener("unload", () => {
   Services.obs.removeObserver(draw, LEVELS);
   LunoIsland.send("levels off");
 }, { once: true });
-setInterval(() => open && time(), 500);
+setInterval(() => {
+  if (LunoIsland.shown) {
+    if (!LunoIsland.levels) {
+      draw();
+    }
+    if (open) {
+      time();
+    }
+  }
+}, 500);
 if (document.readyState != "complete") {
   await new Promise(done => window.addEventListener("load", done, { once: true }));
 }

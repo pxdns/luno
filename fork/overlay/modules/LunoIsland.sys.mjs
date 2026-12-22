@@ -4,7 +4,8 @@
 
 /**
  * The island: a small black shape at the top edge of the screen, over every app, that shows what is
- * playing on this computer and how far downloads are. `luno --media` says what is playing.
+ * playing on this computer and how far downloads are. `luno --media` says what is playing. On a Mac with
+ * a camera in the screen it wraps around that: `luno --notch` says where it is.
  */
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
@@ -29,10 +30,18 @@ let levels = null;
 let holder = null; // the window that holds the panel; opened once, so that a new song never takes the focus
 let shown = false;
 let hidden = null; // the song that was put away
+let notch = null;
 let leaving = null;
 const downloads = new Set();
 
 const songOf = t => t && `${t.source}\n${t.title}\n${t.artist}`;
+
+/** The small program next to the browser's own. */
+function command() {
+  const file = Services.dirsvc.get("XREExeF", Ci.nsIFile).parent;
+  file.append(AppConstants.platform == "win" ? "luno.exe" : "luno");
+  return file.path;
+}
 
 export const LunoIsland = {
   get enabled() {
@@ -51,6 +60,35 @@ export const LunoIsland = {
   /** Whether there is something to show now. */
   get shown() {
     return shown;
+  },
+
+  /** Where the camera is on a Mac that has it in the screen: `{ left, width, height }`, or null. */
+  get notch() {
+    return notch;
+  },
+
+  set notch(place) {
+    if (JSON.stringify(place) != JSON.stringify(notch)) {
+      notch = place;
+      Services.obs.notifyObservers(null, CHANGED);
+    }
+  },
+
+  /** Asked each time the island appears: another screen may be the main one by then. */
+  async measure() {
+    if (AppConstants.platform != "macosx") {
+      return;
+    }
+    try {
+      const { stdout } = await lazy.Subprocess.call({ command: command(), arguments: ["--notch"], stderr: "ignore" });
+      let text = "", part;
+      while ((part = await stdout.readString())) {
+        text += part;
+      }
+      this.notch = JSON.parse(text);
+    } catch (e) {
+      console.error(e);
+    }
   },
 
   get levels() {
@@ -98,15 +136,14 @@ export const LunoIsland = {
       });
     }
     if (this.enabled && this.possible && !helper) {
+      this.measure();
       this.open();
       await this.listen();
     }
   },
 
   async listen() {
-    const command = Services.dirsvc.get("XREExeF", Ci.nsIFile).parent;
-    command.append(AppConstants.platform == "win" ? "luno.exe" : "luno");
-    const mine = lazy.Subprocess.call({ command: command.path, arguments: ["--media"], stderr: "ignore" });
+    const mine = lazy.Subprocess.call({ command: command(), arguments: ["--media"], stderr: "ignore" });
     helper = mine;
     let rest = "";
     try {
@@ -169,7 +206,11 @@ export const LunoIsland = {
       leaving = left > 0 ? lazy.setTimeout(() => this.changed(), left + 20) : null;
     }
     const song = track && songOf(track) != hidden && (track.playing || (shown && leaving));
+    const before = shown;
     shown = !!(song || downloads.size);
+    if (shown && !before) {
+      this.measure();
+    }
     Services.obs.notifyObservers(null, CHANGED);
   },
 

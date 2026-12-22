@@ -407,6 +407,7 @@ mod system {
 #[cfg(target_os = "macos")]
 mod system {
     use super::{Command, Track};
+    use std::path::PathBuf;
     use std::process::{Command as Run, Stdio};
 
     const ASK: &str = r"ObjC.import('Foundation');
@@ -426,7 +427,29 @@ function run() {
   if (args[0] == 'seek') $.MRMediaRemoteSetElapsedTime(Number(args[1])); else $.MRMediaRemoteSendCommand(Number(args[0]), $());
 }";
 
-    pub struct Player;
+    const COVER: &str = r"function run(args) {
+  $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
+  const info = $.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem.nowPlayingInfo;
+  const picture = info.valueForKey('kMRMediaRemoteNowPlayingInfoArtworkData');
+  return !picture.isNil() && picture.writeToFileAtomically(args[0], true) ? 'yes' : 'no';
+}";
+    /// How often to ask for a song's picture: players often name it a little after the title.
+    const TRIES: u8 = 6;
+
+    #[derive(Default)]
+    pub struct Player {
+        song: String,
+        asked: u8,
+        /// The picture of this song, in the person's own temporary folder, until the next song.
+        cover: Option<PathBuf>,
+        count: u32,
+    }
+
+    impl Drop for Player {
+        fn drop(&mut self) {
+            self.forget();
+        }
+    }
 
     fn script(source: &str, args: &[&str]) -> Option<String> {
         let out = Run::new("/usr/bin/osascript")
@@ -445,7 +468,32 @@ function run() {
 
     impl Player {
         pub fn new() -> Result<Self, String> {
-            Ok(Self)
+            Ok(Self::default())
+        }
+
+        fn forget(&mut self) {
+            if let Some(file) = self.cover.take() {
+                let _ = std::fs::remove_file(file);
+            }
+        }
+
+        fn cover(&mut self, song: String) -> String {
+            if song != self.song {
+                self.forget();
+                self.song = song;
+                self.asked = 0;
+            }
+            if self.cover.is_none() && self.asked < TRIES {
+                self.asked += 1;
+                self.count += 1; // a new name each time, or the last song's picture would be shown again
+                let name = format!("luno-cover-{}-{}", std::process::id(), self.count);
+                let file = std::env::temp_dir().join(name);
+                if script(COVER, &[&file.to_string_lossy()]).as_deref() == Some("yes") {
+                    self.cover = Some(file);
+                }
+            }
+            let file = self.cover.as_ref();
+            file.map_or(String::new(), |f| format!("file://{}", f.display()))
         }
 
         pub fn current(&mut self) -> Option<Track> {
@@ -458,7 +506,7 @@ function run() {
                 source: source.into(),
                 title: title.into(),
                 artist: artist.into(),
-                art: String::new(),
+                art: self.cover(format!("{source}\t{title}\t{artist}")),
                 playing: playing == "true",
                 position: position.parse().unwrap_or(0.0),
                 length: length.parse().unwrap_or(0.0),

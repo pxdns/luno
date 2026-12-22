@@ -3,8 +3,12 @@
 
 usage: tests/fork/smoke.py PROGRAM PICTURES_FOLDER
 """
+import base64
 import http.server
+import json
 import os
+import struct
+import subprocess
 import sys
 import threading
 import time
@@ -16,12 +20,20 @@ from marionette import Browser  # noqa: E402
 PAGE = b"<!doctype html><title>A test page</title><h1 style='font:48px sans-serif'>Hello from a real page</h1><script>document.title += ' ' + (6 * 7)</script>"
 
 
+COVER = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+SONG = b"""<!doctype html><title>A song</title><audio src="/tone.wav" autoplay loop></audio><script>
+navigator.mediaSession.metadata = new MediaMetadata({ title: "Heard for real", artist: "luno", artwork: [{ src: "/cover.png", sizes: "1x1", type: "image/png" }] })</script>"""
+TONE = b"RIFF" + struct.pack("<I", 36 + 160000) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" + struct.pack("<I", 160000) + struct.pack("<hhhh", 0, 900, 0, -900) * 20000
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        body, kind = {"/song": (SONG, "text/html"), "/tone.wav": (TONE, "audio/wav"), "/cover.png": (COVER, "image/png")}.get(self.path, (PAGE, "text/html"))
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(PAGE)
+        self.wfile.write(body)
 
     def log_message(self, *_):
         pass
@@ -103,6 +115,64 @@ def pages(b, folder):
     return seen
 
 
+def island(b, folder):
+    """The island is at the very top of the screen, and wraps around a Mac's camera."""
+    module = "const { LunoIsland: L } = ChromeUtils.importESModule('resource:///modules/LunoIsland.sys.mjs'); "
+    parts = module + "const d = Services.wm.getMostRecentWindow('luno:island')?.document, w = d?.defaultView; "
+    if not b.js(module + "return L.possible;"):
+        return "no island on this system"
+    where = parts + """
+      await new Promise(r => setTimeout(r, 900));
+      const o = d.getElementById("panel").getOuterScreenRect(), s = w.screen;
+      return [o.left - s.left, o.top - s.top, o.width, o.height, s.width];"""
+    b.js(module + "L.hear({ track: { source: 'check', title: 'A test song', artist: 'Nobody', art: '', playing: true, position: 20, length: 60 } });")
+    until = time.time() + 15
+    while not b.js(parts + "return d?.getElementById('panel')?.state == 'open';"):
+        assert time.time() < until, "the island did not open"
+        time.sleep(.2)
+    seen = {"plain": b.js(where), "real camera": b.js(module + "return L.notch;")}
+    screen_picture(folder, "island")
+    left, width, height = 500, 185, 32
+    b.js(module + "L.notch = args[0];", {"left": left, "width": width, "height": height})
+    seen["around a camera"] = b.js(where)
+    screen_picture(folder, "island-camera")
+    b.js(parts + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter'));")
+    seen["open"] = b.js(where)
+    screen_picture(folder, "island-camera-open")
+    b.js(parts + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave')); L.notch = null; L.hear({ track: null });")
+    print("     ", json.dumps(seen))
+    x, top, wide, _, screen = seen["plain"]
+    assert top == 0 and abs(x + wide / 2 - screen / 2) <= 1, "not at the top, in the middle"
+    x, top, wide, high, _ = seen["around a camera"]
+    assert top == 0 and high == height and x < left - 30 and x + wide > left + width + 30, "not around the camera"
+    assert seen["open"][1] == 0 and seen["open"][3] > 150, "it does not open"
+    return "at the top of the screen"
+
+
+def now_playing(b, url):
+    """What the Mac itself says is playing, with its cover. A machine without sound may stay silent: that is said, not failed."""
+    if sys.platform != "darwin":
+        return "looked at on Macs only"
+    b.js("Services.prefs.setIntPref('media.autoplay.default', 0);")
+    b.js(OPEN, url + "song")
+    track = "return ChromeUtils.importESModule('resource:///modules/LunoIsland.sys.mjs').LunoIsland.track;"
+    until, seen = time.time() + 25, None
+    while time.time() < until and not (seen and seen["title"] == "Heard for real" and seen["art"]):
+        time.sleep(.5)
+        seen = b.js(track)
+    if not seen:
+        return "nothing was heard on this machine, so this was NOT checked"
+    b.js("window.gBrowser.removeTab(window.gBrowser.selectedTab);")
+    assert seen["title"] == "Heard for real", seen
+    return seen
+
+
+def screen_picture(folder, name):
+    """The whole screen, which the browser's own pictures cannot show."""
+    if sys.platform == "darwin":
+        subprocess.run(["screencapture", "-x", os.path.join(folder, name + "-screen.png")], check=False)
+
+
 def sandbox(b, _):
     level = b.js("return [Services.prefs.getIntPref('security.sandbox.content.level', -1), Services.appinfo.QueryInterface(Ci.nsIXULRuntime).fissionAutostart];")
     assert level[0] > 0, level
@@ -119,7 +189,7 @@ def main():
     b = Browser(program, {"zen.welcome-screen.seen": True}, size=(1280, 800))
     print(f"ok   started in {time.time() - started:.1f} s")
     failed = 0
-    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder)):
+    for check, value in ((name, None), (sandbox, None), (new_tab, None), (web_page, url), (ad_blocker, None), (terminal, None), (pages, folder), (island, folder), (now_playing, url)):
         try:
             print("ok  ", check.__name__, check(b, value))
         except Exception:

@@ -19,6 +19,7 @@ cfg-if
 cfg_aliases
 concurrent-queue
 crossbeam-utils
+dispatch2
 downcast-rs
 endi
 enumflags2
@@ -47,6 +48,11 @@ log
 memchr
 memoffset
 nix
+objc2
+objc2-app-kit
+objc2-core-foundation
+objc2-encode
+objc2-foundation
 once_cell
 ordered-stream
 parking

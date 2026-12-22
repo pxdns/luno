@@ -35,9 +35,16 @@
   transition: width 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), height 0.25s cubic-bezier(0.3, 1.2, 0.4, 1), border-radius 0.25s;
 
   &[data-open="true"] {
-    width: 380px;
+    width: var(--wide);
     height: var(--height);
     border-radius: 0 0 26px 26px;
+  }
+
+  /* Around a Mac's camera: the picture on its left, the sound on its right, and nothing behind it. */
+  &[data-notch="true"]:not([data-open="true"]) {
+    width: var(--notch-width);
+    height: var(--notch-height);
+    border-radius: 0 0 11px 11px;
   }
 }
 
@@ -52,6 +59,16 @@
   [data-open="true"] & {
     height: 58px;
     padding: 6px 18px 0;
+  }
+
+  [data-notch="true"] & {
+    height: var(--notch-height);
+    padding: 0 8px 0 12px;
+  }
+
+  [data-notch="true"][data-open="true"] & {
+    height: calc(var(--notch-height) + 58px);
+    padding: calc(var(--notch-height) + 6px) 18px 0;
   }
 }
 
@@ -75,6 +92,10 @@
   flex: 1;
   min-width: 0;
 
+  [data-notch="true"]:not([data-open="true"]) & {
+    visibility: hidden;
+  }
+
   & > * {
     display: block;
     overflow: hidden;
@@ -97,6 +118,11 @@
 #bars {
   width: 44px;
   height: 22px;
+
+  [data-notch="true"]:not([data-open="true"]) & {
+    width: 34px;
+    height: 17px;
+  }
 }
 
 #more {

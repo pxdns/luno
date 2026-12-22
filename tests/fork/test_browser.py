@@ -217,7 +217,8 @@ class Luno(unittest.TestCase):
             time.sleep(0.2)
 
     def open(self, url):
-        self.js("gBrowser.selectedTab = gBrowser.addTrustedTab(args[0])", url)
+        self.js("gBrowser.selectedTab = gBrowser.addTrustedTab(args[0]); (window.testTabs ??= []).push(gBrowser.selectedTab)", url)
+        self.addCleanup(self.js, "for (const t of window.testTabs?.splice(0) ?? []) if (t.isConnected && !t.closing) gBrowser.removeTab(t, { animate: false })")
         self.until("return gBrowser.selectedBrowser.currentURI.spec == args[0] && !gBrowser.selectedBrowser.webProgress.isLoadingDocument", url)
 
     def test_identity(self):
@@ -457,6 +458,7 @@ class Luno(unittest.TestCase):
             if shutil.which("parec"):
                 # 440 Hz lies in the lower half of the bands.
                 self.assertTrue(self.until(module + "const l = L.levels; return !!l && Math.max(...l) > 20 && l.indexOf(Math.max(...l)) < 9"))
+            self.around_a_camera(module, island)
             self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter')); d.getElementById('play').click()")
             self.assertTrue(self.until(module + "return L.track?.playing === false"))
             self.js(island + "d.getElementById('play').click()")
@@ -467,6 +469,32 @@ class Luno(unittest.TestCase):
             self.assertTrue(self.until("return !Services.wm.getMostRecentWindow('luno:island')"))
         finally:
             self.js("Services.prefs.clearUserPref('luno.island.enabled'); Services.prefs.clearUserPref('media.autoplay.default'); gBrowser.removeCurrentTab()")
+
+    def around_a_camera(self, module, island):
+        """On a Mac with a camera in its screen, nothing may stand behind that. Here a camera is pretended, off the middle."""
+        left, width, height = 500, 185, 32
+        self.js(module + "L.notch = args[0]", {"left": left, "width": width, "height": height})
+        boxes = island + """
+          await new Promise(r => setTimeout(r, 700)); // the island takes a moment to change its shape
+          const o = d.getElementById("panel").getOuterScreenRect(), seen = {};
+          for (const id of ["island", "art", "bars", "title", "play"]) {
+            const e = d.getElementById(id), b = e.getBoundingClientRect(), r = d.getElementById("island").getBoundingClientRect();
+            seen[id] = w.getComputedStyle(e).visibility == "hidden" ? null : [o.left - w.screen.left + b.left - r.left, b.top - r.top, b.width, b.height].map(Math.round);
+          }
+          return seen;"""
+        try:
+            closed = self.js(boxes)
+            self.assertEqual(closed["island"], [left - 48, 0, width + 96, height])
+            self.assertLessEqual(closed["art"][0] + closed["art"][2], left)
+            self.assertGreaterEqual(closed["bars"][0], left + width)
+            self.assertIsNone(closed["title"])
+            self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseenter'))")
+            opened = self.js(boxes)
+            for part in ("art", "bars", "title", "play"):
+                self.assertGreaterEqual(opened[part][1], height, part)
+        finally:
+            self.js(island + "d.getElementById('panel').dispatchEvent(new w.MouseEvent('mouseleave'))")
+            self.js(module + "L.notch = null")
 
     def lock_or_unlock(self, *answers):
         """Uses the Space's own command, and answers the prompts it opens; None cancels one."""
