@@ -37,6 +37,12 @@ function draw() {
   root.classList.toggle("night-now", night > 0.5);
 }
 
+// Scrolling glides to a stop, and links glide to their section. People who asked for less motion
+// scroll as they always do, and the keyboard, touch and find-in-page work as before.
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  new Lenis({ autoRaf: true, lerp: 0.085, anchors: true });
+}
+
 const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
 addEventListener("scroll", queue, { passive: true });
 addEventListener("resize", queue);

@@ -9,7 +9,6 @@
   --ink: #081b3d;
   --night: 0; /* 0 is day, 1 is night; front.js sets it from the scroll position */
   color-scheme: light;
-  scroll-behavior: smooth;
 }
 
 * {
@@ -41,7 +40,6 @@ body {
     inset: -7% -4%;
     background: url("assets/sky/sky-day.webp") 50% 40% / cover;
     transform: translate3d(0, calc(var(--page, 0) * -5%), 0) scale(1.03);
-    filter: blur(5px); /* far away, like the background of a photograph */
   }
 
   & .night {
@@ -662,10 +660,6 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    scroll-behavior: auto;
-  }
-
   .js .rise {
     height: auto;
 

@@ -78,8 +78,9 @@ def place(picture, colour, cover, front, cloud_colour, wrap, haze):
 
 
 def save(name, picture, quality):
-    if EMPTY:
-        Image.fromarray((np.clip(picture, 0, 1) * 255 + .5).astype("uint8")).save(os.path.join(sys.argv[1], name.replace("jpg", "webp")), quality=quality - 8, method=6)
+    if EMPTY:  # soft, like the background of a photograph
+        soft = Image.fromarray((np.clip(picture, 0, 1) * 255 + .5).astype("uint8")).filter(ImageFilter.GaussianBlur(6))
+        soft.save(os.path.join(sys.argv[1], name.replace("jpg", "webp")), quality=quality - 8, method=6)
         return
     noise = np.random.default_rng(3).normal(0, .0028, (H, W, 1))  # keeps the smooth sky from showing bands
     Image.fromarray((np.clip(picture + noise, 0, 1) * 255 + .5).astype("uint8")).save(os.path.join(sys.argv[1], name), quality=quality, optimize=True, progressive=True)

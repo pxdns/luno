@@ -41,6 +41,17 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   assert.match(await p.evaluate(() => getComputedStyle(document.querySelector(".spaces .stack img:last-child")).clipPath), /^inset\((0px ?)+0%\)$/);
   ok("scrolling goes through all four Spaces");
 
+  await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await p.mouse.move(700, 500);
+  await p.mouse.wheel(0, 600);
+  const seen = [];
+  for (let i = 0; i < 12; i++) { seen.push(Math.round(await p.evaluate(() => scrollY))); await p.waitForTimeout(90); }
+  assert.ok(new Set(seen).size > 4 && seen.every((y, i) => !i || y >= seen[i - 1]) && seen.at(-1) > 550, `glides: ${seen}`);
+  await p.click('header a[href="#break"]');
+  await p.waitForFunction(() => Math.abs(document.querySelector("#break").getBoundingClientRect().top) < 3, null, { timeout: 8000 });
+  await p.waitForFunction(() => !document.documentElement.classList.contains("lenis-scrolling"));
+  ok("the wheel glides to a stop, and menu links glide to their section");
+
   await scroll(p, ".late", 0);
   const dark = () => p.evaluate(() => [document.documentElement.classList.contains("night-now"), getComputedStyle(document.querySelector(".sky .night")).opacity, getComputedStyle(document.querySelector(".late .stack img:last-child")).opacity]);
   assert.deepEqual(await dark(), [false, "0", "0"]);
