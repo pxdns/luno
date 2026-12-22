@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const WIDTH = { small: 250, open: 380 };
 const make = tag => document.createElementNS("http://www.w3.org/1999/xhtml", tag);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const bars = $("bars").getContext("2d");
+let bars = null; // made when first drawn: it takes a tenth of a second, which every start would wait for
 let open = false, wide = false, dragging = false, closing = 0;
 
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -65,6 +65,7 @@ function time() {
 
 /** The sound itself where it can be heard (Linux). Elsewhere the row stays flat: it never pretends. */
 function draw() {
+  bars ??= $("bars").getContext("2d");
   const { width, height } = $("bars");
   const levels = LunoIsland.levels ?? [];
   bars.clearRect(0, 0, width, height);
@@ -107,7 +108,9 @@ function show() {
     LunoIsland.send(`levels ${wanted ? "on" : "off"}`);
   }
   time();
-  draw();
+  if (track) {
+    draw();
+  }
   measure();
   if (!LunoIsland.shown) {
     setOpen(false);
