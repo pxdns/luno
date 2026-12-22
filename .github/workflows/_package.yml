@@ -78,7 +78,6 @@ jobs:
       - name: Install and open it (Mac)
         if: runner.os == 'macOS'
         run: |
-          python tests/fork/installers.py disk dist/luno-${{ matrix.name }}.dmg pictures
           printf 'Y\n' | PAGER=cat hdiutil attach dist/luno-${{ matrix.name }}.dmg -mountpoint /Volumes/luno-check -nobrowse -quiet
           [ "$(readlink /Volumes/luno-check/Applications)" = /Applications ]
           ditto /Volumes/luno-check/luno.app /Applications/luno.app
@@ -90,6 +89,7 @@ jobs:
           npm install --global --silent playwright-core@1.63.0
           python tests/fork/real_chrome.py /Applications/luno.app/Contents/MacOS/luno pictures
           python tests/fork/installers.py dist pictures
+          python tests/fork/installers.py disk dist/luno-${{ matrix.name }}.dmg pictures
       - name: Install and open it (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
