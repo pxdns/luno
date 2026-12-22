@@ -21,20 +21,30 @@ function progress(scene) {
   return extra > 40 ? clamp(-box.top / extra) : clamp((innerHeight - box.top) / (innerHeight + box.height));
 }
 
-/** The window comes apart, every layer is named from the bottom up, and it closes again. */
+/** The window leans back, its layers lift off one after another from the top, each with its name, and it closes again. */
 function explode() {
   const box = inside.getBoundingClientRect();
   if (!inside.classList.contains("moving") || box.bottom < 0 || box.top > innerHeight) {
     return;
   }
-  const p = progress(inside), apart = ease(clamp((p - 0.06) / 0.3)) * (1 - ease(clamp((p - 0.84) / 0.16)));
-  inside.style.setProperty("--e", apart.toFixed(4));
+  const p = progress(inside), whole = ease(clamp((p - 0.86) / 0.14));
+  const lean = ease(clamp((p - 0.03) / 0.2)) * (1 - whole);
+  /** How far layer i has come off the one below it. */
+  const off = (i) => ease(clamp((p - 0.14 - (layers.length - 1 - i) * 0.095) / 0.12)) * (1 - whole);
+  inside.style.setProperty("--e", lean.toFixed(4));
+  let height = 0;
+  layers.forEach((corner, i) => {
+    height += i && off(i);
+    corner.parentElement.style.setProperty("--up", height.toFixed(4));
+    corner.parentElement.style.setProperty("--off", off(i).toFixed(4));
+  });
+  inside.style.setProperty("--rise", (height / (layers.length - 1)).toFixed(4));
   inside.style.setProperty("--turn", (p - 0.5).toFixed(4));
   const list = labels[0].parentElement.getBoundingClientRect(), column = list.width * (innerWidth < 760 ? 0.72 : 0.68);
   const corners = layers.map((i) => i.getBoundingClientRect());
   const start = Math.max(column, ...corners.map((c) => c.left - list.left + (innerWidth < 760 ? 18 : 60)));
   labels.forEach((label, i) => {
-    const seen = ease(clamp((p - 0.3 - i * 0.05) / 0.07)) * (1 - ease(clamp((p - 0.82) / 0.05)));
+    const seen = ease(clamp((off(i) - 0.45) / 0.5)) * (1 - ease(clamp((p - 0.83) / 0.05)));
     label.style.setProperty("--seen", seen.toFixed(4));
     label.style.setProperty("--line", `${Math.max(0, start - 14 - (corners[i].left - list.left)).toFixed(1)}px`);
     label.style.transform = `translate(${start.toFixed(1)}px, calc(${(corners[i].top - list.top).toFixed(1)}px - 0.72em))`;

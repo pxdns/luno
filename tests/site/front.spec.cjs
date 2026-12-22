@@ -55,14 +55,21 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   const opened = () => p.evaluate(() => [Number(document.querySelector(".inside").style.getPropertyValue("--e")), [...document.querySelectorAll(".inside li")].map((l) => [l.querySelector("b").innerText, Number(getComputedStyle(l).opacity), l.getBoundingClientRect()])]);
   await scroll(p, ".inside", 0);
   assert.equal((await opened())[0], 0);
-  await scroll(p, ".inside", 0.7);
+  let before = -1;
+  for (const place of [0.2, 0.32, 0.42, 0.52, 0.62, 0.74]) { // one more layer at each step
+    await scroll(p, ".inside", place);
+    const seen = (await opened())[1].filter((l) => l[1] > 0.5).length;
+    assert.ok(seen > before && seen <= before + 2, `${seen} names after ${before}`);
+    before = seen;
+  }
+  await scroll(p, ".inside", 0.78);
   const [apart, named] = await opened();
   assert.equal(apart, 1);
   assert.deepEqual(named.map((l) => l[0]), ["The sky", "The page", "uBlock Origin", "Spaces", "Search", "Halo"]);
   assert.ok(named.every(([, seen, box], i) => seen == 1 && box.right < 1440 && box.bottom < 900 && (!i || box.bottom <= named[i - 1][2].top + 1)), JSON.stringify(named));
   await scroll(p, ".inside", 1);
   assert.equal((await opened())[0], 0);
-  ok("the window comes apart into six layers, each with its name, and closes again");
+  ok("the window comes apart layer by layer as the page is scrolled, each with its name, and closes again");
 
   await scroll(p, ".late", 0);
   const dark = () => p.evaluate(() => [document.documentElement.classList.contains("night-now"), getComputedStyle(document.querySelector(".sky .night")).opacity, getComputedStyle(document.querySelector(".late .stack img:last-child")).opacity]);

@@ -1,7 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
-"""Cuts pictures of the real browser into the parts of the exploded view, for the film and the website.
+"""Cuts pictures of the real browser into the parts of the exploded view, of the website.
 
 usage: layers.py CAPTURE_DIR   (after capture.py and desktop.py, whose pictures lie there)
 """
