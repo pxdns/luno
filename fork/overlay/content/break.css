@@ -22,10 +22,14 @@ body {
     filter: blur(var(--luno-blur, 6px));
   }
 
-  & .seal {
+  & .mark {
+    --size: min(24vh, 190px);
     position: fixed;
-    inset: 0;
-    background: url("chrome://browser/content/luno/seal-day.webp") 47.8% 35% / cover no-repeat;
+    top: 7vh;
+    left: calc(50% - var(--size) / 2);
+    width: var(--size);
+    aspect-ratio: 1;
+    background: url("chrome://browser/content/luno/luno-day.svg") center / contain no-repeat;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -36,15 +40,15 @@ body {
       background-image: url("chrome://browser/content/luno/sky-night.jpg");
     }
 
-    & .seal {
-      background-image: url("chrome://browser/content/luno/seal-night.webp");
+    & .mark {
+      background-image: url("chrome://browser/content/luno/luno-night.svg");
     }
   }
 }
 
-/* The sky comes closer and moves away again, too slowly to notice, and the seal floats. */
+/* The sky comes closer and moves away again, too slowly to notice, and luno floats. */
 @media (prefers-reduced-motion: no-preference) {
-  .seal {
+  .mark {
     animation: float 11s ease-in-out infinite alternate;
   }
 

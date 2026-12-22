@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * The film of the seal swimming into the night sky, with luno's theme. It plays once on a
+ * The film of luno floating from day into night, with its theme. It plays once on a
  * computer account: the first time luno starts there, whichever profile that is.
  */
 const FILM = "chrome://browser/content/luno/intro.webm";

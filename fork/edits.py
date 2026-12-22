@@ -108,7 +108,7 @@ APP = {
               <html:div class="zen-settings-row">
                 <html:label class="zen-settings-row-text" for="luno-newtab-blur">
                   <html:span>Soften the sky</html:span>
-                  <html:span class="zen-settings-row-description">Blurs the clouds behind the seal. All the way left is sharp.</html:span>
+                  <html:span class="zen-settings-row-description">Blurs the clouds behind luno. All the way left is sharp.</html:span>
                 </html:label>
                 <html:input id="luno-newtab-blur" type="range" min="0" max="40" step="1" data-pref="luno.newtab.blur"/>
               </html:div>
@@ -441,7 +441,7 @@ pref("luno.chrome-extensions.last-check", 0);
 pref("zen.theme.accent-color", "#5cacf6");
 pref("zen.theme.content-element-separation", 10);
 pref("zen.theme.border-radius", 16);
-// How soft the sky behind the seal is, in pixels.
+// How soft the sky behind luno is, in pixels.
 pref("luno.newtab.blur", 6);
 // Separate people, or separate lives: each profile has its own history, passwords and Spaces.
 pref("browser.profiles.enabled", true);

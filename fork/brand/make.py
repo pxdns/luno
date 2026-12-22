@@ -3,8 +3,11 @@
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(HERE, "logo.svg")) as f:  # drawn by logo.py
-    SHAPES = f.read().split(">", 1)[1].rsplit("</svg>", 1)[0]
+
+
+def shapes(name):  # drawn by logo.py
+    with open(os.path.join(HERE, name)) as f:
+        return f.read().split(">", 1)[1].rsplit("</svg>", 1)[0]
 
 
 def save(name, body, box="0 0 96 96"):
@@ -13,35 +16,30 @@ def save(name, body, box="0 0 96 96"):
                 f'aria-label="luno">\n  <title>luno</title>\n  {body}\n</svg>\n')
 
 
-def seal(colour, moon, scale, x, y):
-    shapes = SHAPES.replace("var(--moon, currentColor)", moon).replace("currentColor", colour)
-    return f'<g transform="translate({x} {y}) scale({scale})">{shapes}</g>'
+def tile(top, bottom, logo, scale=.72):
+    """The app icon: the logo on one quiet colour."""
+    at = 48 - 50 * scale
+    return (f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs>'
+            f'<rect x="4" y="4" width="88" height="88" rx="21" fill="url(#sky)"/><rect x="4.4" y="4.4" width="87.2" height="87.2" rx="20.6" fill="none" stroke="#16245c" stroke-opacity=".10" stroke-width=".8"/>'
+            f'<g transform="translate({at} {at}) scale({scale})">{shapes(logo)}</g>')
 
 
-def tile(top, bottom, cloud, moon, stars=""):
-    """The app icon: the seal and the moon over a bank of cloud."""
-    return (f'<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient>'
-            f'<linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-            f'<clipPath id="tile"><rect x="4" y="4" width="88" height="88" rx="21"/></clipPath></defs>'
-            f'<g clip-path="url(#tile)"><rect width="96" height="96" fill="url(#sky)"/>{stars}'
-            f'<g fill="{cloud}"><g opacity=".45"><circle cx="16" cy="82" r="13"/><circle cx="36" cy="86" r="15"/><circle cx="60" cy="84" r="14"/><circle cx="82" cy="79" r="16"/></g>'
-            f'<g opacity=".75"><circle cx="8" cy="94" r="12"/><circle cx="27" cy="97" r="14"/><circle cx="49" cy="98" r="14"/><circle cx="71" cy="96" r="13"/><circle cx="89" cy="94" r="12"/></g></g></g>'
-            f'{seal("#fff", moon, .74, 11.5, 9.5)}'
-            f'<rect x="4.7" y="4.7" width="86.6" height="86.6" rx="20.3" fill="none" stroke="url(#light)" stroke-width="1.4"/>')
-
-
-STARS = '<g fill="#fff">' + "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in ((17, 20, .9), (30, 13, .6), (52, 12, .8), (80, 15, .7), (86, 30, .5), (12, 38, .5))) + "</g>"
-save("app-icon.svg", tile("#2F8BEF", "#A9D8FF", "#fff", "#FFF3D6"))
-save("app-icon-private.svg", tile("#0E1838", "#3A4F8F", "#7F95D0", "#FFE9B8", STARS))
-save("mark-light.svg", seal("#1B4F96", "#1B4F96", 1, 0, 0), "0 0 100 100")
-save("mark-dark.svg", seal("#fff", "#FFE9B8", 1, 0, 0), "0 0 100 100")
+save("app-icon.svg", tile("#ffffff", "#dcebfb", "logo.svg"))
+save("app-icon-small.svg", tile("#ffffff", "#dcebfb", "logo-small.svg", .86))
+save("app-icon-private.svg", tile("#1d2a55", "#0b1230", "logo-dark.svg"))
+for name, logo, line in (("luno-day.svg", "logo.svg", "#fff"), ("luno-night.svg", "logo-dark.svg", "#16245c")):
+    # On the sky of a new tab the line keeps its own colour, whatever cloud is behind it.
+    for folder in ("overlay/content", "../site/assets/sky"):
+        save(os.path.join("..", folder, name), f'<circle cx="50" cy="50" r="43.4" fill="{line}"/>' + shapes(logo), "4 4 92 92")
+save("mark-light.svg", shapes("logo.svg"), "0 0 100 100")
+save("mark-dark.svg", shapes("logo-dark.svg"), "0 0 100 100")
 
 
 def plain(name, colour, size=16):
     """The logo in one colour, for small places in the interface."""
     with open(os.path.join(HERE, "app", name), "w") as f:
-        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 10 98 80" fill="{colour}" fill-opacity="context-fill-opacity">'
-                + SHAPES.replace("var(--moon, currentColor)", "inherit").replace(' fill="currentColor"', "").replace(' fill="inherit"', "") + "</svg>\n")
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="4 4 92 92" fill="{colour}" fill-opacity="context-fill-opacity">'
+                + shapes("logo-plain.svg").replace(' fill="currentColor"', "") + "</svg>\n")
 
 
 def wordmark(name, colour, box, scale, x, y):
@@ -66,7 +64,7 @@ plain("plain.svg", "context-fill")
 
 
 def shield(name, mark):
-    with open(os.path.join(HERE, "seal", name), "w") as f:
+    with open(os.path.join(HERE, "shields", name), "w") as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#CFE7FF"/><stop offset="1" stop-color="#4C9CF0"/></linearGradient></defs>'
                 '<path d="M100 14L172 38V98C172 144 140 174 100 188C60 174 28 144 28 98V38Z" fill="url(#a)"/><path d="M100 14L172 38V98C172 144 140 174 100 188Z" fill="#1B4F96" opacity=".18"/>'
                 f'<path d="{mark}" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/></svg>\n')

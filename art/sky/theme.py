@@ -2,12 +2,12 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
-"""luno's theme, written for the film in scene.js and made entirely here: no samples, no other
+"""luno's theme, written for luno's film (art/film) and made entirely here: no samples, no other
 recording. usage: theme.py OUT.wav   Needs numpy.
 
 D major, 80 beats a minute, so a bar is three seconds and the changes fall on the picture:
- 0 s clouds   1 s the first leap   3 s the dive   4.7 s the second leap   6 s sunset
- 9 s night and the climb   12 s the seal curls round the moon   13 s the logo
+ 0 s clouds   1 s it comes up   3 s the dive   4.7 s up again   6 s sunset
+ 9 s night and the climb   12 s it comes to rest as the moon   13 s the logo
 """
 import sys
 import wave
@@ -125,7 +125,7 @@ for (start, seconds, notes, root), level in zip(CHORDS, LEVEL):
         strings(note, max(0, start - .12), seconds, level * (.8 if i else 1), 4 + 14 * level, 1.3 if start == 0 else .5, (i - 1.5) * .3)
     bass(root, start, min(seconds + .3, 4.4), .15 if start else .07)
 
-# ---- the theme: five notes that climb and settle, like the seal ----
+# ---- the theme: five notes that climb and settle, like luno ----
 THEME = [(1.125, "A4", .5), (1.5, "D5", .62), (2.25, "E5", .5), (2.625, "F#5", .66), (3.75, "D5", .42), (4.125, "B4", .40),
          (4.875, "E5", .56), (5.25, "A5", .74), (6.0, "F#5", .62), (6.75, "E5", .46), (7.125, "D5", .46), (7.5, "G5", .60), (8.25, "F#5", .44), (8.625, "E5", .38),
          (9.375, "B4", .34), (9.75, "D5", .40), (10.5, "E5", .50), (10.875, "F#5", .56), (11.25, "A5", .70), (12.0, "A5", .60), (12.375, "F#5", .44), (12.75, "D5", .62)]

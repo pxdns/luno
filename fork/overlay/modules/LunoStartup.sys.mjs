@@ -79,7 +79,7 @@ export const LunoStartup = {
     Services.prefs.addObserver("luno.newtab.blur", blur);
     window.addEventListener("unload", () => Services.prefs.removeObserver("luno.newtab.blur", blur), { once: true });
     blur();
-    home.append(make("div", { className: "luno-seal" }), clock, day, rest, this.darkChoice(window, home, make));
+    home.append(make("div", { className: "luno-mark" }), clock, day, rest, this.darkChoice(window, home, make));
     document.getElementById("tabbrowser-tabbox").append(home);
     const tick = () => {
       const now = new Date();

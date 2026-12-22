@@ -152,7 +152,7 @@ panel {
   align-items: center;
   justify-content: flex-start;
   gap: 4px;
-  padding-top: max(46vh, 340px); /* below the seal, which is part of the picture */
+  padding-top: max(46vh, 340px); /* below the logo */
   overflow: hidden;
   border-radius: var(--zen-native-inner-radius, 12px);
   pointer-events: none;
@@ -177,12 +177,16 @@ panel {
     filter: blur(var(--luno-blur, 6px)) var(--luno-dim,);
   }
 
-  /* The seal stays sharp in front of the soft sky. */
-  & .luno-seal {
+  /* The logo floats, flat and sharp, on the soft sky. */
+  & .luno-mark {
+    --size: min(30vh, 230px);
     position: absolute;
-    inset: 0;
+    top: calc(max(46vh, 340px) - var(--size) - 34px);
+    left: calc(50% - var(--size) / 2);
+    width: var(--size);
+    aspect-ratio: 1;
     z-index: -1;
-    background: url("chrome://browser/content/luno/seal-day.webp") 47.8% 35% / cover no-repeat;
+    background: url("chrome://browser/content/luno/luno-day.svg") center / contain no-repeat;
     filter: var(--luno-dim,);
   }
 
@@ -311,8 +315,8 @@ panel {
         background-image: url("chrome://browser/content/luno/sky-night.jpg");
       }
 
-      & .luno-seal {
-        background-image: url("chrome://browser/content/luno/seal-night.webp");
+      & .luno-mark {
+        background-image: url("chrome://browser/content/luno/luno-night.svg");
       }
     }
   }
@@ -366,7 +370,7 @@ panel {
   }
 }
 
-/* The seal rests in the middle of the picture, so the words go below it. */
+/* luno rests in the middle of the picture, so the words go below it. */
 #zen-welcome-start {
   justify-content: flex-end !important;
   gap: 18px;

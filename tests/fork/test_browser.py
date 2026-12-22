@@ -7,6 +7,7 @@ import http.server
 import io
 import json
 import os
+import shutil
 import sqlite3
 import struct
 import subprocess
@@ -197,7 +198,7 @@ class Luno(unittest.TestCase):
         for sky in ("bright", "dimmed", "night"):
             self.js("document.querySelector(`.luno-dark-choice [data-sky=${args[0]}]`).click()", sky)
             self.assertEqual(self.js("return [document.getElementById('luno-home').getAttribute('sky'), document.querySelector('.luno-dark-choice [aria-pressed=true]').dataset.sky]"), [sky, sky])
-        for picture in ("sky-day.jpg", "sky-night.jpg", "seal-day.webp", "seal-night.webp"):
+        for picture in ("sky-day.jpg", "sky-night.jpg", "luno-day.svg", "luno-night.svg"):
             size = self.js("const i = new Image(); i.src = 'chrome://browser/content/luno/' + args[0]; await i.decode(); return i.naturalWidth", picture)
             self.assertGreater(size, 100, picture)
 
@@ -292,6 +293,25 @@ class Luno(unittest.TestCase):
         self.js("document.getElementById('cmd_lunoNewTerminal').doCommand()")
         self.assertTrue(self.until("return gBrowser.currentURI.spec == 'about:terminal'"))
         self.js("gBrowser.removeTab(gBrowser.selectedTab)")
+
+    def test_opening_film_once(self):
+        home = tempfile.mkdtemp(prefix="luno-home-")
+        before, os.environ["HOME"] = os.environ["HOME"], home
+        try:
+            for expected in (True, False):  # only the first start on a computer account
+                new = Browser(LUNO)
+                try:
+                    playing = new.js("""for (let i = 0; i < 40; i++) {
+                        const film = document.querySelector(".luno-film");
+                        if (film?.currentTime > .3) return [film.videoWidth, Math.round(film.duration)];
+                        await new Promise(r => setTimeout(r, args[0]));
+                      } return null""", 100 if expected else 40)
+                    self.assertEqual(playing, [1280, 17] if expected else None)
+                finally:
+                    new.close()
+        finally:
+            os.environ["HOME"] = before
+            shutil.rmtree(home, ignore_errors=True)
 
     def test_galaxy(self):
         self.js("document.getElementById('cmd_lunoGalaxy').doCommand()")

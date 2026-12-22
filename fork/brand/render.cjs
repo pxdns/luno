@@ -18,7 +18,7 @@ const svg = name => fs.readFileSync(path.join(here, name), "utf8").replace(/widt
     return page.screenshot({ omitBackground: background == "transparent" });
   }
   const app = {};
-  for (const size of [16, 32, 48, 64, 128, 256, 512, 1024]) app[size] = await png(svg("app-icon.svg"), size);
+  for (const size of [16, 32, 48, 64, 128, 256, 512, 1024]) app[size] = await png(svg(size < 64 ? "app-icon-small.svg" : "app-icon.svg"), size);
   const save = (name, data) => fs.writeFileSync(path.join(here, "app", name), data);
   for (const size of [16, 32, 48, 64, 128]) save(`icon${size}.png`, app[size]);
   save("about-logo.png", app[512]);

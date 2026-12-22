@@ -10,7 +10,6 @@ Downloads the pinned release and uBlock Origin, checks both against the checksum
 upstream.json, applies edits.py and overlay/, and writes a ready-to-run folder to OUT/luno.
 """
 import argparse
-import base64
 import concurrent.futures
 import hashlib
 import io
@@ -101,7 +100,7 @@ def shrink_pictures(files):
 
 
 def replace_art(files, where):
-    """Puts luno's seal and logo where Zen and Firefox show the fox and theirs (see brand/replace.json)."""
+    """Puts luno's logo where Zen and Firefox show the fox and theirs (see brand/replace.json)."""
     with open(os.path.join(HERE, "brand", "replace.json")) as f:
         wanted = json.load(f)
     brand = lambda *name: open(os.path.join(HERE, "brand", *name), "rb").read()
@@ -112,7 +111,7 @@ def replace_art(files, where):
         if name not in files:
             sys.exit(f"{path}: Zen no longer has this picture; update brand/replace.json")
         if not name.endswith(".svg"):  # shown whatever the file is called: the engine looks at the content
-            files[name] = brand("app", "about-logo.png") if art == "logo" else brand("seal", (art if art in ("happy", "moon", "worried", "asleep") else "moon") + ".webp")
+            files[name] = brand("app", "about-logo.png")
             continue
         head = re.search(rb"<svg\b[^>]*>", files[name])[0].decode()
         size = [re.search(rf'\b{side}="([\d.]+)(?:px)?"', head) for side in ("width", "height")]
@@ -123,10 +122,9 @@ def replace_art(files, where):
         elif art == "logo":
             body = brand("app-icon.svg").decode()
         elif art.startswith("shield"):
-            body = brand("seal", art + ".svg").decode()
+            body = brand("shields", art + ".svg").decode()
         else:
-            data = base64.b64encode(brand("seal", art + ".webp")).decode()
-            body = f'<svg viewBox="0 0 100 100"><image width="100" height="100" href="data:image/webp;base64,{data}"/></svg>'
+            body = brand("mark-light.svg").decode()
         body = re.sub(r'(<svg\b[^>]*?)\s(?:width|height)="[^"]*"', r"\1", re.sub(r'(<svg\b[^>]*?)\swidth="[^"]*"', r"\1", body, count=1), count=1)
         files[name] = body.replace("<svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"' if "xmlns" not in body.split(">")[0] else f'<svg width="{width}" height="{height}"', 1).encode()
 

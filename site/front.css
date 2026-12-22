@@ -246,7 +246,7 @@ section {
   }
 }
 
-/* the seal over the first words */
+/* luno over the first words */
 .hero {
   height: 118svh;
   min-height: 720px;
@@ -255,19 +255,18 @@ section {
     position: absolute;
     left: 50%;
     top: 36svh;
-    width: min(112svh, 104vw);
+    width: min(40svh, 70vw);
     aspect-ratio: 1;
     translate: -50% -50%;
     transform: translate3d(calc(var(--p, 0) * 30vw), calc(var(--p, 0) * -30vh), 0) rotate(calc(-3deg - var(--p, 0) * 10deg));
   }
 
-  & .seal {
+  & .luno {
     width: 100%;
     height: auto;
-    filter: brightness(0.985) saturate(1.25) hue-rotate(4deg);
   }
 
-  /* loose cloud in front of the seal, so that it swims in the sky and not on top of it */
+  /* loose cloud in front of luno, so that it floats in the sky and not on top of it */
   & .cloud {
     position: absolute;
     height: auto;
@@ -275,22 +274,22 @@ section {
   }
 
   & .a {
-    left: -14%;
-    top: 40%;
-    width: 52%;
+    left: -62%;
+    top: 52%;
+    width: 120%;
   }
 
   & .b {
     left: 34%;
-    top: 52%;
-    width: 62%;
+    top: 76%;
+    width: 130%;
     opacity: 0.92;
   }
 
   & .c {
-    left: 84%;
-    top: 54%;
-    width: 38%;
+    left: 118%;
+    top: 30%;
+    width: 80%;
     opacity: 0.8;
     rotate: 180deg;
   }
@@ -317,8 +316,8 @@ section {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero .seal,
-  .get .seal {
+  .hero .luno,
+  .get .luno {
     animation: float 9s ease-in-out infinite alternate;
   }
 
@@ -591,10 +590,10 @@ html:not(.js) :is(.spaces, .late) .stack {
 .get {
   padding-bottom: 12vh;
 
-  & .seal {
-    width: min(64svh, 88vw);
+  & .luno {
+    width: min(34svh, 60vw);
     height: auto;
-    margin-bottom: -6svh;
+    margin-bottom: 4svh;
   }
 }
 
