@@ -1,0 +1,16 @@
+name: diag
+on: { push: { branches: ["claude/kind-cerf-xepl1r"] } }
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: npm install --global --silent playwright-core@1.63.0
+      - run: python tests/fork/diag.py none pictures
+        env: { PYTHONUTF8: "1" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pictures-diag-${{ matrix.os }}", path: pictures }

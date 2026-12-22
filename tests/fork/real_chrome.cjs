@@ -55,6 +55,13 @@ const server = http.createServer((q, r) => { r.setHeader("content-type", "text/h
           seen.extension = await other.evaluate(() => new Promise(done => chrome.developerPrivate.getExtensionsInfo({}, all => done(all.find(e => e.location == "FROM_STORE")?.name))));
           await other.close();
         }
+        if (!seen.extension) {
+          seen.store = "clicked, and nothing was installed";
+          await page.screenshot({ path: `${process.env.PICTURES}/real-chrome-store.png` });
+          if (process.platform == "darwin") {
+            require("child_process").spawnSync("screencapture", ["-x", `${process.env.PICTURES}/real-chrome-store-screen.png`]);
+          }
+        }
       } catch (e) {
         seen.store = String(e.message).split("\n")[0];
       }
