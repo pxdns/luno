@@ -3,9 +3,9 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Takes the pictures of the real browser that the trailer and the website use.
 
-usage: DISPLAY=:N capture.py OUT_DIR MUSIC.mp3 [panels|window]
+usage: DISPLAY=:N capture.py OUT_DIR [panels|window]
 
-The last word asks for one part only, so that two can run at once. The panels need dbus-daemon and pulseaudio, for the island.
+The last word asks for one part only, so that two can run at once.
 N: a screen of 2880x1800 without a window manager,
                                          e.g. Xvfb :78 -screen 0 2880x1800x24
 Runs as root or with port 80 free: the example pages are served on this computer.
@@ -37,8 +37,6 @@ PAGES = {
     "birds": ("Morning birds", "misty-lake-eagle", "Bring a thermos, sit very still, and let the lake wake up around you.", ["moraine-lake", "baikal"]),
     "shore": ("Books by the shore", "baikal", "A short list of long books for a quiet week.", ["lofoten", "frozen-waterfall"]),
 }
-MUSIC = b"""<!doctype html><meta charset="utf-8"><title>The Field of Dreams</title><audio src="/music.mp3" autoplay></audio>
-<script>navigator.mediaSession.metadata = new MediaMetadata({ title: "The Field of Dreams", artist: "pauliuw", artwork: [{ src: "/baikal.jpg", sizes: "512x512", type: "image/jpeg" }] })</script>"""
 SPACES = [
     ("Home", "cloud", [("Books by the shore", "shore"), ("Morning birds", "birds")]),
     ("Travel", "map", [("A cabin by the sea", "fjord"), ("Lakes to walk to", "lakes"), ("The frozen river", "winter")]),
@@ -53,11 +51,6 @@ class Pages(http.server.BaseHTTPRequestHandler):
         if name.endswith(".jpg"):
             with open(os.path.join(PHOTOS, os.path.basename(name)), "rb") as f:
                 body, kind = f.read(), "image/jpeg"
-        elif name == "music.mp3":
-            with open(sys.argv[2], "rb") as f:
-                body, kind = f.read(), "audio/mpeg"
-        elif self.headers["Host"].startswith("music."):
-            body, kind = MUSIC, "text/html"
         else:
             title, photo, text, more = PAGES[self.headers["Host"].split(".")[0]]
             icon = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='hsl({len(title) * 47 % 360} 60% 55%)'/></svg>".replace("#", "%23")
@@ -76,10 +69,8 @@ class Pages(http.server.BaseHTTPRequestHandler):
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-try:
+if sys.argv[2:] != ["panels"]:
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 80), Pages).serve_forever, daemon=True).start()
-except OSError:
-    print("port 80 is taken: the pages come from the other capture")
 x11 = ctypes.CDLL("libX11.so.6")  # the pointer goes to a corner, where it highlights nothing
 x11.XOpenDisplay.restype = ctypes.c_void_p
 display = ctypes.c_void_p(x11.XOpenDisplay(None))
@@ -110,7 +101,7 @@ def session(dark):
         f.write("Walk to the water. Leave the phone at home.\n")
     b = Browser(os.path.join(ROOT, "fork", "out", "luno", "luno"), size=(1440, 900), prefs={
         "zen.welcome-screen.seen": True, "ui.systemUsesDarkTheme": dark, "layout.css.devPixelsPerPx": "2", "zen.view.grey-out-inactive-windows": False,
-        "network.dns.localDomains": ",".join(p + ".example" for p in [*PAGES, "music"]), "network.proxy.type": 0, "dom.security.https_first": False,
+        "network.dns.localDomains": ",".join(p + ".example" for p in PAGES), "network.proxy.type": 0, "dom.security.https_first": False,
         "browser.search.suggest.enabled": False, "browser.urlbar.trimHttps": False})
     b.js("""gNavToolbox.setAttribute("width", "236"); gNavToolbox.style.width = "236px"; document.documentElement.style.setProperty("--zen-sidebar-width", "236px")""")
     # Automation shows a robot in the address field; people never see it.
@@ -142,28 +133,10 @@ def spaces(b):
 
 
 def panels():
-    """What luno shows outside its window: the island and the clipboard history."""
+    """Keepsake, which luno shows outside its window."""
     global b
-    bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdout=subprocess.PIPE, text=True)
-    os.environ["DBUS_SESSION_BUS_ADDRESS"] = bus.stdout.readline().strip()
-    os.environ["PULSE_RUNTIME_PATH"] = tempfile.mkdtemp(prefix="luno-sound-")
-    sound = subprocess.Popen(["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "-L", "module-null-sink", "-L", "module-native-protocol-unix"])
-    time.sleep(1.5)
     b = session(0)
     try:
-        b.js("Services.prefs.setIntPref('media.autoplay.default', 0); gBrowser.selectedTab = gBrowser.addTrustedTab('http://music.example/')")
-        island = "const d = Services.wm.getMostRecentWindow('luno:island')?.document; "
-        for _ in range(40):
-            if b.js(island + "return d?.getElementById('panel')?.state == 'open'"):
-                break
-            time.sleep(.25)
-        b.js("gBrowser.selectedTab = gBrowser.tabs[0]")
-        shot("island", 2)
-        b.js(island + "d.getElementById('panel').dispatchEvent(new d.defaultView.MouseEvent('mouseenter'))")
-        for i in range(8):
-            shot(f"island-open-{i}", 1 if i == 0 else .1)
-        b.js("Services.prefs.setBoolPref('luno.island.enabled', false); gBrowser.removeTab(gBrowser.tabs[1])")
-
         b.js("document.getElementById('cmd_lunoClipboard').doCommand()")
         time.sleep(1.5)
         popup = "const w = Services.wm.getMostRecentWindow('luno:clipboard'), d = w.document; "
@@ -177,11 +150,9 @@ def panels():
         b.js(popup + "w.close()")
     finally:
         b.close()
-        sound.terminate()
-        bus.terminate()
 
 
-if sys.argv[3:] == ["panels"]:
+if sys.argv[2:] == ["panels"]:
     panels()
     sys.exit()
 b = session(0)
@@ -216,7 +187,7 @@ try:
     shot("search-0", .6)
     for i in range(1, 6):
         b.js("gURLBar.search(args[0])", "lakes"[:i])
-        shot(f"search-{i}", .8)
+        shot(f"search-{i}", 1.6)
     b.js("gURLBar.view.close(); gURLBar.handleRevert?.(); gURLBar.blur(); gBrowser.selectedTab = gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.includes('lakes'))")
     shot("arrived", 1.2)
     b.js("gBrowser.selectedTab = gBrowser.addTrustedTab('about:terminal')")
@@ -239,5 +210,5 @@ try:
     shot("newtab-dimmed", 1)
 finally:
     b.close()
-if not sys.argv[3:]:
+if not sys.argv[2:]:
     panels()

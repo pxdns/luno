@@ -914,6 +914,17 @@ class Luno(unittest.TestCase):
         self.js(inside + "page.querySelector('#gt-close').click()")
         self.assertTrue(self.until("return gBrowser.currentURI.spec != 'about:galaxy'"))
 
+    def test_names_in_search(self):
+        """luno's own features are found by their names and by what they do, and stay away from other words."""
+        found = """
+          gURLBar.focus(); gURLBar.search(args[0]);
+          await gURLBar.lastQueryContextPromise; await new Promise(r => setTimeout(r, 400));
+          const texts = [...gURLBar.view.panel.querySelectorAll('.urlbarView-row')].map(r => r.textContent.trim());
+          gURLBar.view.close(); gURLBar.handleRevert(); return texts;"""
+        for word, name in (("lull", "Lull"), ("quiet break", "Lull"), ("halo", "Halo"), ("keepsake", "Keepsake"), ("clipboard", "Keepsake"), ("aide", "Aide")):
+            self.assertTrue(any(name in text for text in self.js(found, word)), word)
+        self.assertFalse(any("Lull" in text for text in self.js(found, "lakes")))
+
     def test_break(self):
         self.js("document.getElementById('cmd_lunoBreak').doCommand()")
         inside = "const page = gBrowser.selectedBrowser.contentDocument; "

@@ -84,7 +84,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Lull (Take a Break)\nluno-action-galaxy = Galaxy\nluno-action-clipboard = Keepsake (Clipboard History)\nluno-action-island = Halo\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-ai = Aide (AI Assistants)\nluno-action-tour = Tour of luno\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Lull (Quiet Break)\nluno-action-galaxy = Galaxy\nluno-action-clipboard = Keepsake (Clipboard History)\nluno-action-island = Halo\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-ai = Aide (AI Assistants)\nluno-action-tour = Tour of luno\n"
         if name.endswith("/zen-migration.ftl"):
             new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
