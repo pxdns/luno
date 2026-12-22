@@ -89,7 +89,7 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
     for (const l of await q.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")))) {
       links++;
       const [file, id] = l.split("#");
-      else {
+      if (!/^https:/.test(l)) {
         assert.ok(!file || fs.existsSync(path.join(root, file)), l);
         if (id) assert.match(fs.readFileSync(path.join(root, file || page), "utf8"), new RegExp(`id="${id}"`));
       }
