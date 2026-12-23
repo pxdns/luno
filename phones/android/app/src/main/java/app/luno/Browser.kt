@@ -241,6 +241,7 @@ class Browser : Activity(), Extensions.Host {
 
     override fun showPopup(name: String, session: GeckoSession) {
         val view = GeckoView(this)
+        view.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) // drawn with the sheet it is in
         view.setSession(session)
         popup = session
         val box = column()
@@ -250,6 +251,7 @@ class Browser : Activity(), Extensions.Host {
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCloseRequest(s: GeckoSession) { sheet?.dismiss() }
         }
+        session.promptDelegate = Prompts(this)
     }
 
     override fun changed() {

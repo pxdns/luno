@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mozilla.geckoview.WebExtension
 import java.io.File
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -55,11 +56,36 @@ class ExtensionsTest {
         return out!!.getOrThrow()
     }
 
+    private val problems = ArrayList<String>()
+
+    /** Notes what went wrong and goes on, so that one run tells everything. */
+    private fun failed(what: String) {
+        Log.i("lunotest", "FAIL - $what")
+        problems += what
+        picture("failed-${problems.size}")
+    }
+
+    /** An extension's panel must show something: more than one colour in the middle of the sheet. */
+    private fun panel(extension: WebExtension, name: String) {
+        ui { luno.extensions.action(extension, luno.current!!.session)?.click() }
+        until("$name's panel opens") { luno.popup != null }
+        val end = System.currentTimeMillis() + 40_000
+        var colours = 0
+        while (colours < 3 && System.currentTimeMillis() < end) {
+            Thread.sleep(1500)
+            val shot = run.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false) ?: continue
+            colours = buildSet { for (y in shot.height / 2 until shot.height * 9 / 10 step 5) for (x in shot.width / 10 until shot.width * 9 / 10 step 5) add(shot.getPixel(x, y)) }.size
+        }
+        if (colours < 3) failed("$name's panel shows nothing") else Log.i("lunotest", "ok - $name's panel shows something ($colours colours)")
+        picture("panel-$name")
+        ui { luno.closeSheet() }
+        Thread.sleep(1000)
+    }
+
     private fun until(what: String, seconds: Int = 60, true_: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1000
         while (System.currentTimeMillis() < end) { if (ui(true_)) { Log.i("lunotest", "ok - $what"); return }; Thread.sleep(250) }
-        picture("failed")
-        throw AssertionError("did not happen: $what (title: ${ui { luno.current?.title }}, url: ${ui { luno.current?.url }}, extensions: ${ui { luno.extensions.list.map { it.id } }})")
+        failed("did not happen: $what (title: ${ui { luno.current?.title }}, url: ${ui { luno.current?.url }}, extensions: ${ui { luno.extensions.list.map { it.id } }})")
     }
 
     private fun picture(name: String) {
@@ -82,8 +108,7 @@ class ExtensionsTest {
             }
             Thread.sleep(300)
         }
-        picture("failed")
-        throw AssertionError("nothing to tap says: $words")
+        failed("nothing to tap says: $words")
     }
 
     private fun add(id: String, name: String) {
@@ -122,9 +147,8 @@ class ExtensionsTest {
         val ublock = ui { luno.extensions.list.first { it.id == Extensions.UBLOCK } }
         until("it counts what it blocked") { luno.extensions.action(ublock, luno.current!!.session)?.badgeText?.toIntOrNull().let { it != null && it >= 2 } }
         tap("Extensions"); picture("extensions")
-        ui { luno.extensions.action(ublock, luno.current!!.session)!!.click() }
-        until("its own panel opens") { luno.popup != null }
-        Thread.sleep(4000); picture("ublock"); ui { luno.closeSheet() }
+        ui { luno.closeSheet() }
+        panel(ublock, "uBlock Origin")
 
         ui { luno.extensions.turn(ublock, false) }
         until("uBlock Origin can be turned off") { luno.extensions.list.none { it.id == Extensions.UBLOCK && it.metaData.enabled } }
@@ -137,22 +161,23 @@ class ExtensionsTest {
         ui { luno.openTab(here, true) }
         until("Dark Reader darkens the page") { luno.current!!.title.contains("dark=true") }
         picture("dark")
-        val dark = ui { luno.extensions.list.first { it.id.startsWith("eimadpbcbfnmbkopoojfekhnkhdbieeh") } }
-        ui { luno.extensions.action(dark, luno.current!!.session)!!.click() }
-        until("its panel opens") { luno.popup != null }
-        Thread.sleep(4000); picture("darkreader"); ui { luno.closeSheet() }
+        val dark = ui { luno.extensions.list.firstOrNull { it.id.startsWith("eimadpbcbfnmbkopoojfekhnkhdbieeh") } }
+        if (dark != null) panel(dark, "Dark Reader")
 
         add("nngceckbapebfimnlniiiahkandclblb", "bitwarden")
-        val vault = ui { luno.extensions.list.first { it.id.startsWith("nngceckbapebfimnlniiiahkandclblb") } }
-        until("Bitwarden shows its button") { luno.extensions.action(vault, luno.current!!.session) != null }
-        ui { luno.extensions.action(vault, luno.current!!.session)!!.click() }
-        until("its panel opens") { luno.popup != null }
-        Thread.sleep(8000); picture("bitwarden"); ui { luno.closeSheet() }
+        val vault = ui { luno.extensions.list.firstOrNull { it.id.startsWith("nngceckbapebfimnlniiiahkandclblb") } }
+        if (vault != null) {
+            until("Bitwarden shows its button") { luno.extensions.action(vault, luno.current!!.session) != null }
+            panel(vault, "Bitwarden")
+        }
 
         ui { luno.showExtensions() }; picture("all"); ui { luno.closeSheet() }
-        ui { luno.extensions.remove(dark) }
-        until("an extension can be removed") { luno.extensions.list.none { it.id == dark.id } }
+        if (dark != null) {
+            ui { luno.extensions.remove(dark) }
+            until("an extension can be removed") { luno.extensions.list.none { it.id == dark.id } }
+        }
         ui { luno.showTabs() }; picture("tabs"); ui { luno.closeSheet() }
         assertEquals("the version is the one of the whole project", run.targetContext.packageManager.getPackageInfo("app.luno", 0).versionName, "1.0.1")
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }

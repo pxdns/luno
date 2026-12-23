@@ -19,6 +19,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "fork"))
+import edits  # noqa: E402
 import omnijar  # noqa: E402
 
 ASSETS = os.path.join(HERE, "android/app/src/main/assets")
@@ -75,6 +76,15 @@ def main():
             raise SystemExit(f"{MODULE}: found {text.count(old)} times, not once: {old}")
         text = text.replace(old, new)
     files[MODULE] = text.encode()
+    # Extensions converted from the Chrome Web Store carry no Mozilla signature: luno checked Google's.
+    # These are the very changes the computer version makes for them; all others still need Mozilla's.
+    for name in ("modules/addons/XPIInstall.sys.mjs", "modules/addons/XPIDatabase.sys.mjs"):
+        text = files[name].decode()
+        for old, new in edits.GRE[name]:
+            if text.count(old) != 1:
+                raise SystemExit(f"{name}: found {text.count(old)} times, not once: {old}")
+            text = text.replace(old, new.replace("resource:///modules/LunoChrome", "resource://gre/modules/LunoChrome"))
+        files[name] = text.encode()
     # On phones the background script of every Chrome extension starts with engine/background.js too.
     with open(os.path.join(ROOT, "fork/overlay/modules/LunoChromeExtensions.sys.mjs")) as f:
         module = f.read()

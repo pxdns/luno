@@ -32,10 +32,24 @@ import WebKit
         try? shot.pngData()?.write(to: URL.documentsDirectory.appending(path: name + ".png"))
     }
 
-    private func ask(_ script: String) async -> String { (try? await luno.current?.web.callAsyncJavaScript(script, contentWorld: .page)) as? String ?? "no answer" }
+    /// Runs a script in a page, but never waits longer than 15 seconds for its answer.
+    private func ask(_ script: String, in web: WKWebView? = nil) async -> String {
+        guard let web = web ?? luno.current?.web else { return "no page" }
+        return await withCheckedContinuation { answer in
+            var open = true
+            let end = { (text: String) in if open { open = false; answer.resume(returning: text) } }
+            web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { found in
+                switch found {
+                case .success(let value): end(value as? String ?? "nothing")
+                case .failure(let error): end("error: \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)")
+                }
+            }
+            Task { try? await Task.sleep(for: .seconds(15)); end("no answer") }
+        }
+    }
 
-    private func loads(_ address: String) async -> Bool {
-        await ask("return await fetch('\(address)', { mode: 'no-cors', cache: 'no-store' }).then(() => 'loads', () => 'blocked')") == "loads"
+    private func fetch(_ address: String) async -> String {
+        await ask("return await fetch('\(address)', { mode: 'no-cors', cache: 'no-store' }).then(() => 'loads', () => 'blocked')")
     }
 
     private func open(_ address: String) async {
@@ -52,50 +66,68 @@ import WebKit
         await until("\(name) starts", 60) { self.luno.extensions.contexts[id]?.webExtension.hasBackgroundContent == true && self.luno.extensions.problems[id] == nil }
     }
 
-    private func popup(_ id: String, _ name: String) async {
+    /// Opens an extension's panel, which must show some of these words.
+    private func popup(_ id: String, _ name: String, _ words: String) async {
         luno.extensions.press(id)
         await until("\(name)'s panel opens") { self.luno.presentedViewController != nil }
-        try? await Task.sleep(for: .seconds(8))
+        let web = luno.extensions.contexts[id]?.action(for: luno.current)?.popupWebView
+        await until("\(name)'s panel shows \(words)", 60) { await self.ask("return document.body?.innerText ?? ''", in: web).localizedCaseInsensitiveContains(words) }
+        Self.say("panel text: " + (await ask("return (document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 200)", in: web)))
+        Self.say("inside: " + (await ask("const b = globalThis.browser ?? chrome; return JSON.stringify({ seen: (await b.storage.local.get('lunoSeen')).lunoSeen, tabs: (await b.tabs.query({})).map(t => [t.id, t.active, t.windowId, (t.url ?? '').slice(0, 40)]), current: (await b.tabs.query({ active: true, currentWindow: true })).length })", in: web)))
+        Self.say("errors: \(luno.extensions.contexts[id]?.errors.map(\.localizedDescription) ?? [])")
         await picture("panel-\(name)")
-        let words = try? await luno.extensions.contexts[id]?.action(for: luno.current)?.popupWebView?.evaluateJavaScript("document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160)")
-        Self.say("\(name)'s panel says: \(words ?? "nothing")")
         luno.dismiss(animated: false)
         try? await Task.sleep(for: .seconds(1))
     }
 
+    /// Each part starts with a fresh luno: `luno.app ublock`, `dark`, `vault` or `monkey`.
     func run() async {
-        Self.say("iOS \(UIDevice.current.systemVersion)")
+        let part = CommandLine.arguments.last ?? ""
+        Self.say("iOS \(UIDevice.current.systemVersion), part \(part)")
         await until("uBlock Origin Lite is there") { self.luno.extensions.contexts[Extensions.ublock] != nil }
         await until("a new tab shows the sky") { self.luno.current?.empty == true }
+        switch part {
+        case "ublock": await ublock()
+        case "dark":
+            let id = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+            await add(id, "Dark Reader")
+            await open("https://example.com/?dark")
+            await until("Dark Reader darkens the page") { await self.ask("return String(!!document.querySelector('.darkreader'))") == "true" }
+            await picture("dark")
+            await popup(id, "Dark Reader", "example.com")
+        case "vault":
+            let id = "nngceckbapebfimnlniiiahkandclblb"
+            await add(id, "Bitwarden")
+            await popup(id, "Bitwarden", "log in")
+        case "monkey":
+            let id = "dhdgffkkebhmkfjojejmpbldmpobfkfo"
+            await add(id, "Tampermonkey")
+            await popup(id, "Tampermonkey", "script")
+            luno.showExtensions(); await picture("extensions"); luno.dismiss(animated: false)
+            try? await Task.sleep(for: .seconds(1))
+            luno.showTabs(); await picture("tabs"); luno.dismiss(animated: false)
+            luno.extensions.remove(id)
+            await until("an extension can be removed") { self.luno.extensions.contexts[id] == nil && !self.luno.extensions.list.contains { $0.id == id } }
+        default: failed += 1; Self.say("FAIL - there is no part called \(part)")
+        }
+        Self.say(failed == 0 ? "DONE: all passed" : "DONE: \(failed) failed")
+        exit(0)
+    }
+
+    private func ublock() async {
         await picture("newtab")
         await until("every sound is there") { Sounds.ready == Sounds.Name.allCases.count }
         await open("https://example.com/")
-        await until("ads are blocked", 120) { !(await self.loads("https://ib.adnxs.com/robots.txt")) }
-        await until("trackers are blocked", 30) { !(await self.loads("https://bat.bing.com/robots.txt")) }
-        await until("everything else loads", 20) { await self.loads("https://example.com/") }
+        await until("ads are blocked", 120) { await self.fetch("https://ib.adnxs.com/robots.txt") == "blocked" }
+        await until("trackers are blocked", 30) { await self.fetch("https://bat.bing.com/robots.txt") == "blocked" }
+        await until("everything else loads", 20) { await self.fetch("https://example.com/") == "loads" }
+        await popup(Extensions.ublock, "uBlock Origin Lite", "example.com")
         await luno.extensions.turn(Extensions.ublock, on: false)
         await open("https://example.com/?off")
-        await until("without uBlock Origin Lite the same ad loads", 30) { await self.loads("https://ib.adnxs.com/robots.txt") }
+        await until("without uBlock Origin Lite the same ad loads", 30) { await self.fetch("https://ib.adnxs.com/robots.txt") == "loads" }
         await luno.extensions.turn(Extensions.ublock, on: true)
-        await popup(Extensions.ublock, "uBlock Origin Lite")
-
-        let dark = "eimadpbcbfnmbkopoojfekhnkhdbieeh", vault = "nngceckbapebfimnlniiiahkandclblb", monkey = "dhdgffkkebhmkfjojejmpbldmpobfkfo"
-        await add(dark, "Dark Reader")
-        await open("https://example.com/?dark")
-        await until("Dark Reader darkens the page") { await self.ask("return String(!!document.querySelector('.darkreader'))") == "true" }
-        await picture("dark")
-        await popup(dark, "Dark Reader")
-        await add(vault, "Bitwarden")
-        await popup(vault, "Bitwarden")
-        await add(monkey, "Tampermonkey")
-        await popup(monkey, "Tampermonkey")
-        luno.showExtensions(); await picture("extensions"); luno.dismiss(animated: false)
-        try? await Task.sleep(for: .seconds(1))
-        luno.showTabs(); await picture("tabs"); luno.dismiss(animated: false)
-        luno.extensions.remove(monkey)
-        await until("an extension can be removed") { self.luno.extensions.contexts[monkey] == nil && !self.luno.extensions.list.contains { $0.id == monkey } }
-        Self.say(failed == 0 ? "DONE: all passed" : "DONE: \(failed) failed")
-        exit(0)
+        await open("https://example.com/?on")
+        await until("turned on again, it blocks again", 120) { await self.fetch("https://ib.adnxs.com/robots.txt") == "blocked" }
     }
 }
 #endif

@@ -83,8 +83,10 @@ enum ChromePackage {
             if kind == 3 {
                 if let key = try? P256.Signing.PublicKey(derRepresentation: key), let signature = try? P256.Signing.ECDSASignature(derRepresentation: signature),
                    key.isValidSignature(signature, for: signed) { return Data(zip) }
-            } else if let bits = key.range(of: Data([0x05, 0x00, 0x03, 0x82])) { // the end of "RSA", then the key itself
-                let inner = key[(bits.upperBound + 3)...]
+            } else if let bits = key.range(of: Data([0x05, 0x00, 0x03])), bits.upperBound < key.endIndex { // the end of "RSA", then the key itself
+                // Its length takes one byte, or as many more as the first one says. Then one byte for "no unused bits".
+                let first = Int(key[bits.upperBound])
+                let inner = key.dropFirst(bits.upperBound - key.startIndex + (first < 128 ? 0 : first & 127) + 2)
                 let kind = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPublic] as CFDictionary
                 if let key = SecKeyCreateWithData(Data(inner) as CFData, kind, nil),
                    SecKeyVerifySignature(key, .rsaSignatureMessagePKCS1v15SHA256, signed as CFData, Data(signature) as CFData, nil) { return Data(zip) }
@@ -138,7 +140,22 @@ enum ChromePackage {
         globalThis.skipWaiting ??= () => Promise.resolve();
         globalThis.clients ??= { claim: async () => {}, matchAll: async () => [], openWindow: url => chrome.tabs.create({ url }) };
         globalThis.registration ??= { scope: chrome.runtime.getURL("") };
-        """ + "\n" + ((try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? "")
+        """ + "\n" + ((try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? "") + watch
+    #if TEST
+    // The test wants to know what goes wrong inside an extension.
+    private static let watch = """
+
+        {
+          const seen = [], note = text => { seen.push(String(text).slice(0, 300)); chrome.storage.local.set({ lunoSeen: seen.slice(0, 12) }); };
+          addEventListener("error", e => note(e.message + " " + e.filename + ":" + e.lineno));
+          addEventListener("unhandledrejection", e => note("promise: " + (e.reason?.stack ?? e.reason)));
+          note("started " + new Date().toISOString().slice(11, 19));
+          chrome.runtime.onMessage.addListener((message, sender) => { if (seen.length < 6) note("heard " + JSON.stringify(message).slice(0, 70) + " tab=" + sender.tab?.id + " frame=" + sender.frameId + " document=" + sender.documentId); });
+        }
+        """
+    #else
+    private static let watch = ""
+    #endif
 }
 
 /// Reads ZIP files: only what extension packages use, plain and deflated entries.
