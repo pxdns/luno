@@ -26,7 +26,7 @@ import WebKit
         self.browser = browser
         // The same number every time, so that extensions find their storage again.
         let settings = WKWebExtensionController.Configuration(identifier: UUID(uuidString: "6C756E6F-0000-4000-8000-657874656E73")!)
-        settings.webViewConfiguration.applicationNameForUserAgent = Browser.kind
+        settings.webViewConfiguration.applicationNameForUserAgent = "Chrome/146.0.0.0 " + Browser.kind // these are Chrome's extensions, and some ask which browser they are in
         controller = WKWebExtensionController(configuration: settings)
         super.init()
         controller.delegate = self

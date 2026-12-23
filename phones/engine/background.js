@@ -17,7 +17,29 @@
   };
   const menus = { create: given => given?.id ?? 1, update: does(), remove: does(), removeAll: does(), onClicked: event(), ContextType: {}, ACTION_MENU_TOP_LEVEL_LIMIT: 6 };
   const only = { id: 1, focused: true, type: "normal", state: "fullscreen", incognito: false, alwaysOnTop: false };
+  // A hidden page for work that a service worker cannot do. The background is itself a page here and holds it.
+  let hidden = null;
+  const offscreen = {
+    Reason: {},
+    hasDocument: async () => !!hidden,
+    createDocument: given => {
+      if (hidden) return Promise.reject(new Error("Only a single offscreen document may be created."));
+      hidden = document.createElement("iframe");
+      return new Promise((done, failed) => {
+        hidden.onload = () => done();
+        hidden.onerror = () => failed(new Error("Page failed to load."));
+        hidden.src = chrome.runtime.getURL(given.url);
+        (document.body ?? document.documentElement).append(hidden);
+      });
+    },
+    closeDocument: async () => {
+      if (!hidden) throw new Error("No current offscreen document.");
+      hidden.remove();
+      hidden = null;
+    },
+  };
   const names = {
+    offscreen,
     contextMenus: menus,
     menus,
     commands: { getAll: does([]), onCommand: event() },

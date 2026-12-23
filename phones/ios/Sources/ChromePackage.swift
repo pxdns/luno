@@ -111,6 +111,15 @@ enum ChromePackage {
         adapt(&manifest) { (try? String(contentsOf: folder.appending(path: $0), encoding: .utf8)) ?? "" }
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]).write(to: file)
         try preludeSource.write(to: folder.appending(path: prelude), atomically: true, encoding: .utf8)
+        // The panel and the settings need the same names as the background.
+        try (names + watch).write(to: folder.appending(path: "luno-names.js"), atomically: true, encoding: .utf8)
+        let panel = (manifest["action"] as? [String: Any])?["default_popup"], options = (manifest["options_ui"] as? [String: Any])?["page"] ?? manifest["options_page"]
+        for case let page as String in [panel, options] {
+            let file = folder.appending(path: String(page.prefix { $0 != "?" && $0 != "#" }))
+            guard var text = try? String(contentsOf: file, encoding: .utf8), !text.contains("/luno-names.js"), let head = text.firstRange(of: /<head[^>]*>/.ignoresCase()) else { continue }
+            text.insert(contentsOf: "<script src=\"/luno-names.js\"></script>", at: head.upperBound)
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
     }
 
     /// Background service workers run as background pages here. Scripts that a worker pulls in with
@@ -134,23 +143,24 @@ enum ChromePackage {
         manifest["background"] = background
     }
 
+    private static let names = (try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? ""
     private static let preludeSource = """
         // Added by luno: a few names that exist in service workers but not in background pages.
         globalThis.importScripts ??= () => {};
         globalThis.skipWaiting ??= () => Promise.resolve();
         globalThis.clients ??= { claim: async () => {}, matchAll: async () => [], openWindow: url => chrome.tabs.create({ url }) };
         globalThis.registration ??= { scope: chrome.runtime.getURL("") };
-        """ + "\n" + ((try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? "") + watch
+        """ + "\n" + names + watch
     #if TEST
     // The test wants to know what goes wrong inside an extension.
     private static let watch = """
 
         {
-          const seen = [], note = text => { seen.push(String(text).slice(0, 300)); chrome.storage.local.set({ lunoSeen: seen.slice(0, 12) }); };
+          const seen = [], note = text => { seen.push(String(text).slice(0, 300)); chrome.storage.local.set({ [document.querySelector('script[src="/luno-names.js"]') ? 'lunoPanel' : 'lunoSeen']: seen.slice(0, 12) }); };
           addEventListener("error", e => note(e.message + " " + e.filename + ":" + e.lineno));
           addEventListener("unhandledrejection", e => note("promise: " + (e.reason?.stack ?? e.reason)));
           note("started " + new Date().toISOString().slice(11, 19));
-          chrome.runtime.onMessage.addListener((message, sender) => { if (seen.length < 6) note("heard " + JSON.stringify(message).slice(0, 70) + " tab=" + sender.tab?.id + " frame=" + sender.frameId + " document=" + sender.documentId); });
+          chrome.runtime.onMessage.addListener((message, sender) => { if (seen.length < 4) note("heard " + JSON.stringify(message).slice(0, 70) + " tab=" + sender.tab?.id + " frame=" + sender.frameId + " document=" + sender.documentId); });
         }
         """
     #else
