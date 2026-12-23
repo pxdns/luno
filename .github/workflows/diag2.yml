@@ -24,7 +24,7 @@ jobs:
           sudo chmod 666 /dev/kvm; df -h / $HOME | tail -2; export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > /dev/null
           echo disk.dataPartition.size=4G >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 > $HOME/emulator.txt 2>&1 &
+          emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -dns-server 8.8.8.8 -gpu swiftshader_indirect -memory 4096 -cores 4 > $HOME/emulator.txt 2>&1 &
           pid=$!; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $pid || break; sleep 2; done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -40 $HOME/emulator.txt; exit 1; }
           echo "phone started after $((i*2)) s"; sleep 8

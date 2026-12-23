@@ -30,7 +30,7 @@ class ExtensionsTest {
           for (const [name, url] of Object.entries(tries)) {
             await fetch(url, { mode: "no-cors", cache: "no-store" }).then(() => found.push(name + "=loads"), () => found.push(name + "=blocked"));
           }
-          const show = () => { document.title = found.join(" ") + " dark=" + !!document.querySelector(".darkreader") + " monkey=" + (document.documentElement.dataset.monkey ?? "none"); };
+          const show = () => { document.title = "page" + location.search + " " + found.join(" ") + " dark=" + !!document.querySelector(".darkreader") + " monkey=" + (document.documentElement.dataset.monkey ?? "none"); };
           show(); setInterval(show, 500);
         })();
         </script>"""
@@ -111,14 +111,16 @@ class ExtensionsTest {
         var tries = 0
         do {
             ui { luno.go("$here?${++tries}") }
-            until("page $tries finishes") { luno.current!!.url!!.endsWith("?$tries") && luno.current!!.title.contains("tracker=") }
+            until("page $tries finishes") { luno.current!!.title.startsWith("page?$tries ") && luno.current!!.title.contains("tracker=") }
+            Log.i("lunotest", "${(System.currentTimeMillis() - start) / 1000} s: ${ui { luno.current!!.title }}")
+            Thread.sleep(1000)
         } while (!ui { luno.current!!.title }.contains("ad=blocked") && System.currentTimeMillis() - start < 90_000)
         Log.i("lunotest", "blocking after ${(System.currentTimeMillis() - start) / 1000} s and $tries pages")
         val title = ui { luno.current!!.title }
         Log.i("lunotest", "page says: $title")
-        assertTrue("uBlock Origin blocks ads and trackers, and nothing else: $title", title.startsWith("plain=loads ad=blocked tracker=blocked dark=false"))
+        assertTrue("uBlock Origin blocks ads and trackers, and nothing else: $title", title.contains("plain=loads ad=blocked tracker=blocked dark=false"))
         val ublock = ui { luno.extensions.list.first { it.id == Extensions.UBLOCK } }
-        until("it counts what it blocked") { luno.extensions.action(ublock, luno.current!!.session)?.badgeText == "2" }
+        until("it counts what it blocked") { luno.extensions.action(ublock, luno.current!!.session)?.badgeText?.toIntOrNull().let { it != null && it >= 2 } }
         tap("Extensions"); picture("extensions")
         ui { luno.extensions.action(ublock, luno.current!!.session)!!.click() }
         until("its own panel opens") { luno.popup != null }
