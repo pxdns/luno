@@ -19,7 +19,7 @@ if [ "${1:-}" = test ]; then sdk=iphonesimulator target=$(uname -m)-apple-ios18.
 else sdk=iphoneos target=arm64-apple-ios18.4 more="-O" app=out/Payload/luno.app; fi
 rm -rf "$app"; mkdir -p "$app"
 # shellcheck disable=SC2086
-xcrun -sdk $sdk swiftc -swift-version 5 -target "$target" $more Sources/*.swift -module-name luno -o "$app/luno"
+xcrun -sdk $sdk swiftc -swift-version 5 -enable-bare-slash-regex -target "$target" $more Sources/*.swift -module-name luno -o "$app/luno"
 sed "s/VERSION/$version/" Info.plist > "$app/Info.plist"
 xcrun actool Assets.xcassets --compile "$app" --platform $sdk --minimum-deployment-target 18.4 --app-icon AppIcon --output-partial-info-plist out/icon.plist >/dev/null
 /usr/libexec/PlistBuddy -c "Merge out/icon.plist" "$app/Info.plist" >/dev/null
