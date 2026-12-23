@@ -1,7 +1,7 @@
 name: android
 on: { push: { branches: ["claude/kind-cerf-xepl1r"], paths: ["phones/**", ".github/workflows/diag2.yml", "fork/overlay/modules/LunoChromeExtensions.sys.mjs"] } }
 permissions: { contents: read }
-concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: false }
 jobs:
   android:
     runs-on: ubuntu-latest

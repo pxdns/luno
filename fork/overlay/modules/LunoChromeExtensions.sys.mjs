@@ -9,6 +9,8 @@
  * tab capture, native side panel calls and a few more) install but those parts will not work.
  */
 
+import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
@@ -202,6 +204,53 @@ globalThis.clients ??= { claim: async () => {}, matchAll: async () => [], openWi
 globalThis.registration ??= { scope: chrome.runtime.getURL("") };
 `;
 
+// The engine for phones leaves out what a phone has no place for: right-click menus, keyboard
+// shortcuts, windows, a side panel. Many extensions set these up when they start and would stop
+// there, so on a phone the names exist: there is one window, and the rest does nothing.
+const PHONE_SOURCE = `
+{
+  const event = () => ({ addListener() {}, removeListener() {}, hasListener: () => false, hasListeners: () => false });
+  const does = value => (...given) => {
+    const callback = given.at(-1);
+    if (typeof callback == "function") {
+      setTimeout(callback, 0, value);
+      return undefined;
+    }
+    return Promise.resolve(value);
+  };
+  const menus = { create: given => given?.id ?? 1, update: does(), remove: does(), removeAll: does(), onClicked: event(), ContextType: {}, ACTION_MENU_TOP_LEVEL_LIMIT: 6 };
+  const only = { id: 1, focused: true, type: "normal", state: "fullscreen", incognito: false, alwaysOnTop: false };
+  const names = {
+    contextMenus: menus,
+    menus,
+    commands: { getAll: does([]), onCommand: event() },
+    omnibox: { setDefaultSuggestion: does(), onInputStarted: event(), onInputChanged: event(), onInputEntered: event(), onInputCancelled: event() },
+    sidePanel: { setOptions: does(), getOptions: does({}), setPanelBehavior: does(), getPanelBehavior: does({}), open: does() },
+    windows: {
+      WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2,
+      get: does(only), getCurrent: does(only), getLastFocused: does(only), getAll: does([only]), update: does(only), remove: does(),
+      create: async (given = {}, callback) => {
+        for (const url of [given.url ?? []].flat()) {
+          await browser.tabs.create({ url });
+        }
+        callback?.(only);
+        return only;
+      },
+      onCreated: event(), onRemoved: event(), onFocusChanged: event(), onBoundsChanged: event(),
+    },
+  };
+  for (const space of new Set([globalThis.chrome, globalThis.browser])) {
+    for (const [name, value] of Object.entries(names)) {
+      try {
+        space[name] ??= value;
+      } catch (e) {
+        console.warn("luno: " + name + " could not be added", e);
+      }
+    }
+  }
+}
+`;
+
 function readEntry(zip, name) {
   const stream = new BinaryInput(zip.getInputStream(name));
   try {
@@ -233,7 +282,7 @@ async function convert(zipBytes, id) {
     const best = Ci.nsIZipWriter.COMPRESSION_DEFAULT;
     const add = (name, text) => writer.addEntryStream(name, Date.now() * 1000, best, streamOf(text), false);
     add("manifest.json", JSON.stringify(adapted, null, 2));
-    add(PRELUDE, PRELUDE_SOURCE);
+    add(PRELUDE, AppConstants.platform == "android" ? PRELUDE_SOURCE + PHONE_SOURCE : PRELUDE_SOURCE);
     for (const name of zip.findEntries("*")) {
       // _metadata holds Chrome's own file hashes, which mean nothing once the manifest changes.
       if (name.endsWith("/") || name == "manifest.json" || name.startsWith("_metadata/")) {
