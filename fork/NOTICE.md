@@ -20,8 +20,8 @@ You may get the source code of every part, free of charge, at the addresses abov
 terms limits the rights these licences give you.
 
 luno's name, logo, app icons, photos and film are not under these licences. All rights reserved;
-what you may do with them is at https://github.com/pxdns/luno/blob/main/TRADEMARKS.md. The film's music,
-"The Field of Dreams" by pauliuw, is in the public domain (CC0 1.0).
+what you may do with them is at https://github.com/pxdns/luno/blob/main/TRADEMARKS.md. The film's music
+is not part of luno and not under any of these licences; its rights belong to whoever made it.
 
 uBlock Origin is a separate program by Raymond Hill and its contributors. It is included as its
 author published and signed it, and it can be turned off or removed like any other extension.
