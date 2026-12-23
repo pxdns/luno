@@ -1,9 +1,7 @@
 New in this version:
 
-- The installers show luno's terms first, and how to start afterwards. `INSTALL.md` stands on the Mac disk and in the Linux download.
-- New terms and conditions.
-- luno's own code is now under the GNU General Public License 3. The name, the logo and the pictures have [their own rules](https://github.com/pxdns/luno/blob/main/TRADEMARKS.md).
-- A new profile starts without Mozilla's bookmarks, and Help leads to luno.
+- **A security fix; please update.** luno runs extensions from the Chrome Web Store without Mozilla's signature, because it checks Google's instead. It recognised them by their ID alone, so an unsigned extension from somewhere else with such an ID could have been added too, if you agreed to it. That is refused now.
+- Extensions you already have keep working.
 
 | Your computer | Download |
 |---|---|
