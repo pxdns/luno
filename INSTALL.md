@@ -18,7 +18,7 @@ Open a terminal and run:
 curl -fsSL https://thebrowserluno.vercel.app/install.sh | sh
 ```
 
-No administrator password? Install it only for yourself (from version 1.0.1 on):
+No administrator password? Install it only for yourself:
 
 ```sh
 curl -fsSL https://thebrowserluno.vercel.app/install.sh | sh -s -- --portable
@@ -64,18 +64,18 @@ without a paid certificate. The script: [fix.ps1](site/fix/fix.ps1).
 
 ## Download it yourself
 
-Version 1.0.0:
+Version 1.0.1:
 
 | Your computer | File | Virus check |
 |---|---|---|
-| Mac, M chip | [`luno-macos-arm64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-macos-arm64.dmg) | [Check](https://www.virustotal.com/gui/file/e2b21123745ff7d04f89a6c32b9054b02390ecc0abf4901cd45f8d7a6ec8ef6c) |
-| Mac, Intel chip | [`luno-macos-x64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-macos-x64.dmg) | [Check](https://www.virustotal.com/gui/file/9359faee12f2d4b541263c8c7e624a3d7973e20947a8214122e3795d88a34406) |
-| Windows | [`luno-windows-x64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-windows-x64.msi) | [Check](https://www.virustotal.com/gui/file/66aca4e7777bf30d2a84f8fcac2e88e7481ed2d83b8f2de74052013c0861ff6d) |
-| Windows on ARM | [`luno-windows-arm64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-windows-arm64.msi) | [Check](https://www.virustotal.com/gui/file/ae5fe5aa9eaa27e6cc6e010a99bd4e58c8a44f93f4d6fef8cbfbd3128f5d7c6a) |
-| Ubuntu, Debian, Mint | [`luno-linux-x64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-linux-x64.deb) | [Check](https://www.virustotal.com/gui/file/dc75b0d5161fce5b9bbe2ebe21baf629b862c9744603970b77f85fc297e9692d) |
-| Ubuntu, Debian on ARM | [`luno-linux-arm64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-linux-arm64.deb) | [Check](https://www.virustotal.com/gui/file/581bb3133b83d3e78c736cf1cc35dc6eea67d0446354deeb9e92ce896f728dcf) |
-| Other Linux | [`luno-linux-x64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-linux-x64.tar.xz) | [Check](https://www.virustotal.com/gui/file/a050e42c983e363e196331c4be2c9379bd9270f4aaf11e8276dc23db00998f48) |
-| Other Linux on ARM | [`luno-linux-arm64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.0/luno-linux-arm64.tar.xz) | [Check](https://www.virustotal.com/gui/file/9fc2fd1c3212595a08ca2b3169f68b7c31739b9299d7be8e1de6ba6f354aa8f4) |
+| Mac, M chip | [`luno-macos-arm64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-macos-arm64.dmg) | [Check](https://www.virustotal.com/gui/file/ef19e0d79dee8a8077907babd055167eb4a2771bf61aa9ccefc05e648a4bf9c4) |
+| Mac, Intel chip | [`luno-macos-x64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-macos-x64.dmg) | [Check](https://www.virustotal.com/gui/file/cb52a409552bcd392e3d698cd8d102a3943fb67061e988a3dc39c825bb5e829b) |
+| Windows | [`luno-windows-x64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-windows-x64.msi) | [Check](https://www.virustotal.com/gui/file/2173066efb0c29cb3654a0069e1bb1027bc73619e46c2266ed2d04c1f205c160) |
+| Windows on ARM | [`luno-windows-arm64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-windows-arm64.msi) | [Check](https://www.virustotal.com/gui/file/36cda1bdca4ff5beb50db1946bc3cce6653e1c3e7881479c892893d905f1acae) |
+| Ubuntu, Debian, Mint | [`luno-linux-x64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-x64.deb) | [Check](https://www.virustotal.com/gui/file/8ddba80dd934eedf8b52c3d4205ab24afa4a627b7376cd3c1fb85a1dbe27ad6d) |
+| Ubuntu, Debian on ARM | [`luno-linux-arm64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-arm64.deb) | [Check](https://www.virustotal.com/gui/file/25011595a39e5487cda1c67b3ddc7295f2e2a4646550777d376d4c818881c56c) |
+| Other Linux | [`luno-linux-x64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-x64.tar.xz) | [Check](https://www.virustotal.com/gui/file/4f057e5dae566a97d566e622438a73a56b344e50c4928bc5ee5d0f6e79bdffcf) |
+| Other Linux on ARM | [`luno-linux-arm64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-arm64.tar.xz) | [Check](https://www.virustotal.com/gui/file/8b18396c8f89090f05ca6fb3d2ef1fdd6fff469ac73caedd5b7220fac7259bba) |
 
 ## Check it for viruses
 
