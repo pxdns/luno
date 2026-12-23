@@ -1,7 +1,7 @@
 name: iphone
 on: { push: { branches: ["claude/kind-cerf-xepl1r"], paths: ["phones/ios/**", "phones/sounds/**", "phones/engine/**", "phones/upstream.json", ".github/workflows/diag3.yml"] } }
 permissions: { contents: read }
-concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "iphone-${{ github.ref }}", cancel-in-progress: false }
 jobs:
   iphone:
     runs-on: macos-15-intel
