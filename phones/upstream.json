@@ -1,0 +1,7 @@
+{
+  "geckoview": {
+    "version": "162.0.20261218144139",
+    "url": "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-omni/162.0.20261218144139/geckoview-omni-162.0.20261218144139.aar",
+    "sha256": "1e6fdd485916942e587a868f2e083a5fecae7d96ffb4fee79d3e52c9682e74fc"
+  }
+}

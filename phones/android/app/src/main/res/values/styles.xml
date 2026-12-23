@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sky">#5cacf6</color>
+    <color name="paper">#f4f9ff</color>
+    <color name="card">#ffffff</color>
+    <color name="ink">#10244a</color>
+    <color name="soft">#5a6b8c</color>
+    <bool name="day">true</bool>
+    <style name="Luno" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">#2f7fd6</item>
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:windowLightStatusBar">@bool/day</item>
+    </style>
+</resources>

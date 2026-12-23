@@ -4,16 +4,16 @@ permissions: { contents: read }
 jobs:
   ios:
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 20
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
       - run: |
-          cd probe; python3 get.py; ls ext
+          set +e; cd probe; python3 get.py; ls ext
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
           mkdir -p P.app; for d in ext/*; do s=$(ls $d); [ $(echo "$s" | wc -l) = 1 ] && { mv "$d/$s" t; rmdir $d; mv t $d; }; ls $d | head -4; done; cp -R ext P.app/ext
           printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>x.probe</string><key>CFBundleExecutable</key><string>P</string><key>CFBundleName</key><string>P</string><key>CFBundleVersion</key><string>1</string><key>CFBundleShortVersionString</key><string>1</string><key>UILaunchScreen</key><dict/><key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict></dict></plist>' > P.app/Info.plist
           xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios18.4-simulator main.swift -o P.app/P
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id | tail -1; xcrun simctl install $id P.app
-          (xcrun simctl launch --console-pty $id x.probe | cut -c1-1500) || true
+          date; xcrun simctl boot $id; xcrun simctl bootstatus $id | tail -1; xcrun simctl install $id P.app
+          for n in none $(ls ext); do echo "--- $n $(date +%T)"; perl -e 'alarm 75; exec @ARGV' xcrun simctl launch --console-pty --terminate-running-process $id x.probe $n > out.txt 2>&1 || true; grep -a PROBE out.txt | cut -c1-1500; grep -a -i "fatal\|crash\|exception" out.txt | head -3; done

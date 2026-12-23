@@ -34,8 +34,7 @@ return JSON.stringify(out);
 @MainActor func run() async {
     say("iOS \(UIDevice.current.systemVersion)")
     let folder = Bundle.main.bundleURL.appendingPathComponent("ext")
-    var names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()) ?? []
-    names.insert("none", at: 0)
+    let names = [CommandLine.arguments.last!]
     for name in names {
         say("=== \(name)")
         let boss = Boss(), controller = WKWebExtensionController(configuration: .nonPersistent())
