@@ -303,7 +303,7 @@ const Trailer = (() => {
     // ---- 39: the island, at the top of the screen ----
     // The screens are photographs of real desktops (desktop.py). The laptop and its notch are drawn.
     const LID = 14 / 1600, TALL = 9 / 16;
-    function laptop(x, y, wide, open) {
+    function laptop(x, y, wide, open, under = "mac-music", over = "mac-open") {
       const W = wide * u, H = W * TALL, l = x * u - W / 2, top = y * u - H / 2, b = W * LID;
       c.save();
       c.shadowColor = "rgba(74,163,255,.30)";
@@ -317,8 +317,8 @@ const Trailer = (() => {
       c.strokeStyle = "#8d949f";
       c.stroke();
       c.restore();
-      screen("mac-music", { x, y, wide, frame: false });
-      screen("mac-open", { x, y, wide, frame: false, alpha: open });
+      screen(under, { x, y, wide, frame: false });
+      screen(over, { x, y, wide, frame: false, alpha: open });
       // the notch: glass-black, with the lens of the camera in it
       const nw = W * NOTCH, nh = nw * .173, r = nw * .054;
       c.save();
@@ -466,13 +466,17 @@ const Trailer = (() => {
     }
 
     const SCENES = [[0, promise], [6, reveal], [14, typing], [18, rest], [21, spaces], [33, ads], [36, colour], [39, island], [42, computers], [45, everything], [51, name]];
-    return (seconds, width, height) => {
-      [t, w, h, u] = [seconds / BEAT, width, height, height / 1080];
+    /** Sets the moment and the size that everything below draws for. */
+    const begin = (moment, width, height) => { [t, w, h, u] = [moment, width, height, height / 1080]; };
+    const film = (seconds, width, height) => {
+      begin(seconds / BEAT, width, height);
       c.globalAlpha = 1;
       SCENES.findLast(([from]) => t >= from)[1]();
       const black = Math.max(1 - smooth(0, .8, t), smooth(56.4, 57.4, t));
       if (black > 0) fill(`rgba(0,0,0,${black})`);
     };
+    film.tools = { begin, fill, glow, luno, wordmark, say, screen, laptop, icons, pictures }; // for ad.js
+    return film;
   }
-  return { create, DURATION, BEAT };
+  return { create, DURATION, BEAT, maths: { clamp, mix, at, io, out, smooth, rgba, blend } };
 })();
