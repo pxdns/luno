@@ -29,4 +29,7 @@ that licence, not this page, says what you may do with it.
 
 Zen Browser, Mozilla, Firefox, Chrome and the other names in this project belong to their owners. luno has no rights in them and gives you none.
 
+The film shows luno with real web pages open: Spotify, YouTube, Wikipedia and GitHub. They are there because people open such pages in a browser. Those
+companies and projects did not make, pay for or approve the film or luno.
+
 To ask: https://github.com/pxdns/luno/issues
