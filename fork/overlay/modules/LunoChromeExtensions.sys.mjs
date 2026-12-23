@@ -262,16 +262,24 @@ async function download(id) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** Files luno has just converted and not yet handed over. */
+const prepared = new Set();
+
 export const LunoChromeExtensions = {
   idFromURL: url => STORE.exec(url)?.[1] ?? null,
 
   /** Converted packages carry no Mozilla signature; luno checked Google's instead. */
   isConverted: addonId => typeof addonId == "string" && addonId.endsWith(SUFFIX),
 
+  /** Whether luno itself made this file, from a package it checked. */
+  isPrepared: path => prepared.has(path),
+
   /** Makes an install object from a downloaded package. */
   async prepare(bytes, id) {
     const file = await convert(await openPackage(bytes, id), id);
+    prepared.add(new lazy.FileUtils.File(file).path);
     const install = await lazy.AddonManager.getInstallForFile(new lazy.FileUtils.File(file), "application/x-xpinstall", { source: "chrome-web-store" });
+    prepared.delete(new lazy.FileUtils.File(file).path);
     const tidy = () => IOUtils.remove(file, { ignoreAbsent: true }).catch(() => {}); // Windows may still hold it
     install.addListener({ onInstallEnded: tidy, onInstallFailed: tidy, onInstallCancelled: tidy });
     return install;

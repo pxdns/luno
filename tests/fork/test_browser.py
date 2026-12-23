@@ -301,6 +301,21 @@ class Luno(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("error", self.js(INSTALL, base64.b64encode(data).decode(), wanted))
 
+    def test_faked_chrome_extensions_are_refused(self):
+        """An unsigned file from elsewhere stays refused, even when its ID looks like one luno converted."""
+        extension = "a" * 32 + "@chrome-web-store.luno"
+        manifest = {"manifest_version": 3, "name": "Fake", "version": "1", "browser_specific_settings": {"gecko": {"id": extension}}}
+        with tempfile.TemporaryDirectory(prefix="luno-fake-") as folder:
+            path = os.path.join(folder, "fake.xpi")
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("manifest.json", json.dumps(manifest))
+            found = self.js("""const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); file.initWithPath(args[0]);
+                const install = await AddonManager.getInstallForFile(file, "application/x-xpinstall", { source: "chrome-web-store" });
+                await install.install().catch(() => {});
+                return { error: install.error, there: !!(await AddonManager.getAddonByID(args[1])), missing: AddonManager.ERROR_SIGNEDSTATE_REQUIRED };""", path, extension)
+        self.assertFalse(found["there"], found)
+        self.assertEqual(found["error"], found["missing"])
+
     def test_new_tab_sky(self):
         self.assertEqual(self.js("return document.getElementById('luno-home').getAttribute('sky')"), "night")
         for sky in ("bright", "dimmed", "night"):

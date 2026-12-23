@@ -668,7 +668,7 @@ GRE = {
     # Extensions luno converts from the Chrome Web Store: luno has checked Google's signature.
     "modules/addons/XPIInstall.sys.mjs": [
         ("      if (XPIExports.XPIDatabase.mustSign(this.addon.type)) {\n",
-         "      if (XPIExports.XPIDatabase.mustSign(this.addon.type) && !XPIExports.XPIDatabase.lunoConverted(this.addon)) {\n"),
+         "      if (XPIExports.XPIDatabase.mustSign(this.addon.type) && !XPIExports.XPIDatabase.lunoConverted(this.addon, file)) {\n"),
         ("""      XPIExports.XPIDatabase.mustSign(addon.type) &&
       addon.signedState <= AddonManager.SIGNEDSTATE_MISSING
     ) {
@@ -681,12 +681,15 @@ GRE = {
         `Refusing to install staged add-on"""),
     ],
     "modules/addons/XPIDatabase.sys.mjs": [
-        ("  mustSign(aType) {\n", """  lunoConverted(aAddon) {
+        ("  mustSign(aType) {\n", """  // While installing, aFile is the package: its ID proves nothing, so it must be one luno just made.
+  lunoConverted(aAddon, aFile = null) {
+    const { LunoChromeExtensions } = ChromeUtils.importESModule(
+      "resource:///modules/LunoChromeExtensions.sys.mjs"
+    );
     return (
       aAddon.type == "extension" &&
-      ChromeUtils.importESModule(
-        "resource:///modules/LunoChromeExtensions.sys.mjs"
-      ).LunoChromeExtensions.isConverted(aAddon.id)
+      LunoChromeExtensions.isConverted(aAddon.id) &&
+      (!aFile || LunoChromeExtensions.isPrepared(aFile.path))
     );
   },
 
