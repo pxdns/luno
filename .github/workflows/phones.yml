@@ -8,9 +8,9 @@ on:
     branches: [main, "claude/**"]
     paths: ["phones/**", ".github/workflows/phones.yml"]
 permissions: { contents: read }
-concurrency: { group: "phones-${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: false }
 jobs:
   android:
+    concurrency: { group: "android-${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -23,33 +23,34 @@ jobs:
       - name: Build
         run: |
           curl -fsSL -o g.zip https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
-          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  g.zip" | sha256sum -c && unzip -q g.zip -d $HOME
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
-          cd phones/android; $HOME/gradle-9.9.4/bin/gradle --console=plain assembleDebug assembleDebugAndroidTest; ls -l app/build/outputs/apk/debug
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  g.zip" | sha256sum -c && unzip -q g.zip -d "$HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+          cd phones/android; "$HOME/gradle-9.9.4/bin/gradle" --console=plain assembleDebug assembleDebugAndroidTest; ls -l app/build/outputs/apk/debug
       - name: Use it on Android
         run: |
-          sudo chmod 666 /dev/kvm; df -h / $HOME | tail -2; export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
-          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > /dev/null
-          echo disk.dataPartition.size=4G >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -dns-server 8.8.8.8 -gpu swiftshader_indirect -memory 4096 -cores 4 > $HOME/emulator.txt 2>&1 &
-          pid=$!; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 $pid || break; sleep 2; done
-          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -40 $HOME/emulator.txt; exit 1; }
+          sudo chmod 666 /dev/kvm; df -h / "$HOME" | tail -2; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > /dev/null
+          echo disk.dataPartition.size=4G >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -dns-server 8.8.8.8 -gpu swiftshader_indirect -memory 4096 -cores 4 > "$HOME/emulator.txt" 2>&1 &
+          pid=$!; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; kill -0 "$pid" || break; sleep 2; done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -40 "$HOME/emulator.txt"; exit 1; }
           echo "phone started after $((i*2)) s"; sleep 8
           cd phones/android/app/build/outputs/apk; adb install debug/app-x86_64-debug.apk; adb install androidTest/debug/*.apk; adb logcat -c
           timeout 900 adb shell am instrument -w app.luno.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d > log.txt; grep lunotest log.txt | sed 's/.*lunotest: //'
-          mkdir -p $GITHUB_WORKSPACE/pictures; adb pull /sdcard/Android/data/app.luno/files $GITHUB_WORKSPACE/pictures; cp log.txt $GITHUB_WORKSPACE/pictures
+          mkdir -p "$GITHUB_WORKSPACE/pictures"; adb pull /sdcard/Android/data/app.luno/files "$GITHUB_WORKSPACE/pictures"; cp log.txt "$GITHUB_WORKSPACE/pictures"
           grep -q "^OK" result.txt || { grep -a "GeckoConsole.*luno\|JavaScript [Ee]rror\|FATAL" log.txt | cut -c1-400 | tail -40; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-pictures, path: pictures }
       - name: Name the files
         run: |
-          mkdir out; for f in arm64-v8a armeabi-v7a; do cp phones/android/app/build/outputs/apk/debug/app-$f-debug.apk out/luno-android-$f.apk; done
-          cd out; for f in *.apk; do sha256sum $f > $f.sha256; done
+          mkdir out; for f in arm64-v8a armeabi-v7a; do cp phones/android/app/build/outputs/apk/"debug/app-$f-debug.apk" "out/luno-android-$f.apk"; done
+          cd out; for f in *.apk; do sha256sum "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@v4
         with: { name: luno-android, path: out }
   iphone:
+    concurrency: { group: "iphone-${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: false }
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -59,13 +60,13 @@ jobs:
       - name: Use it on a simulated iPhone
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id | tail -1; mkdir -p pictures; bad=0
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" | tail -1; mkdir -p pictures; bad=0
           for part in ublock dark vault monkey; do
-            xcrun simctl uninstall $id app.luno.browser || true; xcrun simctl install $id phones/ios/out/test/luno.app
-            perl -e 'alarm 360; exec @ARGV' xcrun simctl launch --console-pty $id app.luno.browser $part > out.txt 2>&1 || true
+            xcrun simctl uninstall "$id" app.luno.browser || true; xcrun simctl install "$id" phones/ios/out/test/luno.app
+            perl -e 'alarm 360; exec @ARGV' xcrun simctl launch --console-pty "$id" app.luno.browser "$part" > out.txt 2>&1 || true
             echo "--- $part $(date +%T)"; grep -a LUNO out.txt | cut -c1-1500
             grep -aq "DONE: all passed" out.txt || { bad=1; grep -a -v LUNO out.txt | tail -12 | cut -c1-400; }
-            for f in "$(xcrun simctl get_app_container $id app.luno.browser data)"/Documents/*.png; do cp "$f" "pictures/$part-$(basename "$f")" || true; done
+            for f in "$(xcrun simctl get_app_container "$id" app.luno.browser data)"/Documents/*.png; do cp "$f" "pictures/$part-$(basename "$f")" || true; done
           done
           exit $bad
       - uses: actions/upload-artifact@v4
