@@ -25,7 +25,7 @@ class ExtensionsTest {
     // A page that tries to load three addresses (for well-known scripts uBlock Origin answers with a harmless stand-in, so not those) and shows the outcome in its title, which luno can read.
     private val page = """<!doctype html><meta name=viewport content="width=device-width"><title>wait</title><h1>A test page</h1><p>Plain black words on white.</p><script>
         (async () => {
-          const tries = { plain: "/plain.js", ad: "https://ad.doubleclick.net/robots.txt", tracker: "https://bat.bing.com/robots.txt" };
+          const tries = { plain: "/plain.js", ad: "https://ib.adnxs.com/robots.txt", tracker: "https://bat.bing.com/robots.txt" };
           const found = [];
           for (const [name, url] of Object.entries(tries)) {
             await fetch(url, { mode: "no-cors", cache: "no-store" }).then(() => found.push(name + "=loads"), () => found.push(name + "=blocked"));
@@ -129,6 +129,7 @@ class ExtensionsTest {
         ui { luno.extensions.turn(ublock, false) }
         until("uBlock Origin can be turned off") { luno.extensions.list.none { it.id == Extensions.UBLOCK && it.metaData.enabled } }
         ui { luno.go("$here?off") }
+        until("without it the same ad and tracker load") { luno.current!!.title.contains("page?off plain=loads ad=loads tracker=loads") }
         ui { luno.extensions.turn(luno.extensions.list.first { it.id == Extensions.UBLOCK }, true) }
         until("and on again") { luno.extensions.list.any { it.id == Extensions.UBLOCK && it.metaData.enabled } }
 

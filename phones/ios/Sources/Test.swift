@@ -70,12 +70,12 @@ import WebKit
         await picture("newtab")
         await until("every sound is there") { Sounds.ready == Sounds.Name.allCases.count }
         await open("https://example.com/")
-        await until("ads are blocked", 120) { !(await self.loads("https://ad.doubleclick.net/robots.txt")) }
+        await until("ads are blocked", 120) { !(await self.loads("https://ib.adnxs.com/robots.txt")) }
         await until("trackers are blocked", 30) { !(await self.loads("https://bat.bing.com/robots.txt")) }
         await until("everything else loads", 20) { await self.loads("https://example.com/") }
         await luno.extensions.turn(Extensions.ublock, on: false)
         await open("https://example.com/?off")
-        await until("without uBlock Origin Lite the same ad loads", 30) { await self.loads("https://ad.doubleclick.net/robots.txt") }
+        await until("without uBlock Origin Lite the same ad loads", 30) { await self.loads("https://ib.adnxs.com/robots.txt") }
         await luno.extensions.turn(Extensions.ublock, on: true)
         await popup(Extensions.ublock, "uBlock Origin Lite")
 
