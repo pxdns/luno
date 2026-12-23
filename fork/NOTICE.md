@@ -7,8 +7,8 @@ and their logos belong to their owners.
 
 | Part | Version | Licence | Source code |
 |---|---|---|---|
-| luno's own code | 1.0.1 | GNU General Public License 3.0 or later | https://github.com/pxdns/luno, folder `fork` |
-| luno's edits to files of Firefox and Zen Browser | 1.0.1 | Mozilla Public License 2.0 | https://github.com/pxdns/luno/blob/main/fork/edits.py |
+| luno's own code | 1.0.2 | GNU General Public License 3.0 or later | https://github.com/pxdns/luno, folder `fork` |
+| luno's edits to files of Firefox and Zen Browser | 1.0.2 | Mozilla Public License 2.0 | https://github.com/pxdns/luno/blob/main/fork/edits.py |
 | Zen Browser | 1.27.1b | Mozilla Public License 2.0 | https://github.com/zen-browser/desktop/tree/1.27.1b |
 | Mozilla Firefox | 162.0.1 | Mozilla Public License 2.0, and the licences listed at `luno://license` | https://archive.mozilla.org/pub/firefox/releases/162.0.1/source/ |
 | uBlock Origin, unchanged | 1.78.0 | GNU General Public License 3.0 | https://github.com/gorhill/uBlock/tree/1.78.0 |
