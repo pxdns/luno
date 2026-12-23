@@ -21,7 +21,8 @@ terms limits the rights these licences give you.
 
 luno's name, logo, app icons, photos and film are not under these licences. All rights reserved;
 what you may do with them is at https://github.com/pxdns/luno/blob/main/TRADEMARKS.md. The film's music
-is not part of luno and not under any of these licences; its rights belong to whoever made it.
+is "Rainbows" by Scott Buckley, www.scottbuckley.com.au, released under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). One part of it is repeated to fit the film.
 
 uBlock Origin is a separate program by Raymond Hill and its contributors. It is included as its
 author published and signed it, and it can be turned off or removed like any other extension.

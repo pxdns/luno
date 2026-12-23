@@ -24,7 +24,8 @@ made or supported by this project. The icons and pictures to replace are in `for
 
 luno's logo, app icons, film and photos are copyright of the luno project, all rights reserved, except where [NOTICE.md](fork/NOTICE.md) says otherwise.
 You may share them as part of an unchanged luno, and show them when you write about it.
-The music of the film is not luno's, and these permissions do not cover it.
+The music of the film is "Rainbows" by Scott Buckley (www.scottbuckley.com.au), released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+that licence, not this page, says what you may do with it.
 
 Zen Browser, Mozilla, Firefox, Chrome and the other names in this project belong to their owners. luno has no rights in them and gives you none.
 
