@@ -11,3 +11,16 @@ for a in r["assets"]:
     print("asset", r["tag_name"], a["name"], a["size"], a.get("digest"))
     if "safari" in a["name"]: put("ubol-safari", get(a["browser_download_url"]))
 put("ubo-full", get("https://github.com/gorhill/uBlock/releases/download/1.78.0/uBlock0_1.78.0.chromium.zip"))
+
+import re, posixpath
+PRE = "globalThis.importScripts ??= () => {}; globalThis.skipWaiting ??= () => Promise.resolve(); globalThis.clients ??= { claim: async () => {}, matchAll: async () => [] };\n"
+for name in ("darkreader", "bitwarden", "tampermonkey", "ubol-chrome"):
+    f = f"ext/{name}/manifest.json"; m = json.loads(open(f, encoding="utf-8-sig").read()); b = m["background"]; w = b["service_worker"].lstrip("/"); print("MANIFEST", name, json.dumps(b), m.get("permissions"), m.get("optional_permissions"))
+    src = open(f"ext/{name}/{w}", encoding="utf-8").read(); imp = []
+    if b.get("type") != "module":
+        for l in re.findall(r"\bimportScripts\s*\(([^)]*)\)", src):
+            imp += [posixpath.normpath(posixpath.join(posixpath.dirname(w), p)).lstrip("/") for p in re.findall(r"[\"'`]([^\"'`$]+)[\"'`]", l)]
+    open(f"ext/{name}/luno-prelude.js", "w").write(PRE)
+    m["background"] = {"scripts": ["luno-prelude.js", *dict.fromkeys(imp), w], "persistent": False}
+    if b.get("type") == "module": m["background"]["type"] = "module"
+    print("NOW", json.dumps(m["background"])); m.pop("key", None); m.pop("update_url", None); json.dump(m, open(f, "w"))

@@ -4,4 +4,3 @@ __pycache__
 /dist
 *.swp
 .DS_Store
-phones/cache/

@@ -49,7 +49,7 @@ return JSON.stringify(out);
                 for m in ext.allRequestedMatchPatterns { x.setPermissionStatus(.grantedExplicitly, for: m) }
                 x.setPermissionStatus(.grantedExplicitly, for: try WKWebExtension.MatchPattern(string: "<all_urls>"))
                 try controller.load(x); context = x
-                if ext.hasBackgroundContent { do { try await x.loadBackgroundContent(); say("background ok") } catch { say("background FAILED \(error)") } }
+                if ext.hasBackgroundContent { do { let t = Date(); try await x.loadBackgroundContent(); say("background ok after \(Int(-t.timeIntervalSinceNow)) s") } catch { say("background FAILED \(error)") } }
             } catch { say("load FAILED \(error)"); continue }
         }
         let config = WKWebViewConfiguration(); config.webExtensionController = controller; config.websiteDataStore = .nonPersistent()
@@ -58,9 +58,11 @@ return JSON.stringify(out);
         let tab = Tab(web); tab.win = boss.win; boss.win.list = [tab]
         controller.didOpenWindow(boss.win); controller.didOpenTab(tab); controller.didActivateTab(tab, previousActiveTab: nil); controller.didFocusWindow(boss.win)
         try? await Task.sleep(for: .seconds(name == "none" ? 1 : 12))
-        web.load(URLRequest(url: URL(string: "https://example.com/")!))
-        try? await Task.sleep(for: .seconds(5))
-        do { say("page \(try await web.callAsyncJavaScript(TEST, contentWorld: .page) ?? "nil")") } catch { say("page FAILED \(error)") }
+        for turn in 1...(name.hasPrefix("ubo") ? 6 : 2) {
+            web.load(URLRequest(url: URL(string: "https://example.com/?\(turn)")!))
+            try? await Task.sleep(for: .seconds(6))
+            do { say("page \(turn) \(try await web.callAsyncJavaScript(TEST, contentWorld: .page) ?? "nil")") } catch { say("page FAILED \(error)") }
+        }
         if let x = context {
             say("context errors=\(x.errors.map { $0.localizedDescription })")
             if let bar = x.action(for: tab) {
@@ -69,6 +71,7 @@ return JSON.stringify(out);
                     try? await Task.sleep(for: .seconds(4))
                     say("popup \(String(describing: try? await pop.evaluateJavaScript("document.title+' | '+document.body.innerText.replace(/\\s+/g,' ').slice(0,200)")))")
                     say("api \(String(describing: try? await pop.evaluateJavaScript("JSON.stringify(Object.keys(globalThis.chrome||browser))")))")
+                    say("rules \(String(describing: try? await pop.callAsyncJavaScript("const d=(globalThis.browser||chrome).declarativeNetRequest; return JSON.stringify(d ? await d.getEnabledRulesets() : null)", contentWorld: .page)))")
                     say("webRequest \(String(describing: try? await pop.evaluateJavaScript("JSON.stringify(Object.keys((globalThis.chrome||browser).webRequest||{}))")))")
                 }
             }
