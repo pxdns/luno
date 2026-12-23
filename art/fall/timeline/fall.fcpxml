@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<!-- The song is not here, its owners decide who may use it. STRUCT (Slowed) by UdieNnx, from 76.97 s on, puts the drop on the landing. -->
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" name="FFVideoFormatVertical1080x1920p30" frameDuration="100/3000s" width="1080" height="1920" colorSpace="1-1-1 (Rec. 709)"/>
+    <asset id="c0" name="roof" start="0s" duration="5500/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/roof.mp4"/></asset>
+    <asset id="c1" name="jet" start="0s" duration="4700/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/jet.mp4"/></asset>
+    <asset id="c2" name="close" start="0s" duration="3200/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/close.mp4"/></asset>
+    <asset id="c3" name="down" start="0s" duration="3000/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/down.mp4"/></asset>
+    <asset id="c4" name="land" start="0s" duration="8600/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/land.mp4"/></asset>
+    <asset id="c5" name="home" start="0s" duration="9500/3000s" hasVideo="1" format="r1"><media-rep kind="original-media" src="./clips/home.mp4"/></asset>
+    <asset id="s" name="sounds" start="0s" duration="34500/3000s" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"><media-rep kind="original-media" src="./sounds.wav"/></asset>
+  </resources>
+  <library><event name="luno"><project name="luno, falling">
+    <sequence format="r1" duration="34500/3000s" tcStart="0s" tcFormat="NDF"><spine>
+      <asset-clip ref="c0" name="roof" offset="0/3000s" start="0s" duration="5500/3000s" format="r1" tcFormat="NDF">
+        <asset-clip ref="s" name="sounds" lane="-1" offset="0s" start="0s" duration="34500/3000s" audioRole="effects"/>
+      </asset-clip>
+      <asset-clip ref="c1" name="jet" offset="5500/3000s" start="0s" duration="4700/3000s" format="r1" tcFormat="NDF">
+      </asset-clip>
+      <asset-clip ref="c2" name="close" offset="10200/3000s" start="0s" duration="3200/3000s" format="r1" tcFormat="NDF">
+      </asset-clip>
+      <asset-clip ref="c3" name="down" offset="13400/3000s" start="0s" duration="3000/3000s" format="r1" tcFormat="NDF">
+      </asset-clip>
+      <asset-clip ref="c4" name="land" offset="16400/3000s" start="0s" duration="8600/3000s" format="r1" tcFormat="NDF">
+        <marker start="3100/3000s" duration="100/3000s" value="landing, on the drop"/>
+        <marker start="5500/3000s" duration="100/3000s" value="beat 1"/>
+        <marker start="7000/3000s" duration="100/3000s" value="beat 2"/>
+      </asset-clip>
+      <asset-clip ref="c5" name="home" offset="25000/3000s" start="0s" duration="9500/3000s" format="r1" tcFormat="NDF">
+        <marker start="0/3000s" duration="100/3000s" value="beat 3"/>
+        <marker start="3100/3000s" duration="100/3000s" value="beat 4"/>
+        <marker start="4700/3000s" duration="100/3000s" value="beat 5"/>
+        <marker start="6300/3000s" duration="100/3000s" value="beat 6"/>
+      </asset-clip>
+    </spine></sequence>
+  </project></event></library>
+</fcpxml>

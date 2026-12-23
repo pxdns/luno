@@ -71,7 +71,7 @@ checksums there, and stops if a change it wants to make no longer fits.
 | `fork/launcher` | The small Rust program that starts luno and runs the terminal, Halo and Aide |
 | `fork/brand`, `fork/icons` | The logo and the icons |
 | `fork/package` | The installers |
-| `site`, `art` | The website, the film and the music |
+| `site`, `art` | The website, the films and the music. [art/fall](art/fall/README.md) shows how the falling film was edited |
 | `engine`, `browser`, `ai`, `app`, `desktop`, `ui` | The first luno, an engine written from scratch. It cannot browse the web, and the browser above does not use it, apart from the galaxy page and the photos in `ui`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 
 ## Test it
