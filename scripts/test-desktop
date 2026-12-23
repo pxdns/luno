@@ -15,9 +15,11 @@ export HOME="$work" XDG_CONFIG_HOME="$work/.config" LUNO_CLIPBOARD_FILE="$work/c
 export LUNO_BIN="$PWD/target/debug/luno" LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 unset WAYLAND_DISPLAY
 echo "copied in another app" > "$LUNO_CLIPBOARD_FILE"
-Xvfb -displayfd 3 -screen 0 1440x900x24 3> "$work/disp" > /dev/null 2>&1 & pids=($!)
+Xvfb -displayfd 3 -screen 0 1440x900x24 3> "$work/disp" > "$work/screen" 2>&1 & pids=($!)
 trap 'kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work"' EXIT
-for _ in $(seq 50); do [ -s "$work/disp" ] && break; sleep 0.1; done
+# A busy machine can take a while to start the screen; without one nothing below means anything.
+for _ in $(seq 600); do [ -s "$work/disp" ] && break; kill -0 "${pids[0]}" 2>/dev/null || break; sleep 0.1; done
+[ -s "$work/disp" ] || { echo "FAIL: the virtual screen did not start" >&2; cat "$work/screen" >&2; exit 1; }
 DISPLAY=:$(cat "$work/disp"); export DISPLAY
 openbox > /dev/null 2>&1 & pids+=($!)
 picom --backend xrender > /dev/null 2>&1 & pids+=($!)
@@ -36,7 +38,7 @@ until_ "main window" visible luno
 until_ "Island window" visible "luno Island"
 at_top() { geo "luno Island"; [ "$Y" -eq 0 ] && [ "$HEIGHT" -le 20 ] && [ $((X * 2 + WIDTH)) -ge 1438 ] && [ $((X * 2 + WIDTH)) -le 1442 ]; }
 until_ "Island centred on the top edge of the screen (got $(geo "luno Island"; echo "$X,$Y ${WIDTH}x$HEIGHT"))" at_top
-xprop -id "$(win "luno Island")" _NET_WM_STATE | grep -q ABOVE || fail "Island stays on top"
+grep -q ABOVE <<< "$(xprop -id "$(win "luno Island")" _NET_WM_STATE)" || fail "Island stays on top"
 ok "the Island is its own window, centred on the top edge of the screen (${WIDTH}x$HEIGHT at $X,$Y) and always on top"
 sleep 1; import -window root "$shots/desktop-idle.png"
 
