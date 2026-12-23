@@ -291,6 +291,10 @@ class Luno(unittest.TestCase):
                 self.open(f"http://news.test:{self.server.server_port}/")
                 # The page's script asked the worker, which used an imported file and storage.
                 self.assertEqual(self.until(HEADING, wanted="Hello from news and more"), "Hello from news and more")
+                # Later checks of what is installed, as at every start, leave it on.
+                self.assertTrue(self.js("""const { XPIExports } = ChromeUtils.importESModule("resource://gre/modules/addons/XPIExports.sys.mjs");
+                    await XPIExports.XPIDatabase.verifySignatures(); XPIExports.XPIDatabase.updateAddonAppDisabledStates();
+                    const addon = await AddonManager.getAddonByID(args[0]); return addon.isActive && !addon.appDisabled;""", extension + "@chrome-web-store.luno"))
                 self.js("await (await AddonManager.getAddonByID(args[0])).uninstall()", extension + "@chrome-web-store.luno")
 
     def test_changed_chrome_extensions_are_refused(self):
