@@ -40,6 +40,8 @@
   };
   const names = {
     offscreen,
+    notifications: { create: does(""), update: does(false), clear: does(false), getAll: does({}), getPermissionLevel: does("denied"), onClicked: event(), onButtonClicked: event(), onClosed: event(), onPermissionLevelChanged: event(), onShowSettings: event() },
+    idle: { queryState: does("active"), setDetectionInterval: does(), getAutoLockDelay: does(0), onStateChanged: event() },
     contextMenus: menus,
     menus,
     commands: { getAll: does([]), onCommand: event() },

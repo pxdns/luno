@@ -185,7 +185,12 @@ import WebKit
     // ---- Used by the list of extensions
 
     func press(_ id: String) {
-        contexts[id]?.performAction(for: browser.current)
+        guard let context = contexts[id] else { return }
+        Task {
+            // The background sleeps when it has nothing to do, and a panel's first question to a sleeping one gets lost.
+            try? await context.loadBackgroundContent()
+            context.performAction(for: browser.current)
+        }
     }
 
     func openOptions(_ context: WKWebExtensionContext) {
