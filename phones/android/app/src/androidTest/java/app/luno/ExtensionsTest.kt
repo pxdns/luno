@@ -40,7 +40,7 @@ class ExtensionsTest {
         thread(isDaemon = true) {
             while (true) server.accept().use { s ->
                 val path = s.getInputStream().bufferedReader().readLine().orEmpty().split(' ').getOrElse(1) { "/" }
-                val (kind, body) = if (path == "/") "text/html" to page else "text/javascript" to "1"
+                val (kind, body) = if (path == "/" || path.startsWith("/?")) "text/html" to page else "text/javascript" to "1"
                 s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: $kind\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray())
             }
         }
@@ -104,10 +104,14 @@ class ExtensionsTest {
         until("uBlock Origin is there and on") { luno.extensions.list.any { it.id == Extensions.UBLOCK && it.metaData.enabled } }
         picture("newtab")
         until("uBlock Origin shows its button") { luno.extensions.action(luno.extensions.list.first { it.id == Extensions.UBLOCK }, null) != null }
-        Thread.sleep(8000) // its lists
-
-        ui { luno.go(here) }
-        until("the page finishes") { luno.current!!.title.contains("tracker=") }
+        // On its very first start it unpacks its lists, so the page is loaded again until it is ready.
+        val start = System.currentTimeMillis()
+        var tries = 0
+        do {
+            ui { luno.go("$here?${++tries}") }
+            until("page $tries finishes") { luno.current!!.url!!.endsWith("?$tries") && luno.current!!.title.contains("tracker=") }
+        } while (!ui { luno.current!!.title }.contains("ad=blocked") && System.currentTimeMillis() - start < 90_000)
+        Log.i("lunotest", "blocking after ${(System.currentTimeMillis() - start) / 1000} s and $tries pages")
         val title = ui { luno.current!!.title }
         Log.i("lunotest", "page says: $title")
         assertTrue("uBlock Origin blocks ads and trackers, and nothing else: $title", title.startsWith("plain=loads ad=blocked tracker=blocked dark=false"))
@@ -120,7 +124,7 @@ class ExtensionsTest {
 
         ui { luno.extensions.turn(ublock, false) }
         until("uBlock Origin can be turned off") { luno.extensions.list.none { it.id == Extensions.UBLOCK && it.metaData.enabled } }
-        ui { luno.go(here + "?off") }
+        ui { luno.go("$here?off") }
         ui { luno.extensions.turn(luno.extensions.list.first { it.id == Extensions.UBLOCK }, true) }
         until("and on again") { luno.extensions.list.any { it.id == Extensions.UBLOCK && it.metaData.enabled } }
 

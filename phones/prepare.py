@@ -4,8 +4,8 @@
 """Prepares what luno for Android carries inside: python3 phones/prepare.py [--cache DIR]
 
 Takes Mozilla's own build of Firefox's engine for Android and uBlock Origin, checks both against
-their pinned checksums, puts luno's Chrome extension code (the same file the computer version
-uses) into the engine, and lays uBlock Origin next to it. Afterwards: cd phones/android && gradle assembleDebug
+their pinned checksums, puts a copy of luno's Chrome extension code into the engine, and lays
+uBlock Origin next to it. The files of the computer version are only read. Afterwards: cd phones/android && gradle assembleDebug
 """
 import hashlib
 import io
@@ -75,8 +75,15 @@ def main():
             raise SystemExit(f"{MODULE}: found {text.count(old)} times, not once: {old}")
         text = text.replace(old, new)
     files[MODULE] = text.encode()
-    with open(os.path.join(ROOT, "fork/overlay/modules/LunoChromeExtensions.sys.mjs"), "rb") as f:
-        files["modules/LunoChromeExtensions.sys.mjs"] = f.read()
+    # On phones the background script of every Chrome extension starts with engine/background.js too.
+    with open(os.path.join(ROOT, "fork/overlay/modules/LunoChromeExtensions.sys.mjs")) as f:
+        module = f.read()
+    with open(os.path.join(HERE, "engine/background.js")) as f:
+        phone = json.dumps(f.read())
+    old = "add(PRELUDE, PRELUDE_SOURCE);"
+    if module.count(old) != 1:
+        raise SystemExit(f"LunoChromeExtensions.sys.mjs: found {module.count(old)} times, not once: {old}")
+    files["modules/LunoChromeExtensions.sys.mjs"] = module.replace(old, f"add(PRELUDE, PRELUDE_SOURCE + {phone});").encode()
     omnijar.write(os.path.join(ASSETS, "omni.ja"), files)
 
     with zipfile.ZipFile(xpi) as z:
