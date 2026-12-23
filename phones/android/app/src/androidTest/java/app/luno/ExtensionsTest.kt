@@ -177,7 +177,7 @@ class ExtensionsTest {
             until("an extension can be removed") { luno.extensions.list.none { it.id == dark.id } }
         }
         ui { luno.showTabs() }; picture("tabs"); ui { luno.closeSheet() }
-        assertEquals("the version is the one of the whole project", run.targetContext.packageManager.getPackageInfo("app.luno", 0).versionName, "1.0.1")
+        assertEquals("the version is the one of the whole project", run.targetContext.packageManager.getPackageInfo("app.luno", 0).versionName, InstrumentationRegistry.getArguments().getString("version"))
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }

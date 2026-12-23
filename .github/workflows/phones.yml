@@ -36,7 +36,7 @@ jobs:
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -40 "$HOME/emulator.txt"; exit 1; }
           echo "phone started after $((i*2)) s"; sleep 8
           cd phones/android/app/build/outputs/apk; adb install debug/app-x86_64-debug.apk; adb install androidTest/debug/*.apk; adb logcat -c
-          timeout 900 adb shell am instrument -w app.luno.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          timeout 900 adb shell am instrument -w -e version "$(jq -r .version "$GITHUB_WORKSPACE/fork/upstream.json")" app.luno.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d > log.txt; grep lunotest log.txt | sed 's/.*lunotest: //'
           mkdir -p "$GITHUB_WORKSPACE/pictures"; adb pull /sdcard/Android/data/app.luno/files "$GITHUB_WORKSPACE/pictures"; cp log.txt "$GITHUB_WORKSPACE/pictures"
           grep -q "^OK" result.txt || { grep -a "GeckoConsole.*luno\|JavaScript [Ee]rror\|FATAL" log.txt | cut -c1-400 | tail -40; exit 1; }
