@@ -242,6 +242,7 @@ class Browser : Activity(), Extensions.Host {
     override fun showPopup(name: String, session: GeckoSession) {
         val view = GeckoView(this)
         view.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW) // drawn with the sheet it is in
+        session.open(engine(this)) // the engine then loads the panel's page into it
         view.setSession(session)
         popup = session
         val box = column()
