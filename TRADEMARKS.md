@@ -22,8 +22,9 @@ made or supported by this project. The icons and pictures to replace are in `for
 
 ## Pictures and film
 
-luno's logo, app icons, film and photos are copyright of the luno project, all rights reserved, except where [NOTICE.md](fork/NOTICE.md) names another
-licence, as for the film's music. You may share them as part of an unchanged luno, and show them when you write about it.
+luno's logo, app icons, film and photos are copyright of the luno project, all rights reserved, except where [NOTICE.md](fork/NOTICE.md) says otherwise.
+You may share them as part of an unchanged luno, and show them when you write about it.
+The music of the film is not luno's, and these permissions do not cover it.
 
 Zen Browser, Mozilla, Firefox, Chrome and the other names in this project belong to their owners. luno has no rights in them and gives you none.
 
