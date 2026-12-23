@@ -22,10 +22,10 @@ class ExtensionsTest {
     private val run = InstrumentationRegistry.getInstrumentation()
     private lateinit var luno: Browser
 
-    // A page that tries to load three addresses and shows the outcome in its title, which luno can read.
+    // A page that tries to load three addresses (for well-known scripts uBlock Origin answers with a harmless stand-in, so not those) and shows the outcome in its title, which luno can read.
     private val page = """<!doctype html><meta name=viewport content="width=device-width"><title>wait</title><h1>A test page</h1><p>Plain black words on white.</p><script>
         (async () => {
-          const tries = { plain: "/plain.js", ad: "https://securepubads.g.doubleclick.net/tag/js/gpt.js", tracker: "https://www.google-analytics.com/analytics.js" };
+          const tries = { plain: "/plain.js", ad: "https://ad.doubleclick.net/robots.txt", tracker: "https://bat.bing.com/robots.txt" };
           const found = [];
           for (const [name, url] of Object.entries(tries)) {
             await fetch(url, { mode: "no-cors", cache: "no-store" }).then(() => found.push(name + "=loads"), () => found.push(name + "=blocked"));
@@ -38,11 +38,13 @@ class ExtensionsTest {
     private fun serve(): String {
         val server = ServerSocket(0)
         thread(isDaemon = true) {
-            while (true) server.accept().use { s ->
-                val path = s.getInputStream().bufferedReader().readLine().orEmpty().split(' ').getOrElse(1) { "/" }
+            while (true) server.accept().also { thread(isDaemon = true) { it.use { s ->
+                val lines = s.getInputStream().bufferedReader()
+                val path = lines.readLine().orEmpty().split(' ').getOrElse(1) { "/" }
+                while (!lines.readLine().isNullOrEmpty()) Unit // the rest of the question, or the answer may get lost
                 val (kind, body) = if (path == "/" || path.startsWith("/?")) "text/html" to page else "text/javascript" to "1"
                 s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: $kind\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray())
-            }
+            } } }
         }
         return "http://127.0.0.1:${server.localPort}/"
     }
