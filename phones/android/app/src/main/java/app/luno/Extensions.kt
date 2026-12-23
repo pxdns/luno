@@ -20,6 +20,7 @@ class Extensions(runtime: GeckoRuntime, private val host: Host) {
     interface Host {
         fun ask(title: String, text: String, yes: String, answer: (Boolean) -> Unit)
         fun openTab(url: String?): GeckoSession
+        fun openBehind(): GeckoSession
         fun closeTab(session: GeckoSession)
         fun showPopup(name: String, session: GeckoSession)
         fun changed()
@@ -42,9 +43,12 @@ class Extensions(runtime: GeckoRuntime, private val host: Host) {
         override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action) = popup(extension)
     }
 
+    private var added = 0L
+
     private val tabDelegate = object : WebExtension.TabDelegate {
         override fun onNewTab(extension: WebExtension, details: WebExtension.CreateTabDetails): GeckoResult<GeckoSession> =
-            GeckoResult.fromValue(host.openTab(null))
+            // Many open a page about themselves as soon as they are added. It waits among the tabs.
+            GeckoResult.fromValue(if (details.active == false || System.currentTimeMillis() - added < 20_000) host.openBehind() else host.openTab(null))
         override fun onOpenOptionsPage(extension: WebExtension) = openOptions(extension)
     }
 
@@ -64,6 +68,7 @@ class Extensions(runtime: GeckoRuntime, private val host: Host) {
             ): GeckoResult<WebExtension.PermissionPromptResponse> {
                 val result = GeckoResult<WebExtension.PermissionPromptResponse>()
                 host.ask("Add ${extension.metaData.name}?", wants(permissions, origins), "Add") {
+                    added = System.currentTimeMillis()
                     result.complete(WebExtension.PermissionPromptResponse(it, false, false))
                 }
                 return result

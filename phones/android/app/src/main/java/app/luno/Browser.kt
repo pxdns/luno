@@ -115,6 +115,11 @@ class Browser : Activity(), Extensions.Host {
 
     override fun openTab(url: String?): GeckoSession = openTab(url, url != null || current == null).session
 
+    override fun openBehind(): GeckoSession {
+        if (current == null) return openTab(null)
+        return Tab(GeckoSession(), null).also { watch(it); tabs.add(it); changed() }.session
+    }
+
     fun openTab(url: String?, load: Boolean): Tab {
         val tab = Tab(GeckoSession(), url)
         watch(tab)

@@ -20,11 +20,14 @@ import WebKit
     private(set) var contexts: [String: WKWebExtensionContext] = [:]
     private(set) var problems: [String: String] = [:]
     private unowned let browser: Browser
+    private var added = Date.distantPast
 
     init(_ browser: Browser) {
         self.browser = browser
         // The same number every time, so that extensions find their storage again.
-        controller = WKWebExtensionController(configuration: .init(identifier: UUID(uuidString: "6C756E6F-0000-4000-8000-657874656E73")!))
+        let settings = WKWebExtensionController.Configuration(identifier: UUID(uuidString: "6C756E6F-0000-4000-8000-657874656E73")!)
+        settings.webViewConfiguration.applicationNameForUserAgent = Browser.kind
+        controller = WKWebExtensionController(configuration: settings)
         super.init()
         controller.delegate = self
         list = (try? JSONDecoder().decode([One].self, from: UserDefaults.standard.data(forKey: "extensions") ?? Data())) ?? []
@@ -81,6 +84,7 @@ import WebKit
         unload(id)
         list.removeAll { $0.id == id }
         list.append(One(id: id))
+        added = Date()
         try load(await WKWebExtension(resourceBaseURL: Self.folder(id)), id)
         Sounds.play(.added)
         save()
@@ -150,7 +154,8 @@ import WebKit
     func webExtensionController(_: WKWebExtensionController, focusedWindowFor _: WKWebExtensionContext) -> (any WKWebExtensionWindow)? { browser }
 
     func webExtensionController(_: WKWebExtensionController, openNewTabUsing wish: WKWebExtension.TabConfiguration, for context: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)? {
-        browser.openTab(wish.url, show: wish.shouldBeActive, in: wish.url?.scheme == "webkit-extension" ? context : nil)
+        // Many open a page about themselves as soon as they are added. It waits among the tabs.
+        browser.openTab(wish.url, show: wish.shouldBeActive && -added.timeIntervalSinceNow > 20, in: wish.url?.scheme == "webkit-extension" ? context : nil)
     }
 
     func webExtensionController(_: WKWebExtensionController, openOptionsPageFor context: WKWebExtensionContext) async throws { openOptions(context) }

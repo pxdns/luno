@@ -95,11 +95,15 @@ import WebKit
 
     // ---- Tabs
 
+    /// Websites and extensions look for these words to learn that the engine is the one of Safari.
+    static let kind = "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1"
+
     @discardableResult func openTab(_ url: URL?, show now: Bool, in context: WKWebExtensionContext? = nil, like wish: WKWebViewConfiguration? = nil) -> Tab {
         let settings = wish ?? context?.webViewConfiguration ?? {
             let new = WKWebViewConfiguration()
             new.webExtensionController = extensions.controller
             new.allowsInlineMediaPlayback = true
+            new.applicationNameForUserAgent = Self.kind
             return new
         }()
         let tab = Tab(self, settings)

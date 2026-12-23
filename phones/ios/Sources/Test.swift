@@ -74,6 +74,8 @@ import WebKit
         await until("\(name)'s panel shows \(words)", 60) { await self.ask("return document.body?.innerText ?? ''", in: web).localizedCaseInsensitiveContains(words) }
         Self.say("panel text: " + (await ask("return (document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 200)", in: web)))
         Self.say("inside: " + (await ask("const b = globalThis.browser ?? chrome; return JSON.stringify({ seen: (await b.storage.local.get('lunoSeen')).lunoSeen, tabs: (await b.tabs.query({})).map(t => [t.id, t.active, t.windowId, (t.url ?? '').slice(0, 40)]), current: (await b.tabs.query({ active: true, currentWindow: true })).length })", in: web)))
+        Self.say("page: " + (await ask("return document.body?.className + ' ' + navigator.userAgent + ' ' + location.origin", in: web)))
+        if id == Extensions.ublock { Self.say("answer: " + (await ask("const b = globalThis.browser ?? chrome; return JSON.stringify(await Promise.race([b.runtime.sendMessage({ what: 'popupPanelData', origin: 'https://example.com', hostname: 'example.com' }).then(r => r ?? 'nothing', e => 'error ' + e), new Promise(r => setTimeout(r, 8000, 'silence'))])).slice(0, 300)", in: web))) }
         Self.say("errors: \(luno.extensions.contexts[id]?.errors.map(\.localizedDescription) ?? [])")
         await picture("panel-\(name)")
         luno.dismiss(animated: false)
