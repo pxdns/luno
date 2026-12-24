@@ -320,3 +320,61 @@ test("small parts", () => {
   assert.equal(difference("a\nb\nc", "a\nx\nc"), "  a\n- b\n+ x\n  c");
   assert.deepEqual(front("---\nname: 'a'\n---\nbody"), { head: { name: "a" }, body: "body" });
 });
+
+test("says so when a model stays silent", async () => {
+  const t = await start([async () => { await new Promise(done => setTimeout(done, 120)); return { text: "Here." }; }]);
+  t.agent.patience = 40;
+  await t.agent.send("Hello");
+  assert.ok(t.events.some(event => event.type == "status" && /has not answered for/.test(event.text)));
+  assert.equal(t.agent.messages.at(-1).text, "Here.");
+  t.end();
+});
+
+test("models a provider no longer lists go to the end, and none is lost", async () => {
+  const all = accounts.provider("nvidia").models;
+  const kept = all.at(-1).id;
+  const before = globalThis.fetch;
+  let sent;
+  try {
+    globalThis.fetch = async (address, options) => { sent = { address: String(address), headers: options.headers }; return Response.json({ data: [{ id: kept }, { id: "new/one" }] }); };
+    const one = accounts.account({ id: "nvidia", key: "k1" }, []);
+    await accounts.look(one);
+    assert.deepEqual(sent, { address: "https://integrate.api.nvidia.com/v1/models", headers: { Authorization: "Bearer k1" } });
+    const [{ models }] = accounts.sections([one]);
+    assert.equal(models.length, all.length);
+    assert.equal(models[0].id, kept);
+    assert.ok(!models[0].gone && models.slice(1).every(model => model.gone));
+    globalThis.fetch = async () => new Response("no", { status: 404 });
+    const two = accounts.account({ id: "nvidia", key: "k2" }, [one]);
+    await accounts.look(two); // no list of its own: ours is used
+    assert.deepEqual(accounts.sections([two])[0].models, all);
+  } finally {
+    globalThis.fetch = before;
+  }
+});
+
+test("how hard a model thinks: chosen by the person, or the nearest it has", async () => {
+  const t = await start([{ text: "a" }, { text: "b" }, { text: "c" }]);
+  const { settings } = t.host;
+  await t.agent.send("1");
+  assert.equal(t.server.seen.at(-1).body.reasoning_effort, undefined); // the model's own way
+  settings.effort = "max";
+  await t.agent.send("2");
+  assert.equal(t.server.seen.at(-1).body.reasoning_effort, "high");
+  settings.effort = "none";
+  await t.agent.send("3");
+  assert.equal(t.server.seen.at(-1).body.reasoning_effort, "none");
+  t.end();
+  const levels = (id, model) => accounts.levels(accounts.provider(id).models.find(m => m.id == model));
+  assert.deepEqual(levels("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"), ["none"]);
+  assert.deepEqual(levels("nvidia", "z-ai/glm-5.3-flash"), ["low", "high", "max"]);
+  assert.deepEqual(levels("nvidia", "poolside/laguna-xs-2.1"), []);
+  // each format has its own word for it
+  const kinds = [["responses", body => body.reasoning.effort, "low"], ["messages", body => body.output_config.effort, "low"], ["google", body => body.generationConfig.thinkingConfig.thinkingLevel, "low"]];
+  for (const [format, find, want] of kinds) {
+    const u = await start([{ text: "x" }], { format, setting: { effort: "low" } });
+    await u.agent.send("Hi");
+    assert.equal(find(u.server.seen[0].body), want, format);
+    u.end();
+  }
+});

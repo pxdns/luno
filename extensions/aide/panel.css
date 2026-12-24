@@ -99,6 +99,7 @@ textarea {
 
 main,
 #settings,
+#efforts,
 #models {
   flex: 1;
   overflow-y: auto;
@@ -354,6 +355,7 @@ footer {
   gap: 2px;
 }
 
+#effort,
 #folder,
 #model,
 #mode {
@@ -365,6 +367,7 @@ footer {
   color: var(--quiet);
 }
 
+#effort,
 #mode {
   flex: none;
 }
@@ -374,8 +377,7 @@ footer {
 }
 
 #model {
-  display: block;
-  max-width: 100%;
+  flex: 0 1 auto;
 }
 
 #send {
@@ -512,6 +514,7 @@ footer {
   margin-bottom: 8px;
 }
 
+#effortlist,
 #modellist {
   & h2 {
     position: sticky;

@@ -161,7 +161,7 @@ export function computer(disk, shell) {
     }
     return out;
   }
-  const short = path => (inFolder(path) ? disk.relative(disk.root, path) : path);
+  const short = path => (inFolder(path) ? disk.relative(disk.root, path) || "the folder" : path);
 
   const tools = {
     Read: {

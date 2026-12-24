@@ -10,7 +10,7 @@
 
 import { account, asked, chosen, look, PROVIDERS, provider, sections } from "./accounts.mjs";
 import { Agent, MODES } from "./agent.mjs";
-import { known, typed } from "./commands.mjs";
+import { effortName, effortsOf, think, known, typed } from "./commands.mjs";
 
 const E = "\x1b[";
 const style = (on, off) => text => `${E}${on}m${text}${E}${off}m`;
@@ -318,7 +318,7 @@ export class Tui {
     } else {
       const now = chosen(this.host.settings);
       const full = now && this.agent.used ? `, ${Math.round((this.agent.used / now.model.reads) * 100)}% full` : "";
-      lines.push(clip(`  ${mode(MODES[this.agent.mode].name)} ${dim(`(Shift+Tab)   ${now ? `${now.model.name}, ${now.account.name}${full}` : "No account"}`)}`, width));
+      lines.push(clip(`  ${mode(MODES[this.agent.mode].name)} ${dim(`(Shift+Tab)   ${now ? `${now.model.name}, ${now.account.name}${now.model.think ? `, effort ${effortName(now.model).toLowerCase()}` : ""}${full}` : "No account"}`)}`, width));
     }
     return { lines, row: row + 1, column: column + 2 };
   }
@@ -546,12 +546,22 @@ export class Tui {
       return;
     }
     const now = chosen(settings);
-    const items = sections(settings.accounts).flatMap(({ account: one, models }) => models.map(model => ({ group: one.name, also: `${one.name} ${model.id}`, label: model.name, about: [model.free && "free", model.sees && "sees pictures"].filter(Boolean).join(", "), value: { account: one.at, model: model.id } })));
+    const items = sections(settings.accounts).flatMap(({ account: one, models }) => models.map(model => ({ group: one.name, also: `${one.name} ${model.id}`, label: model.name, about: [model.gone && "may be gone", model.free && "free", model.sees && "sees pictures"].filter(Boolean).join(", "), value: { account: one.at, model: model.id } })));
     const picked = await this.choose({ head: [bold("Choose a model")], items, find: true, start: Math.max(0, items.findIndex(item => item.value.account == now?.account.at && item.value.model == now?.model.id)) });
     if (picked) {
       settings.choice = picked;
       await this.host.save();
       this.print([dim(`Now with ${chosen(settings).model.name}, ${chosen(settings).account.name}.`), ""]);
+    }
+  }
+
+  async efforts() {
+    const { model } = chosen(this.host.settings);
+    const all = effortsOf(model);
+    const picked = await this.choose({ head: [bold(`How hard ${model.name} thinks`), dim("More thinking can give better answers. It takes longer and can cost more.")], items: all.map(({ level, name, about }) => ({ label: name, about, value: { level } })), start: all.findIndex(one => one.now) });
+    if (picked) {
+      await think(this.host, picked.level);
+      this.print([dim(`Effort: ${effortName(chosen(this.host.settings).model)}.`), ""]);
     }
   }
 
@@ -650,6 +660,7 @@ export class Tui {
       const more = await typed(text, this.agent, {
         show: words => this.print([...markdown(words, this.width - 2).map(line => `  ${line}`), ""]),
         models: () => this.models(),
+        efforts: () => this.efforts(),
         accounts: () => this.accounts(),
         folder: path => this.folder(path),
         mode: () => this.draw(),
@@ -685,11 +696,11 @@ export class Tui {
       return;
     }
     const key = KEYS[data];
+    // Several keys at once, from fast fingers or another program. Text that was pasted comes whole.
     // eslint-disable-next-line no-control-regex
-    if (!key && data.length > 1 && data[0] != "\x1b" && /[\x00-\x1f\x7f]/.test(data)) {
-      for (const char of data) { // several keys at once, from fast fingers or another program
-        this.key(char);
-      }
+    const several = !key && !data.startsWith("\x1b[200~") && /[\x00-\x1f\x7f]/.test(data) && data.match(/\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-Z]|\x1b?[\x00-\x1a\x1c-\x1f\x7f]|\x1b|[^\x00-\x1f\x7f]+/g);
+    if (several?.length > 1) {
+      several.forEach(one => this.key(one));
       return;
     }
     // eslint-disable-next-line no-control-regex

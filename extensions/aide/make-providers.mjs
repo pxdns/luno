@@ -59,6 +59,28 @@ const SPECIAL = {
 const FIRST = ["opencode", "opencode-go", "nvidia", "anthropic", "openai", "google", "openrouter", "groq", "mistral", "xai", "deepseek", "togetherai", "cerebras", "huggingface", "ollama", "lmstudio"];
 const safe = address => /^https:\/\//.test(address ?? "") || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(address ?? "");
 
+// How hard a model can be told to think. Most models share a few lists, so each is written once.
+const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+const efforts = [];
+function effort(model, provider, format) {
+  if (!/^(chat|responses|messages|google|vertex-messages|vertex-chat)$/.test(format)) {
+    return -1;
+  }
+  const options = model.reasoning_options ?? [];
+  const has = new Set(options.find(option => option.type == "effort")?.values);
+  if (provider == "nvidia" && options.some(option => option.type == "toggle")) {
+    has.add("none"); // NVIDIA takes this for on and off; others each have a way of their own
+  }
+  if (/google/.test(format)) {
+    has.delete("none");
+  }
+  const levels = LEVELS.filter(level => has.has(level)).join(" ");
+  if (!levels) {
+    return -1;
+  }
+  return efforts.includes(levels) ? efforts.indexOf(levels) : efforts.push(levels) - 1;
+}
+
 const out = [];
 const left = [];
 for (const provider of Object.values(all)) {
@@ -84,6 +106,7 @@ for (const provider of Object.values(all)) {
     if (!how || (how.base && !safe(how.base) && !how.base.startsWith("${"))) {
       continue;
     }
+    const levels = effort(model, provider.id, how.format ?? own);
     models.push({
       id: model.id,
       name: model.name,
@@ -92,6 +115,7 @@ for (const provider of Object.values(all)) {
       ...(model.modalities.input.includes("image") && { sees: 1 }),
       ...(model.interleaved && { echo: model.interleaved.field ?? "reasoning_content" }),
       ...(plain && { plain: 1 }),
+      ...(levels >= 0 && { effort: levels }),
       ...(how.format != own && { format: how.format }),
       ...(how.base && how.base != base && { base: how.base }),
       ...(how.as && how.as != model.id && { as: how.as }),
@@ -121,6 +145,6 @@ for (const provider of Object.values(all)) {
 }
 const place = id => (FIRST.indexOf(id) + 1 || 1000);
 out.sort((a, b) => place(a.id) - place(b.id) || a.name.localeCompare(b.name));
-const text = `{"from":"models.dev, MIT licence, Copyright (c) 2025 models.dev","providers":[\n${out.map(p => JSON.stringify(p)).join(",\n")}\n]}\n`;
+const text = `{"from":"models.dev, MIT licence, Copyright (c) 2025 models.dev","efforts":${JSON.stringify(efforts)},"providers":[\n${out.map(p => JSON.stringify(p)).join(",\n")}\n]}\n`;
 fs.writeFileSync(path.join(import.meta.dirname, "providers.json"), text);
 console.log(`${out.length} providers, ${out.reduce((n, p) => n + p.models.length, 0)} models, ${Math.round(text.length / 1024)} KB. Left out: ${left.join(", ") || "none"}`);

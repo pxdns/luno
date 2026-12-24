@@ -4,12 +4,13 @@
 
 /** What a line starting with / does, the same in the panel and in the terminal. */
 
-import { chosen } from "./accounts.mjs";
+import { chosen, EFFORTS, levels } from "./accounts.mjs";
 import { MODES } from "./agent.mjs";
 
 export const COMMANDS = {
   new: "Start a new chat",
   model: "Choose a model",
+  effort: "How hard the model thinks before it answers",
   accounts: "Add or change accounts and keys",
   folder: "Choose the folder to work in",
   plan: "Plan only: look around and change nothing",
@@ -24,6 +25,14 @@ export const COMMANDS = {
 const SAME = { clear: "new", login: "accounts", connect: "accounts", models: "model", "?": "help" };
 const INIT = "Look through this folder: its README, settings, build files and main code. Then write CLAUDE.md in it, or improve the one that is there, for agents that work here later. Put in: how to build, run and test, with the exact commands, one single test too; how the parts fit together, where that takes more than one file to see; and rules of this project that are not obvious. Only what you found in the files. Keep it under 60 lines.";
 
+export const effortName = model => EFFORTS[model?.think]?.[0] ?? "Usual";
+/** What can be chosen: { level, name, about, now }. */
+export const effortsOf = model => [undefined, ...levels(model)].map(level => ({ level, name: EFFORTS[level]?.[0] ?? "Usual", about: EFFORTS[level]?.[1] ?? "as the model does by itself", now: (model.think ?? undefined) == level }));
+export async function think(host, level) {
+  host.settings.effort = level ?? null;
+  await host.save();
+}
+
 /** Everything that can follow the /, for suggestions: [name, about]. */
 export function known(agent) {
   const { commands, skills } = agent.found ?? {};
@@ -33,7 +42,7 @@ export function known(agent) {
 const title = map => [...map.values()].map(({ name, about }) => `- **${name}**${about ? `: ${about.slice(0, 160)}` : ""}`).join("\n");
 
 /**
- * Does what the person typed. ui has: show(markdown), models(), accounts(), folder(), fresh(), mode().
+ * Does what the person typed. ui has: show(markdown), models(), efforts(), accounts(), folder(), fresh(), mode().
  * Gives the words for the agent, or null when there are none.
  */
 export async function typed(words, agent, ui) {
@@ -52,6 +61,21 @@ export async function typed(words, agent, ui) {
     case "model":
       ui.models();
       return null;
+    case "effort": {
+      const model = chosen(host.settings)?.model;
+      const wanted = rest.trim().toLowerCase();
+      const level = Object.keys(EFFORTS).find(key => key == wanted || EFFORTS[key][0].toLowerCase() == wanted);
+      if (!levels(model).length) {
+        ui.show(model ? `**${model.name}** decides by itself how much to think.` : "No model is chosen yet.");
+      } else if (level || wanted == "usual") {
+        await think(host, level);
+        ui.mode();
+        ui.show(`Effort: ${effortName(chosen(host.settings).model)}.`);
+      } else {
+        ui.efforts();
+      }
+      return null;
+    }
     case "accounts":
       ui.accounts();
       return null;

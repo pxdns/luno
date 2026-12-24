@@ -4,9 +4,9 @@
 
 /** The panel: draws what the agent does, and takes what the person says. */
 
-import { account, asked, chosen, look, nameFor, PROVIDERS, provider, sections } from "./accounts.mjs";
+import { account, asked, chosen, look, nameFor, PROVIDERS, provider, sections, levels } from "./accounts.mjs";
 import { Agent, MODES } from "./agent.mjs";
-import { known, typed } from "./commands.mjs";
+import { effortName, effortsOf, think, known, typed } from "./commands.mjs";
 import { host as open, changed } from "./host.mjs";
 import { draw } from "./words.mjs";
 
@@ -191,6 +191,7 @@ function ask(question, signal) {
 const ui = {
   show: text => add(make("div", { className: "said" }, ...draw(text))),
   models: () => view("models"),
+  efforts: () => view("efforts"),
   accounts: () => view("settings"),
   folder: pick,
   mode: show,
@@ -338,12 +339,15 @@ function view(name) {
   chat.hidden = name != "chat";
   $("settings").hidden = name != "settings";
   $("models").hidden = name != "models";
+  $("efforts").hidden = name != "efforts";
   $("setup").textContent = name == "chat" ? "Settings" : "Done";
   $("setup").setAttribute("aria-expanded", name != "chat");
   $("foot").hidden = name != "chat";
   show();
   if (name == "models") {
     $("find").focus();
+  } else if (name == "efforts") {
+    $("effortlist").querySelector('[aria-current="true"]')?.focus();
   } else if (name == "settings") {
     $("provider").focus();
   } else {
@@ -367,6 +371,11 @@ function show() {
   $("folder").textContent = host.disk ? host.disk.root.split(/[\\/]/).at(-1) || host.disk.root : "Choose a folder";
   $("folder").title = host.disk?.root ?? "Aide can work with files there";
   $("model").textContent = now ? `${now.model.name}, ${now.account.name}` : "Add an account";
+  $("effort").hidden = !levels(now?.model).length;
+  $("effort").textContent = `Effort: ${effortName(now?.model)}`;
+  if (view.now == "efforts") {
+    listEfforts();
+  }
   if ($("start")) {
     begin();
   }
@@ -462,7 +471,7 @@ function listModels() {
   const parts = sections(settings.accounts ?? []).flatMap(({ account: one, models }) => {
     const found = models.filter(model => !wanted || model.name.toLowerCase().includes(wanted) || model.id.toLowerCase().includes(wanted) || one.name.toLowerCase().includes(wanted));
     return found.length ? [make("h2", { textContent: one.name }), ...found.map(model => {
-      const button = make("button", { type: "button", title: model.id }, make("span", { textContent: model.name }), make("small", { textContent: [model.free && "free", model.sees && "sees pictures", thousand(model.reads)].filter(Boolean).join(", ") }));
+      const button = make("button", { type: "button", title: model.id }, make("span", { textContent: model.name }), make("small", { textContent: [model.gone && "may be gone", model.free && "free", model.sees && "sees pictures", thousand(model.reads)].filter(Boolean).join(", ") }));
       button.setAttribute("aria-current", now?.account == one && now.model.id == model.id);
       button.addEventListener("click", async () => {
         settings.choice = { account: one.at, model: model.id };
@@ -475,6 +484,19 @@ function listModels() {
   $("modellist").replaceChildren(...(parts.length ? parts : [make("p", { className: "note", textContent: settings.accounts?.length ? "No model of that name." : "Add an account first." })]));
 }
 $("find").addEventListener("input", listModels);
+
+function listEfforts() {
+  $("effortlist").replaceChildren(...effortsOf(chosen(settings).model).map(({ level, name, about, now }) => {
+    const button = make("button", { type: "button" }, make("span", { textContent: name }), make("small", { textContent: about }));
+    button.setAttribute("aria-current", now);
+    button.addEventListener("click", async () => {
+      await think(host, level);
+      view("chat");
+    });
+    return button;
+  }));
+}
+$("effort").addEventListener("click", () => view("efforts"));
 
 $("model").addEventListener("click", () => view(settings.accounts?.length ? "models" : "settings"));
 $("setup").addEventListener("click", () => view(view.now == "chat" ? "settings" : "chat"));
