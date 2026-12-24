@@ -164,16 +164,6 @@ export function gate(sky){
     for(const b of bits){const k=(b.o+t*.035)%1,x=(k-.5)*20,pinch=Math.min(1,.42+Math.abs(x)*.085);b.m.position.set(x,b.y*pinch,b.z*pinch);b.m.scale.setScalar(b.s*Math.min(1,k*9,(1-k)*9));b.m.material=x>0?after:before;b.m.rotation.set(t*.4+b.o*9,t*.3+b.o*5,0)}}};
 }
 
-/* ---- Wyvern: two sides that do not fit, and the piece between them ---- */
-export function adapter(){
-  const group=new T.Group(),old=new T.Group(),mid=new T.Group(),young=new T.Group();
-  add(old,new RoundedBoxGeometry(4.4,5.6,3.4,6,.4),glossy('#e2553d'));for(const y of [1.5,0,-1.5])add(old,new T.CylinderGeometry(.42,.42,1.9,32).rotateZ(Math.PI/2),glossy('#ffd7a0'),3.0,y);for(let i=0;i<3;i++)add(old,new RoundedBoxGeometry(.22,4,3.5,2,.08),glossy('#b23a26'),-1.5+i*.6,0);
-  add(mid,new RoundedBoxGeometry(2.7,6.6,4,6,.5),glossy('#ffffff'));const band=add(mid,new RoundedBoxGeometry(.7,6.7,4.1,4,.2),glossy('#2f7df0'));for(const y of [1.3,-1.3])add(mid,new RoundedBoxGeometry(1.7,1.1,1.1,3,.12),glossy('#cfe0ff'),1.9,y);
-  add(young,new RoundedBoxGeometry(4.4,5.6,3.4,6,1.3),glossy('#2f7df0'));for(const y of [1.3,-1.3])add(young,new RoundedBoxGeometry(.3,1.5,1.5,3,.1),glossy('#0c2f73'),-2.15,y);
-  group.add(old,mid,young);
-  return{group,w:18,h:8,move(t,near){const gap=.35+(1-near)*3+(.5+.5*Math.sin(t*.7))*1.5;old.position.set(-4.6-gap,Math.sin(t*.6)*.15,0);young.position.set(5.1+gap,Math.sin(t*.6+2)*.15,0);mid.rotation.x=Math.sin(t*.4)*.16;band.visible=true}};
-}
-
 /* ---- AppRunner: a Mac's screen, with something in its notch ---- */
 export function notch(){
   const group=new T.Group();at(group,slab(16,9.6,.5,.7,'#17181d'));at(group,slab(15.3,8.9,.08,.45,'#ff8f5a'),0,0,.52);
@@ -223,15 +213,6 @@ export function clapper(){
   return{group,w:14.5,h:12.5,move(t,near){const k=(t*.16)%1,open=k<.8?Math.min(1,k*2.2):Math.max(0,1-(k-.8)*14);arm.rotation.z=.06+.42*open*open*(3-2*open)*near}};
 }
 
-/* ---- Wyrm: one long creature threading every version ---- */
-export function worm(){
-  const group=new T.Group(),N=34,body=Array.from({length:N},(_,i)=>{const r=.95*(1-Math.pow(i/N,2.2)*.75);return add(group,new T.SphereGeometry(r,32,22),glossy(i%4===3?'#ffd23f':'#2fae6b'))});
-  const head=new T.Group();add(head,new T.SphereGeometry(1.25,40,28),glossy('#2fae6b')).scale.set(1.25,.95,1);for(const z of [-.62,.62]){add(head,new T.SphereGeometry(.34,24,16),glossy('#ffffff'),.75,.62,z);add(head,new T.SphereGeometry(.17,16,12),glossy('#14161c'),1,.7,z*1.05)}group.add(head);
-  const hoops=[-5,0,5].map((x,i)=>{const m=add(group,new T.TorusGeometry(2.1,.26,20,70),glossy(['#ff7a4d','#4b7bff','#7a5cff'][i]),x,0);m.rotation.y=Math.PI/2-.3;return m});
-  const path=(k,t)=>[k*8.4,Math.sin(k*Math.PI*1.8+t)*.95,Math.cos(k*Math.PI*1.8+t)*.5];
-  return{group,w:19,h:7.5,move(t){body.forEach((b,i)=>b.position.set(...path(.86-i/N*1.85,t*.9-i*.02)));const p=path(1,t*.9);head.position.set(...p);head.rotation.z=Math.cos(1.8*Math.PI+t*.9)*.35;hoops.forEach((h,i)=>{h.position.y=path(h.position.x/8.4,t*.9)[1]*.35+Math.sin(t*.5+i)*.05})}};
-}
-
 /* ---- Nexa: everyone talking at once ---- */
 export function bubbles(){
   const group=new T.Group(),set=[[-3.6,2.2,0,6,3.4,'#4b7bff',-1],[3.7,.6,1.4,6.4,3.6,'#ffffff',1],[-2.6,-3,2.2,5,2.8,'#ffd23f',-1]].map(([x,y,z,w,h,c,side],i)=>{const g=new T.Group(),dark=c==='#4b7bff'?'#ffffff':'#1b2340';at(g,slab(w,h,.7,1.1,c));const tail=new T.Mesh(new T.ConeGeometry(.7,1.5,4),glossy(c));tail.scale.z=.5;tail.rotation.z=Math.PI+side*.35;at(g,tail,side*(w/2-1.5),-h/2-.45,.35);
@@ -247,15 +228,6 @@ export function matrix(){
   return{group,w:12,h:12,move(t,near){for(const c of cells){const wave=Math.sin(t*.9-(c.x+c.y)*.55);c.m.position.z=wave*.75+(1-near)*(c.r-.5)*16;c.m.rotation.x=(1-near)*c.r*4}}};
 }
 
-/* ---- Iridium: many ways through, one shape at the end ---- */
-export function pipes(sky){
-  const group=new T.Group(),steel=new T.MeshPhysicalMaterial({metalness:1,roughness:.1,envMap:sky,envMapIntensity:1.1}),cs=['#ff7a4d','#4b7bff','#ffd23f'],lines=[3.6,0,-3.6].map(y=>new T.CatmullRomCurve3([[-8.6,y],[-5,y],[-1.5,y*.55],[1.4,0],[4,0]].map(p=>new T.Vector3(p[0],p[1],0)),false,'catmullrom',.4));
-  lines.forEach((c,i)=>{for(const z of [-.75,.75])add(group,new T.TubeGeometry(c,70,.16,12),steel,0,0,z);const m=add(group,new T.TorusGeometry(1.15,.28,20,50),glossy(cs[i]),-8.6,[3.6,0,-3.6][i]);m.rotation.y=Math.PI/2});
-  add(group,new T.CylinderGeometry(1.9,1.9,3.4,56).rotateZ(Math.PI/2),glossy('#1b2340'),5.6,0);const lip=add(group,new T.TorusGeometry(1.9,.34,20,60),steel,7.3,0);lip.rotation.y=Math.PI/2;
-  const bits=Array.from({length:12},(_,i)=>({m:add(group,new RoundedBoxGeometry(1,1,1,4,.24),glossy(cs[i%3])),c:lines[i%3],o:Math.floor(i/3)/4+(i%3)*.09})),p=new T.Vector3();
-  return{group,w:18.5,h:10,move(t){bits.forEach((b,i)=>{const k=(b.o+t*.05)%1;b.c.getPoint(k,p);b.m.position.copy(p);b.m.scale.setScalar(Math.min(1,k*10,(1-k)*14)+.001);b.m.rotation.set(t*.5+i,0,0)})}};
-}
-
 /* ---- smp-plus: a gamepad, already being played ---- */
 export function gamepad(){
   const group=new T.Group(),s=new T.Shape();s.moveTo(-3.6,3);s.lineTo(3.6,3);s.bezierCurveTo(6.4,3.2,7.4,.6,7.9,-2);s.bezierCurveTo(8.4,-4.8,6,-5.6,4.7,-3.7);s.bezierCurveTo(3.9,-2.5,3.2,-2,2.2,-2);s.lineTo(-2.2,-2);s.bezierCurveTo(-3.2,-2,-3.9,-2.5,-4.7,-3.7);s.bezierCurveTo(-6,-5.6,-8.4,-4.8,-7.9,-2);s.bezierCurveTo(-7.4,.6,-6.4,3.2,-3.6,3);
@@ -267,20 +239,48 @@ export function gamepad(){
   return{group,w:18,h:10.5,move(t){sticks.forEach((g,i)=>g.rotation.set(Math.sin(t*1.3+i*2)*.32,Math.cos(t*1.05+i)*.32,0));keys.forEach((k,i)=>k.position.z=1.7-.3*Math.max(0,Math.sin(t*2.1+i*1.6)-.55)*2.2);pad.rotation.set(Math.sin(t*1.1)*.07,Math.cos(t*.9)*.07,0)}};
 }
 
-/* ---- Autopatcher: your own jar, and what gets made in it ---- */
-export function jar(){
-  const group=new T.Group(),glass=new T.Mesh(new T.LatheGeometry([[0,-4.6],[2.9,-4.6],[3.4,-4.1],[3.4,2],[3.1,2.8],[2.5,3.2],[2.5,3.8]].map(p=>new T.Vector2(...p)),70),new T.MeshPhysicalMaterial({color:'#d9f0ff',transparent:true,opacity:.26,roughness:.04,clearcoat:1,side:T.DoubleSide,depthWrite:false}));glass.userData.skip=true;group.add(glass);
-  for(const [y,r] of [[-4.5,3.05],[2.1,3.4],[3.3,2.55]]){const m=add(group,new T.TorusGeometry(r,.1,12,90),glossy('#ffffff'),0,y);m.rotation.x=Math.PI/2}for(const x of [-3.42,3.42])add(group,new T.CylinderGeometry(.06,.06,6.2,10),glossy('#ffffff'),x,-1.1);
-  const lid=new T.Group();add(lid,new T.CylinderGeometry(2.9,2.9,1.2,60),glossy('#ff7a4d'));for(let i=0;i<30;i++){const a=i/30*Math.PI*2;add(lid,new RoundedBoxGeometry(.2,1,.2,2,.07),glossy('#ff9a73'),Math.cos(a)*2.9,0,Math.sin(a)*2.9)}group.add(lid);
-  const block=new T.Group();add(block,new RoundedBoxGeometry(2.6,1.8,2.6,3,.08),new T.MeshStandardMaterial({color:'#8d5f3a',roughness:.8}),0,-.4);add(block,new RoundedBoxGeometry(2.66,.8,2.66,3,.08),new T.MeshStandardMaterial({color:'#66c144',roughness:.7}),0,.9);
-  const patch=new T.Group();at(patch,slab(2.5,.85,.1,.4,'#ffd9a8'));at(patch,slab(.8,.8,.05,.08,'#fff4e2'),0,0,.13);patch.rotation.z=.6;at(block,patch,0,-.1,1.33);group.add(block);
-  const bits=Array.from({length:9},(_,i)=>add(group,new RoundedBoxGeometry(.55,.55,.55,2,.08),glossy(['#66c144','#4b9bff','#ffd23f'][i%3])));
-  return{group,w:10,h:12,move(t,near){lid.position.y=4.3+(1-near)*4+Math.max(0,Math.sin(t*.7))*.8;lid.rotation.y=t*.3;block.position.y=-1.2+Math.sin(t*.8)*.3;block.rotation.set(.1,Math.sin(t*.5)*.6,0);bits.forEach((b,i)=>{const a=i*.7+t*.35;b.position.set(Math.cos(a)*2.45,-3+((rnd(i)*5+t*.35)%5),Math.sin(a)*2.45);b.rotation.set(t+i,t*.7,0)})}};
+
+/* ---- Tempest: a storm made of blocks ---- */
+export function storm(){
+  const group=new T.Group(),geo=new RoundedBoxGeometry(1,1,1,3,.14),cs=['#66c144','#8d5f3a','#8fa3c8','#4b7bff','#dfe7f7'],N=130,bits=Array.from({length:N},(_,i)=>({m:add(group,geo,glossy(cs[Math.floor(rnd(i+2)*5)])),k:i/N,a:i*2.399,r:rnd(i),s:.4+rnd(i+7)*.6}));
+  const b=new T.Shape();[[.4,2.6],[-1.5,-.3],[-.2,-.3],[-.8,-2.8],[1.5,.6],[.2,.6],[1.1,2.6]].forEach(([x,y],i)=>i?b.lineTo(x,y):b.moveTo(x,y));b.closePath();const bolt=add(group,new T.ExtrudeGeometry(b,{depth:.5,bevelSize:.1,bevelThickness:.1,bevelSegments:4}),glossy('#ffd23f'));
+  return{group,w:13,h:12.5,move(t,near){for(const c of bits){const y=(c.k-.5)*11,R=(.7+Math.pow(c.k,1.35)*5)*(.92+c.r*.22)*(1+(1-near)*1.4),a=c.a+t*(1.15-c.k*.6);c.m.position.set(Math.cos(a)*R+Math.sin(t*.7+c.k*4)*.5,y,Math.sin(a)*R*.8);c.m.rotation.set(a,a*.6,0);c.m.scale.setScalar(c.s*(.55+c.k*.75))}bolt.position.set(3.7,-3.2+Math.sin(t*1.1)*.2,2.4);bolt.rotation.set(0,Math.sin(t*.8)*.4,-.12)}};
 }
 
-/* ---- Iridium Status: a month of checks, and a light ---- */
-export function uptime(){
-  const group=new T.Group(),bars=[];for(let r=0;r<3;r++)for(let i=0;i<20;i++){const q=rnd(i*3+r*17),c=q>.965?'#ff7a4d':q>.9?'#ffd23f':'#2fc27a';bars.push({m:add(group,new RoundedBoxGeometry(.52,2.2,.7,3,.2),glossy(c),-7+i*.74,3-r*3),i,r})}
-  const base=at(group,slab(17.4,10.4,.4,.7,'#ffffff'),0,0,-1);const lamps=[3,0,-3].map(y=>add(group,new T.SphereGeometry(.42,30,20),glossy('#2fc27a'),7.85,y,-.1));
-  return{group,w:18.5,h:11.5,move(t,near){for(const b of bars){const sweep=Math.max(0,1-Math.abs(((t*.22+b.r*.12)%1.4)*22-b.i)*.4);b.m.scale.y=Math.min(1,Math.max(.02,near*4-1.6-b.i*.07));b.m.position.z=sweep*.8}lamps.forEach((l,i)=>l.scale.setScalar(1+.14*Math.sin(t*2.4+i*2)));base.visible=true}};
+/* ---- Atlas: a globe where every country is a website ---- */
+export function atlas(){
+  const group=new T.Group(),globe=new T.Group(),bg=['#ffffff','#1b2340','#ff7a4d','#4b7bff','#ffd23f','#19b8a6','#dcd6ff'];
+  add(globe,new T.SphereGeometry(3.7,56,40),glossy('#e9e6dc'));
+  for(let i=0,row=0;row<5;row++){const lat=(row-2)*.52,n=[7,10,11,10,7][row];for(let k=0;k<n;k++,i++){const lon=k/n*Math.PI*2+row*.3,c=bg[Math.floor(rnd(i+11)*7)],ink=c==='#1b2340'?'#ffffff':'#1b2340',g=new T.Group();at(g,slab(2,1.4,.14,.14,c));const v=i%3;
+    if(v===0){at(g,slab(1.2,.2,.03,.06,ink),-.2,.25,.2);at(g,slab(.8,.12,.03,.05,ink),-.4,-.08,.2)}else if(v===1){at(g,slab(.7,.9,.03,.08,ink),-.45,0,.2);at(g,slab(.6,.14,.03,.05,ink),.45,.2,.2)}else at(g,new T.Mesh(new T.SphereGeometry(.3,20,14),glossy(ink)),0,0,.18);
+    const d=new T.Vector3(Math.cos(lat)*Math.sin(lon),Math.sin(lat),Math.cos(lat)*Math.cos(lon));g.position.copy(d).multiplyScalar(4.5);g.rotation.set(-lat,lon,0,'YXZ');globe.add(g);g.userData.d=d;g.userData.r=rnd(i+30)}}
+  group.add(globe);const cards=globe.children.filter(c=>c.userData.d);
+  return{group,w:12,h:12,move(t,near){globe.rotation.y=t*.16;for(const c of cards)c.position.copy(c.userData.d).multiplyScalar(4.5+Math.max(0,Math.sin(t*.9+c.userData.r*30))*.45+(1-near)*c.userData.r*12)}};
+}
+
+/* ---- Nova: a star, just as it goes off ---- */
+export function star(){
+  const group=new T.Group(),spark=(R,r,d,c)=>{const s=new T.Shape();s.moveTo(0,R);for(let i=1;i<=4;i++){const a=Math.PI/2-i*Math.PI/2;s.quadraticCurveTo(Math.cos(a+Math.PI/4)*r,Math.sin(a+Math.PI/4)*r,Math.cos(a)*R,Math.sin(a)*R)}return new T.Mesh(new T.ExtrudeGeometry(s,{depth:d,bevelSize:d*.35,bevelThickness:d*.5,bevelSegments:7,curveSegments:26}).translate(0,0,-d/2),glossy(c))};
+  const big=at(group,spark(5.2,.9,1.1,'#b8f03c')),small=[[4.6,3.7,1.5,'#1b2340'],[-4.7,-3.4,1.2,'#1b2340'],[-4.4,3.6,.8,'#ffffff']].map(([x,y,r,c])=>at(group,spark(r,r*.18,.4,c),x,y,.6));
+  const wave=add(group,new T.TorusGeometry(3.6,.1,14,120),glossy('#1b2340'));wave.rotation.x=1.15;const orb=add(group,new T.SphereGeometry(.45,28,20),glossy('#ff7a4d'));
+  return{group,w:12.5,h:12,move(t,near){big.rotation.set(0,Math.sin(t*.6)*.5+(1-near)*3,Math.sin(t*.35)*.12);small.forEach((s,i)=>{s.scale.setScalar(.8+.25*Math.sin(t*1.7+i*2));s.rotation.y=t*.7+i});wave.rotation.set(1.15,Math.sin(t*.4)*.2,0);const a=t*.9;orb.position.set(Math.cos(a)*3.6,Math.sin(a)*3.6,0).applyEuler(wave.rotation)}};
+}
+
+/* ---- Web Horizon: a world climbing out of a browser window ---- */
+export function portal(){
+  const group=new T.Group();at(group,slab(15.5,10.4,.5,.6,'#ffffff'),0,0,-1.2);at(group,slab(14.7,8.5,.1,.35,'#8ec9ff'),0,-.55,-.62);for(let i=0;i<3;i++)at(group,new T.Mesh(new T.SphereGeometry(.22,22,16),glossy(['#ff6b5e','#ffc53d','#3fc76a'][i])),-6.9+i*.68,4.5,-.55);at(group,slab(8.6,.62,.1,.3,'#e4e9f3'),.8,4.5,-.65);
+  const geo=new RoundedBoxGeometry(1.2,1.2,1.2,3,.07),mats=['#66c144','#8d5f3a','#7c8190','#3f8fe0','#4f9e36'].map(c=>new T.MeshStandardMaterial({color:c,roughness:.75})),cells=[];
+  for(let x=0;x<10;x++)for(let z=0;z<4;z++){const top=Math.max(0,Math.round(1.5+Math.sin(x*.75+z*.4)*1.3+rnd(x*5+z)*.8));for(let y=0;y<=top;y++)cells.push({m:add(group,geo,y===top?(top===0?mats[3]:mats[0]):y===top-1?mats[1]:mats[2]),x:(x-4.5)*1.2,y:-4.4+y*1.2,z:.2+z*1.2,d:x*.06+y*.12+z*.1})}
+  for(const [x,y,z] of [[3,-.2,2.6],[3,1,2.6],[1.8,1.6,2.6],[4.2,1.6,2.6],[3,2.2,2.6],[3,1.6,3.8],[3,1.6,1.4]])cells.push({m:add(group,geo,mats[x===3&&y<1.5?1:4]),x,y,z,d:.8+y*.1});
+  const sun=at(group,new T.Mesh(new RoundedBoxGeometry(1.5,1.5,.5,3,.12),glossy('#ffd23f')),-4.4,2,.1);
+  return{group,w:17,h:12,move(t,near){for(const c of cells){const k=Math.min(1,Math.max(0,near*2.4-.7-c.d)),e=1-Math.pow(1-k,3);c.m.position.set(c.x,c.y-(1-e)*2,c.z*e);c.m.scale.setScalar(Math.max(.001,e))}sun.position.y=2+Math.sin(t*.7)*.25;sun.rotation.z=Math.sin(t*.4)*.12}};
+}
+
+/* ---- Horizon Clients: a wall of modules, being switched on ---- */
+export function modules(){
+  const group=new T.Group();at(group,slab(15,10.6,.5,.7,'#1d2130'));at(group,slab(3.4,.75,.1,.36,'#b9a5ff'),-5,4.3,.6);at(group,slab(2.4,.75,.1,.36,'#343a50'),-1.7,4.3,.6);
+  const icon=['#ff7a4d','#ffd23f','#19b8a6','#4b7bff'],on=[],cards=[];for(let i=0;i<12;i++){const x=(i%4-1.5)*3.55,y=2-Math.floor(i/4)*2.85,g=new T.Group();at(g,slab(3.2,2.5,.3,.35,'#eef0f8'));
+    at(g,i%3?slab(.85,.85,.16,i%3===1?.4:.12,icon[(i*3+1)%4]):new T.Mesh(new T.SphereGeometry(.46,28,20),glossy(icon[(i*3+1)%4])),-.8,.35,.4);at(g,slab(1.1,.2,.04,.08,'#1d2130'),.55,.55,.36);at(g,slab(.7,.15,.04,.06,'#a3a9bd'),.35,.18,.36);
+    const track=at(g,slab(1.1,.54,.08,.26,'#b7bdcf'),.7,-.68,.36),lit=at(g,slab(1.1,.54,.1,.26,'#7a5cff'),.7,-.68,.37),knob=at(g,new T.Mesh(new T.SphereGeometry(.25,24,16),glossy('#ffffff')),.7,-.68,.62);group.add(g);cards.push({g,x,y,i});on.push({lit,knob,track,i})}
+  return{group,w:16,h:11.5,move(t,near){cards.forEach(c=>c.g.position.set(c.x,c.y,.6+(1-near)*(2+rnd(c.i)*9)+Math.max(0,Math.sin(t*.8-c.i*.6)-.6)*1.3));on.forEach(o=>{const v=Math.tanh(Math.sin(t*.55+rnd(o.i)*9)*8)*.5+.5;o.knob.position.x=.42+v*.56;o.lit.scale.setScalar(Math.max(.001,v))})}};
 }

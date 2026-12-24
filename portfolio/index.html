@@ -58,15 +58,14 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 .shots{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.6vw,24px);padding-bottom:16vh;max-width:1240px}
 .shots img{border-radius:10px;box-shadow:0 40px 80px -40px #0006}.shots img.drawn{opacity:0}.shots img:first-child{grid-column:1/-1}.shots img+img{aspect-ratio:16/10;object-fit:cover;object-position:0 0}
 
-.rest{padding-block:14vh 10vh}.rest h2{font-size:clamp(40px,4.9vw,76px)}.rest ul{margin-top:32px;border-bottom:1px solid var(--line)}
-.rest li a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) 110px;gap:2px 32px;align-items:baseline;padding-block:18px;border-top:1px solid var(--line);text-decoration:none}.rest li p,.rest li span{color:var(--soft)}.rest li a:hover h3{text-decoration:underline;text-decoration-thickness:1px}
 .bye{height:120svh}.bye .hold{justify-content:flex-start}.bye p{margin:14px 0 6px}
 
 /* words rise into place the first time they are seen; without the scene they are simply there */
 .alive .page .blur>*,.alive .who .blur>*{translate:0 40px;opacity:0;transition:translate 1.2s cubic-bezier(.16,1,.3,1),opacity .8s}
 .alive .page .here>*,.alive .who .here>*{translate:0;opacity:1}.alive .blur>:nth-child(2){transition-delay:.08s}.alive .blur>:nth-child(3){transition-delay:.16s}
 .index .in>div{padding-block:0}@media(min-width:761px) and (min-aspect-ratio:1){.index li a{min-height:38px;padding-block:4px}.index b{font-size:19px}}
-.stat b{white-space:nowrap}.flat .frame,.flat .rail{display:none}.flat .page{height:auto}.flat .hold{height:auto;min-height:60svh}
+.stat b{white-space:nowrap}.shut{color:var(--soft);grid-column:1/-1;min-height:44px;display:flex;align-items:center}
+.flat .frame,.flat .rail{display:none}.flat .page{height:auto}.flat .hold{height:auto;min-height:60svh}
 
 @media(max-width:760px),(max-aspect-ratio:1){
  .rail{display:none}.in{width:calc(100% - 52px)}body{font-size:16px}
@@ -75,7 +74,6 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
  .who .hold{justify-content:flex-end}.who .hold>div{max-width:none}.who .hold p{margin-top:12px;font-size:16px}
  .me{grid-template-columns:minmax(0,1fr)}.year ol{grid-template-columns:minmax(0,1fr);border-top:0;border-left:1px solid var(--ink);margin-left:5px}.year li{padding:0 0 18px 20px}.year li::before{top:8px;left:-5px}
  .index .in>div{width:100%}.index li a{grid-template-columns:2em minmax(0,1fr) auto}.index i{display:none}
- .rest li a{grid-template-columns:minmax(0,1fr) auto}.rest li p{grid-column:1/-1;grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){.alive .blur>*{translate:none!important;opacity:1!important;transition:none!important}}
 </style>
@@ -84,34 +82,34 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <canvas id="stage" aria-hidden="true"></canvas><div class="frame"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="smear" x="0" y="-25%" width="100%" height="150%"><feGaussianBlur stdDeviation="0 0"/></filter></svg>
 <header><div class="bar"><a href="#top">pxdns</a><nav aria-label="Main"><a href="#who">About</a><a href="#work">Work</a><a href="#films">Films</a><a href="#hello">Contact</a></nav></div></header>
-<nav class="rail" aria-label="Sections"><a href="#top"><span>Hello</span></a><a href="#who"><span>Who I am</span></a><a href="#work"><span>Work</span></a><a href="#luno"><span>luno</span></a><a href="#mova"><span>mova</span></a><a href="#horizon-mods"><span>horizon mods</span></a><a href="#terrain"><span>Terrain</span></a><a href="#sealpad"><span>Sealpad</span></a><a href="#smp-plus"><span>smp-plus</span></a><a href="#klyro"><span>Klyro</span></a><a href="#wyvern"><span>Wyvern</span></a><a href="#wyrm"><span>Wyrm</span></a><a href="#luma-ide"><span>Luma IDE</span></a><a href="#apprunner"><span>AppRunner</span></a><a href="#fluzodium"><span>Fluzodium</span></a><a href="#modelforge"><span>ModelForge</span></a><a href="#autopatcher"><span>Autopatcher</span></a><a href="#nexa"><span>Nexa</span></a><a href="#modmatrix-suite"><span>ModMatrix Suite</span></a><a href="#iridium"><span>Iridium</span></a><a href="#iridium-status"><span>Iridium Status</span></a><a href="#films"><span>Films</span></a><a href="#more"><span>Everything else</span></a><a href="#hello"><span>Say hello</span></a></nav>
+<nav class="rail" aria-label="Sections"><a href="#top"><span>Hello</span></a><a href="#who"><span>Who I am</span></a><a href="#work"><span>Work</span></a><a href="#luno"><span>luno</span></a><a href="#tempest"><span>Tempest</span></a><a href="#atlas"><span>Atlas</span></a><a href="#mova"><span>mova</span></a><a href="#horizon-mods"><span>horizon mods</span></a><a href="#terrain"><span>Terrain</span></a><a href="#web-horizon"><span>Web Horizon</span></a><a href="#horizon-clients"><span>Horizon Clients</span></a><a href="#nova"><span>Nova</span></a><a href="#sealpad"><span>Sealpad</span></a><a href="#smp-plus"><span>smp-plus</span></a><a href="#klyro"><span>Klyro</span></a><a href="#luma-ide"><span>Luma IDE</span></a><a href="#apprunner"><span>AppRunner</span></a><a href="#fluzodium"><span>Fluzodium</span></a><a href="#modelforge"><span>ModelForge</span></a><a href="#nexa"><span>Nexa</span></a><a href="#modmatrix-suite"><span>ModMatrix Suite</span></a><a href="#films"><span>Films</span></a><a href="#hello"><span>Say hello</span></a></nav>
 <main>
 <section id="top"><div class="page hero" data-thing="letters"><div class="hold in"><div class="low blur">
   <h1>I take big, awkward software apart and put it back together calmer.</h1>
-  <p>I’m pxdns. Browsers, code editors, desktop apps and Minecraft mods, nearly all with public source. The lens shows each drawing for real, and holding down opens it all the way.</p>
+  <p>I’m pxdns. Browsers, code editors, desktop apps, websites and Minecraft clients. The lens shows each drawing for real, and holding down opens it all the way.</p>
 </div></div></div></section>
 
 <section id="who">
   <div class="page who" data-thing="orbit"><div class="hold in"><div class="blur">
     <h2>If it’s huge and it already works, I want to open it up.</h2>
     <p>luno started as Firefox. Sealpad started as VS Code. Half of the rest started as Minecraft. I like taking on something far too big, finding my way around it, and changing how it feels.</p>
-    <p>Other times I start from nothing, like mova and Terrain. I’m also part of Iridium Group, an open-source collective building for the web.</p>
+    <p>Other times I start from nothing, like mova and Terrain. Most of my work happens in private repos, so some of what’s here has no source link. In the open, I’m also part of Iridium Group, a collective building for the web.</p>
   </div></div></div>
   <div class="in me">
     <div class="blur"><h3>Things I keep coming back to</h3><dl>
       <div><dt>Calm</dt><dd>luno, mova and Terrain all describe themselves with that word. Fewer buttons, more sky.</dd></div>
       <div><dt>The notch</dt><dd>It’s wasted space on a Mac. AppRunner put music in it, and then luno’s Halo added timers and a calendar.</dd></div>
-      <div><dt>Minecraft</dt><dd>A launcher, a pair of version translators and 53 mods so far.</dd></div>
+      <div><dt>Minecraft</dt><dd>Clients, launchers, a toolkit for mod makers and 53 mods so far.</dd></div>
       <div><dt>Your things staying yours</dt><dd>Terrain keeps your data on your device. Sealpad locks messages before they leave it.</dd></div>
     </dl></div>
     <div class="blur"><h3>What I work with</h3><dl>
       <div><dt>Rust</dt><dd>luno’s launcher, and the Horizon mods</dd></div>
       <div><dt>TypeScript and React</dt><dd>mova, Terrain, Sealpad, Luma</dd></div>
-      <div><dt>Swift, Java, Go, Python</dt><dd>AppRunner, Wyvern, Fluzodium, and luno’s build</dd></div>
+      <div><dt>Java, Swift, Go</dt><dd>Tempest, AppRunner, Fluzodium</dd></div>
       <div><dt>Blender</dt><dd>luno’s films, down to the timeline for Resolve and After Effects</dd></div>
     </dl></div>
     <div class="blur year"><h3>2026 so far</h3><ol>
-      <li><b>June</b>ModelForge</li><li><b>August</b>AppRunner, ModMatrix, Fluzodium</li><li><b>September</b>smp-plus, Nexa, Sealpad, mova</li><li><b>October</b>Wyvern, Wyrm, Luma IDE, Autopatcher</li><li><b>November</b>horizon mods, Klyro and Iridium</li><li><b>December</b>Terrain</li><li><b>Now</b>luno 1.0</li>
+      <li><b>June</b>ModelForge</li><li><b>August</b>AppRunner, Tempest, ModMatrix, Fluzodium</li><li><b>September</b>smp-plus, Nexa, Sealpad, mova</li><li><b>October</b>Luma IDE</li><li><b>November</b>horizon mods, Web Horizon, Nova, Klyro</li><li><b>December</b>Atlas, Terrain</li><li><b>Now</b>luno 1.0</li>
     </ol></div>
   </div>
 </section>
@@ -119,23 +117,23 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <section class="index" id="work"><div class="in"><div class="blur"><h2>Work</h2>
   <ol>
     <li><a href="#luno" data-show="moon"><span>01</span><b>luno</b><em>Browser</em><i>December 2026</i></a></li>
-    <li><a href="#mova" data-show="panels"><span>02</span><b>mova</b><em>Workspace</em><i>September 2026</i></a></li>
-    <li><a href="#horizon-mods" data-show="island"><span>03</span><b>horizon mods</b><em>Game mods</em><i>November 2026</i></a></li>
-    <li><a href="#terrain" data-show="hills"><span>04</span><b>Terrain</b><em>AI agents</em><i>December 2026</i></a></li>
-    <li><a href="#sealpad" data-show="lock"><span>05</span><b>Sealpad</b><em>Code editor</em><i>September 2026</i></a></li>
-    <li><a href="#smp-plus" data-show="gamepad"><span>06</span><b>smp-plus</b><em>Game launcher</em><i>September 2026</i></a></li>
-    <li><a href="#klyro" data-show="gate"><span>07</span><b>Klyro</b><em>Web proxy</em><i>November 2026</i></a></li>
-    <li><a href="#wyvern" data-show="adapter"><span>08</span><b>Wyvern</b><em>Server plugin</em><i>October 2026</i></a></li>
-    <li><a href="#wyrm" data-show="worm"><span>09</span><b>Wyrm</b><em>Server plugin</em><i>October 2026</i></a></li>
-    <li><a href="#luma-ide" data-show="editor"><span>10</span><b>Luma IDE</b><em>Code editor</em><i>October 2026</i></a></li>
-    <li><a href="#apprunner" data-show="notch"><span>11</span><b>AppRunner</b><em>Mac app</em><i>August 2026</i></a></li>
-    <li><a href="#fluzodium" data-show="terminal"><span>12</span><b>Fluzodium</b><em>Terminal</em><i>August 2026</i></a></li>
-    <li><a href="#modelforge" data-show="anvil"><span>13</span><b>ModelForge</b><em>Launcher</em><i>June 2026</i></a></li>
-    <li><a href="#autopatcher" data-show="jar"><span>14</span><b>Autopatcher</b><em>Build tool</em><i>October 2026</i></a></li>
-    <li><a href="#nexa" data-show="bubbles"><span>15</span><b>Nexa</b><em>Community app</em><i>September 2026</i></a></li>
-    <li><a href="#modmatrix-suite" data-show="matrix"><span>16</span><b>ModMatrix Suite</b><em>Desktop app</em><i>August 2026</i></a></li>
-    <li><a href="#iridium" data-show="pipes"><span>17</span><b>Iridium</b><em>Open source</em><i>November 2026</i></a></li>
-    <li><a href="#iridium-status" data-show="uptime"><span>18</span><b>Iridium Status</b><em>Status page</em><i>November 2026</i></a></li>
+    <li><a href="#tempest" data-show="storm"><span>02</span><b>Tempest</b><em>Game client</em><i>August 2026</i></a></li>
+    <li><a href="#atlas" data-show="atlas"><span>03</span><b>Atlas</b><em>Website collection</em><i>December 2026</i></a></li>
+    <li><a href="#mova" data-show="panels"><span>04</span><b>mova</b><em>Workspace</em><i>September 2026</i></a></li>
+    <li><a href="#horizon-mods" data-show="island"><span>05</span><b>horizon mods</b><em>Game mods</em><i>November 2026</i></a></li>
+    <li><a href="#terrain" data-show="hills"><span>06</span><b>Terrain</b><em>AI agents</em><i>December 2026</i></a></li>
+    <li><a href="#web-horizon" data-show="portal"><span>07</span><b>Web Horizon</b><em>Web app</em><i>November 2026</i></a></li>
+    <li><a href="#horizon-clients" data-show="modules"><span>08</span><b>Horizon Clients</b><em>Game client</em><i>November 2026</i></a></li>
+    <li><a href="#nova" data-show="star"><span>09</span><b>Nova</b><em>Game client</em><i>November 2026</i></a></li>
+    <li><a href="#sealpad" data-show="lock"><span>10</span><b>Sealpad</b><em>Code editor</em><i>September 2026</i></a></li>
+    <li><a href="#smp-plus" data-show="gamepad"><span>11</span><b>smp-plus</b><em>Game launcher</em><i>September 2026</i></a></li>
+    <li><a href="#klyro" data-show="gate"><span>12</span><b>Klyro</b><em>Web proxy</em><i>November 2026</i></a></li>
+    <li><a href="#luma-ide" data-show="editor"><span>13</span><b>Luma IDE</b><em>Code editor</em><i>October 2026</i></a></li>
+    <li><a href="#apprunner" data-show="notch"><span>14</span><b>AppRunner</b><em>Mac app</em><i>August 2026</i></a></li>
+    <li><a href="#fluzodium" data-show="terminal"><span>15</span><b>Fluzodium</b><em>Terminal</em><i>August 2026</i></a></li>
+    <li><a href="#modelforge" data-show="anvil"><span>16</span><b>ModelForge</b><em>Launcher</em><i>June 2026</i></a></li>
+    <li><a href="#nexa" data-show="bubbles"><span>17</span><b>Nexa</b><em>Community app</em><i>September 2026</i></a></li>
+    <li><a href="#modmatrix-suite" data-show="matrix"><span>18</span><b>ModMatrix Suite</b><em>Desktop app</em><i>August 2026</i></a></li>
   </ol></div></div></section>
 
 <section id="luno">
@@ -146,6 +144,19 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <div class="in shots"><img loading="lazy" src="img/luno.webp" width="1800" height="1125" alt="A new tab in luno: a sleeping pangolin curled like a moon, floating in a bright cloudy sky above the time">
 <img loading="lazy" src="img/luno-spaces.webp" width="1100" height="688" alt="The Travel Space in sunset orange, open on a page about a red cabin by a lake">
 <img loading="lazy" src="img/luno-mac.webp" width="1100" height="619" alt="luno on a Mac desktop, with music showing on both sides of the notch"></div>
+</section>
+<section id="tempest">
+  <div class="page" data-thing="storm"><div class="hold in">
+    <div class="blur top"><h2>Tempest</h2><p>Game client<br>August 2026</p></div>
+    <div class="blur low"><p>A full Minecraft client that runs in a browser tab, compiled to WebAssembly. It speaks other versions’ languages, so it can join their servers. The same client also exists for 1.12 and 1.14, with newer ports on the way.</p><div class="stat"><b>77</b><span>modules in the 26.2 client, all searchable from one menu</span></div><p class="shut">Private source, for now</p></div>
+  </div></div>
+</section>
+<section id="atlas">
+  <div class="page" data-thing="atlas"><div class="hold in">
+    <div class="blur top"><h2>Atlas</h2><p>Website collection<br>December 2026</p></div>
+    <div class="blur low"><p>A hundred websites, each with its own type, colours and motion. Half are art-directed by hand, one for each kind of business. The other half open on real-time 3D.</p><div class="stat"><b>100</b><span>websites, every one of them working</span></div><div class="go"><a href="https://designpages-seven.vercel.app">Open Atlas</a></div></div>
+  </div></div>
+  <div class="in shots"><img loading="lazy" src="img/atlas.webp" width="1440" height="900" alt="The Atlas gallery: “One hundred websites, each its own document.”"></div>
 </section>
 <section id="mova">
   <div class="page" data-thing="panels"><div class="hold in">
@@ -168,6 +179,25 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/terrain.webp" width="1800" height="1125" alt="Terrain's website: “Control your agents. Own your workflow.” over a blue sky"></div>
 </section>
+<section id="web-horizon">
+  <div class="page" data-thing="portal"><div class="hold in">
+    <div class="blur top"><h2>Web Horizon</h2><p>Web app<br>November 2026</p></div>
+    <div class="blur low"><p>Horizon, the Rust rewrite of Minecraft, running in a browser. The engine is the work of many people. In our private fork, my part has been a mod catalogue, plugins for the web version, and joining older servers.</p><div class="stat"><b>91</b><span>commits of mine in the browser branch</span></div><p class="shut">Private source, for now</p></div>
+  </div></div>
+</section>
+<section id="horizon-clients">
+  <div class="page" data-thing="modules"><div class="hold in">
+    <div class="blur top"><h2>Horizon Clients</h2><p>Game client<br>November 2026</p></div>
+    <div class="blur low"><p>What I’m building on top of that fork: two complete looks for the game, one flat and one glass. Each has its own title screen, module menu, HUD editor and settings pages, and you can switch between them.</p><div class="stat"><b>43</b><span>modules, from keystrokes and zoom to a full HUD</span></div><p class="shut">Private source, for now</p></div>
+  </div></div>
+</section>
+<section id="nova">
+  <div class="page" data-thing="star"><div class="hold in">
+    <div class="blur top"><h2>Nova</h2><p>Game client<br>November 2026</p></div>
+    <div class="blur low"><p>A Minecraft client built on Horizon, the Rust rewrite. Search for a module, switch it on, and the interface stays how you left it. Still early, and its site says exactly which parts are ready.</p><div class="stat"><b>26.3</b><span>the Minecraft version it’s made for</span></div><div class="go"><a href="https://meteorport.vercel.app">Visit Nova</a></div></div>
+  </div></div>
+  <div class="in shots"><img loading="lazy" src="img/nova.webp" width="1440" height="900" alt="Nova’s website: “Make your client feel yours.”"></div>
+</section>
 <section id="sealpad">
   <div class="page" data-thing="lock"><div class="hold in">
     <div class="blur top"><h2>Sealpad</h2><p>Code editor<br>September 2026</p></div>
@@ -185,18 +215,6 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
   <div class="page" data-thing="gate"><div class="hold in">
     <div class="blur top"><h2>Klyro</h2><p>Web proxy<br>November 2026</p></div>
     <div class="blur low"><p>Iridium Group’s experimental web proxy, built on one rule: every change it makes to a page must have a reason. Everything else streams straight through.</p><div class="stat"><b>3×</b><span>faster than the Scramjet client on a repeat visit, in its own test page of 100 images</span></div><div class="go"><a href="https://github.com/Iridium-Group/iridium-proxy">Source</a></div></div>
-  </div></div>
-</section>
-<section id="wyvern">
-  <div class="page" data-thing="adapter"><div class="hold in">
-    <div class="blur top"><h2>Wyvern</h2><p>Server plugin<br>October 2026</p></div>
-    <div class="blur low"><p>A translator for Minecraft versions, forked from ViaBackwards. It lets people on an older Eaglercraft client join a newer server without noticing the gap.</p><div class="stat"><b>1.9</b><span>the oldest version it can bring along, with Wyrm beside it</span></div><div class="go"><a href="https://github.com/eaglercraft-clients/wyvern">Source</a></div></div>
-  </div></div>
-</section>
-<section id="wyrm">
-  <div class="page" data-thing="worm"><div class="hold in">
-    <div class="blur top"><h2>Wyrm</h2><p>Server plugin<br>October 2026</p></div>
-    <div class="blur low"><p>Wyvern’s other half, forked from ViaVersion. It lets newer Eaglercraft clients join older servers, and keeps skins working on the way through.</p><div class="stat"><b>26.2</b><span>the newest Eaglercraft client it lets in, from 1.12 up</span></div><div class="go"><a href="https://github.com/eaglercraft-clients/wyrm">Source</a></div></div>
   </div></div>
 </section>
 <section id="luma-ide">
@@ -223,12 +241,6 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <div class="blur low"><p>A small Minecraft launcher. It finds Java, downloads the version you pick, and keeps every install apart. Built with Electron.</p><div class="stat"><b>1</b><span>folder for each install, so saves and mods never mix</span></div><div class="go"><a href="https://github.com/pxdns/modelforge">Source</a></div></div>
   </div></div>
 </section>
-<section id="autopatcher">
-  <div class="page" data-thing="jar"><div class="hold in">
-    <div class="blur top"><h2>Autopatcher</h2><p>Build tool<br>October 2026</p></div>
-    <div class="blur low"><p>Turns your own copy of Minecraft into one that runs in a browser. You download a patcher and it does the work on your computer. No game files are ever hosted or uploaded.</p><div class="stat"><b>26.2</b><span>the version that’s ready, with more on the way</span></div><div class="go"><a href="https://eaglerautopatcher.vercel.app">Visit Autopatcher</a><a href="https://github.com/pxdns/autopatcherbuild">Source</a></div></div>
-  </div></div>
-</section>
 <section id="nexa">
   <div class="page" data-thing="bubbles"><div class="hold in">
     <div class="blur top"><h2>Nexa</h2><p>Community app<br>September 2026</p></div>
@@ -241,31 +253,11 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
     <div class="blur low"><p>A workbench for people who make Minecraft mods. See which mods get along, untangle their dependencies, start a plugin or put a modpack together.</p><div class="stat"><b>10</b><span>tools, with all their data kept on your machine</span></div><div class="go"><a href="https://github.com/pxdns/modmatrixsuite">Source</a></div></div>
   </div></div>
 </section>
-<section id="iridium">
-  <div class="page" data-thing="pipes"><div class="hold in">
-    <div class="blur top"><h2>Iridium</h2><p>Open source<br>November 2026</p></div>
-    <div class="blur low"><p>A small set of packages for building a web proxy: settings that get checked, connections that open safely, and helpers for everything in between. Each one works alone.</p><div class="stat"><b>0.1</b><span>the version they’re all at, so expect them to change</span></div><div class="go"><a href="https://iridium-pink.vercel.app">Visit Iridium</a><a href="https://iridium-docs-site.vercel.app">Read the docs</a><a href="https://github.com/Iridium-Group">Source</a></div></div>
-  </div></div>
-  <div class="in shots"><img loading="lazy" src="img/iridium.webp" width="1440" height="900" alt="The Iridium website: “Technology for a more open web.”"></div>
-</section>
-<section id="iridium-status">
-  <div class="page" data-thing="uptime"><div class="hold in">
-    <div class="blur top"><h2>Iridium Status</h2><p>Status page<br>November 2026</p></div>
-    <div class="blur low"><p>Is it up? GitHub Actions asks each service, writes the answer down and rebuilds one plain page with no JavaScript in it.</p><div class="stat"><b>30</b><span>minutes between checks</span></div><div class="go"><a href="https://iridium-status-page.vercel.app">See it live</a><a href="https://github.com/Iridium-Group/iridium-status">Source</a></div></div>
-  </div></div>
-</section>
 
 <section id="films"><div class="page" data-thing="clapper"><div class="hold in">
   <div class="blur top"><h2>Films</h2><p>After hours<br>December 2026</p></div>
   <div class="blur low"><p>luno has its own films. One is two calm minutes of the browser, and one is a laptop falling out of the sky, made in Blender. The second is on GitHub shot by shot, so you can open the edit yourself.</p><div class="stat"><b>4</b><span>recordings of how the falling film was cut</span></div><div class="go"><a href="https://thebrowserluno.vercel.app/#film">Watch the calm one</a><a href="https://github.com/pxdns/luno/tree/main/art/fall">How the falling one was made</a></div></div>
 </div></div></section>
-
-<section class="rest" id="more"><div class="in blur"><h2>Everything else</h2><ul>
-  <li><a href="https://github.com/Iridium-Group/iridium-transport"><h3>Iridium Transport</h3><p>One interface for moving bytes, with every address checked first</p><span>TypeScript</span></a></li>
-  <li><a href="https://github.com/Iridium-Group/iridium-config"><h3>Iridium Config</h3><p>Reads a settings file, checks it and fills in the rest</p><span>TypeScript</span></a></li>
-  <li><a href="https://github.com/Iridium-Group/iridium-inspector"><h3>Iridium Inspector</h3><p>Tells you whether an address would be allowed, and why</p><span>TypeScript</span></a></li>
-  <li><a href="https://github.com/Iridium-Group/iridium-utils"><h3>Iridium Utils</h3><p>Small helpers for addresses, encodings and headers</p><span>TypeScript</span></a></li>
-</ul></div></section>
 
 <section id="hello"><div class="page bye" data-thing="hole"><div class="hold in"><div class="blur"><h2>Say hello</h2><p>Open an issue on any project to reach me.</p><div class="go"><a href="https://github.com/pxdns">github.com/pxdns</a></div></div></div></div></section>
 </main>
