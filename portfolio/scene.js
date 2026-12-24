@@ -10,7 +10,7 @@ const PAPER='#f5f5f1',INK='#14161c';
 // what the lens shows behind each object (top and bottom), and how the object leans
 const looks={letters:['#ffe867','#ffc21a',.02,-.1],orbit:['#ff9a73','#ff6a48',.06,-.12],moon:['#58a4f4','#b9deff',.03,-.2],panels:['#e6dfff','#b9abfb',.1,-.42],island:['#cdb8ff','#9d7bf2',.36,0],hills:['#fff1cc','#ffd685',.5,.25],
   lock:['#d3f7ef','#8be3d4',.06,-.3],gate:['#dcd6ff','#a99bff',.1,-.3],notch:['#ffd9c4','#ffb08c',.06,-.36],anvil:['#ffe0a3','#ffb347',.16,.5],editor:['#dbe6ff','#9dbaff',.08,-.38],terminal:['#c9f7df','#7fe0b0',.08,-.36],bubbles:['#dbe6ff','#a7c0ff',.05,-.3],matrix:['#d3f7ef','#90dfd0',.28,-.55],gamepad:['#dcd6ff','#a898ff',-.3,-.3],
-  storm:['#dbe6ff','#a3bcf5',.1,-.2],atlas:['#ffe8c9','#ffc98a',.22,-.2],star:['#eafcc0','#cdf07a',.05,-.3],portal:['#d9ecff','#9fcbfb',.14,-.34],modules:['#e6dfff','#b9a5ff',.1,-.38],
+  storm:['#dbe6ff','#a3bcf5',.1,-.2],atlas:['#ffe8c9','#ffc98a',.22,-.2],star:['#eafcc0','#cdf07a',.05,-.3],portal:['#d9ecff','#9fcbfb',.14,-.34],modules:['#e6dfff','#b9a5ff',.1,-.38],branches:['#ffe3d6','#ffb99b',.08,-.36],
   clapper:['#ffe06b','#ffb92e',.08,-.32],hole:['#ffdc7a','#ffbe45',0,0]};
 
 export async function start(canvas){
@@ -47,7 +47,7 @@ export async function start(canvas){
         gl_FragColor=vec4(m.xy*.5+.5,sqrt(b),1.-min(.8,-v.z/60.));}`}))}
     return inks.get(m)};
 
-  const things={letters:O.letters(sky),orbit:O.orbit(sky,face),moon:O.moon(face,sky),panels:O.panels(shot),island:O.island(),hills:O.hills(sky),lock:O.lock(sky),gate:O.gate(sky),notch:O.notch(),anvil:O.anvil(),editor:O.editor(),terminal:O.terminal(),bubbles:O.bubbles(),matrix:O.matrix(),gamepad:O.gamepad(),storm:O.storm(),atlas:O.atlas(),star:O.star(),portal:O.portal(),modules:O.modules(),clapper:O.clapper(),hole:O.hole()};
+  const things={letters:O.letters(sky),orbit:O.orbit(sky,face),moon:O.moon(face,sky),panels:O.panels(shot),island:O.island(),hills:O.hills(sky),lock:O.lock(sky),gate:O.gate(sky),notch:O.notch(),anvil:O.anvil(),editor:O.editor(),terminal:O.terminal(),bubbles:O.bubbles(),matrix:O.matrix(),gamepad:O.gamepad(),storm:O.storm(),atlas:O.atlas(),star:O.star(),portal:O.portal(),modules:O.modules(),branches:O.branches(),clapper:O.clapper(),hole:O.hole()};
   for(const k in things){const o=things[k],[a,b,x,y]=looks[k];Object.assign(o,{key:k,ca:new T.Color(a),cb:new T.Color(b),lx:x,ly:y,peek:0,meshes:[]});scene.add(o.group);o.group.traverse(m=>m.isMesh&&o.meshes.push(m))}
   const swap=on=>{for(const k in things)if(things[k].group.visible)for(const m of things[k].meshes){
     if(m.userData.skip)m.visible=!on;else if(m.userData.own)m.userData.own.value=+on;else if(on){m.userData.real=m.material;m.material=inkOf(m.material)}else m.material=m.userData.real}};

@@ -288,3 +288,12 @@ export function modules(){
     const track=at(g,slab(1.1,.54,.08,.26,'#b7bdcf'),.7,-.68,.36),lit=at(g,slab(1.1,.54,.1,.26,'#7a5cff'),.7,-.68,.37),knob=at(g,new T.Mesh(new T.SphereGeometry(.25,24,16),glossy('#ffffff')),.7,-.68,.62);group.add(g);cards.push({g,x,y,i});on.push({lit,knob,track,i})}
   return{group,w:16,h:11.5,move(t,near){cards.forEach(c=>c.g.position.set(c.x,c.y,.6+(1-near)*(2+rnd(c.i)*9)+Math.max(0,Math.sin(t*.8-c.i*.6)-.6)*1.3));on.forEach(o=>{const v=Math.tanh(Math.sin(t*.55+rnd(o.i)*9)*8)*.5+.5;o.knob.position.x=.42+v*.56;o.lit.scale.setScalar(Math.max(.001,v))})}};
 }
+
+/* ---- Client Ports: one trunk, ten branches ---- */
+export function branches(){
+  const group=new T.Group(),cs=['#ff7a4d','#4b7bff','#19b8a6','#ffd23f','#b9a5ff'];add(group,new T.CapsuleGeometry(.36,10.4,14,30),glossy('#1d2130'),-5.6,0);
+  const tips=Array.from({length:10},(_,i)=>{const y=-4.9+i*1.02,up=i<5?-1:1,end=-5+i*1.11,z=(i%3-1)*1.1,x=5.2-(i%4)*1.5,c=cs[i%5];add(group,new T.SphereGeometry(.56,30,20),glossy('#ffffff'),-5.6,y*.86);
+    at(group,tube([[-5.6,y*.86],[-3.6,y*.9,z*.4],[-1.6,end,z],[x,end+up*.12,z]],.19,c));return{m:add(group,i%2?new T.SphereGeometry(.66,34,24):new RoundedBoxGeometry(1.15,1.15,1.15,4,.3),glossy(c),x,end+up*.12,z),i}});
+  const run=tips.map(p=>add(group,new T.SphereGeometry(.3,20,14),glossy('#ffffff')));
+  return{group,w:14,h:12.5,move(t,near){tips.forEach((p,i)=>{p.m.scale.setScalar(Math.max(.001,Math.min(1,near*3-1.2-i*.08))*(1+.1*Math.sin(t*1.6+i)));p.m.rotation.set(t*.4+i,t*.5,0);const k=(t*.16+i*.137)%1;run[i].position.set(-1.6+(p.m.position.x+1.6)*k,p.m.position.y,p.m.position.z);run[i].scale.setScalar(Math.sin(k*Math.PI)+.001)})}};
+}
