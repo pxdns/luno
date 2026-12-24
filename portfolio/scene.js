@@ -1,190 +1,160 @@
-// One set of cubes, drawn behind the whole page. Scrolling from one project to the next flies every
-// cube from its place in one shape to its place in the next.
+// Everything on this page is a 3D object drawn twice: once as an ink drawing, once as the real thing.
+// The page shows the drawing; a lens that follows the pointer shows the real thing. Lenis smooths the
+// scrolling, the scroll places every object, and the speed of it sets the motion blur.
 import * as T from 'three';
-import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
-import {luno,sky} from './art.js';
+import * as O from './objects.js';
 
-const N=2400,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)}; // the same "random" on every visit
-const mix=(a,b,t)=>a+(b-a)*t,clamp=v=>Math.min(1,Math.max(0,v)),ease=v=>v*v*(3-2*v);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=v=>v*v*v*(v*(v*6-15)+10),root=document.documentElement;
+const PAPER='#f5f5f1',INK='#14161c';
+// what the lens shows behind each object (top and bottom), and how the object leans
+const looks={letters:['#ffe867','#ffc21a',.02,-.1],orbit:['#ff9a73','#ff6a48',.06,-.12],moon:['#58a4f4','#b9deff',.03,-.2],panels:['#e6dfff','#b9abfb',.1,-.42],island:['#cdb8ff','#9d7bf2',.36,0],hills:['#fff1cc','#ffd685',.5,.25],
+  lock:['#d3f7ef','#8be3d4',.06,-.3],gate:['#dcd6ff','#a99bff',.1,-.3],adapter:['#ffe3c4','#ffb98a',.22,-.42],notch:['#ffd9c4','#ffb08c',.06,-.36],anvil:['#ffe0a3','#ffb347',.16,.5],editor:['#dbe6ff','#9dbaff',.08,-.38],terminal:['#c9f7df','#7fe0b0',.08,-.36],worm:['#d6f5c9','#97dd97',.2,-.3],bubbles:['#dbe6ff','#a7c0ff',.05,-.3],matrix:['#d3f7ef','#90dfd0',.28,-.55],pipes:['#ffe3d0','#ffbd96',.3,-.3],gamepad:['#dcd6ff','#a898ff',-.3,-.3],jar:['#ffe3d0','#ffbd96',.16,-.3],uptime:['#d6f7e2','#93e2b4',.14,-.4],
+  clapper:['#ffe06b','#ffb92e',.08,-.32],hole:['#ffdc7a','#ffbe45',0,0]};
 
-/* ---- the shapes: lists of [x, y, z, size, colour, height] in cube units ---- */
-const GLYPHS=[
-"000000 000000 000011 000000 000000","000000 000000 000011 000000 000000","000000 000000 000011 000000 000000",
-"111110 110011 011111 111110 011111","111111 110011 111111 111111 111111","110011 011110 110011 110011 110000",
-"110011 001100 110011 110011 011110","110011 011110 110011 110011 000011","111111 110011 111111 110011 111111",
-"111110 110011 011111 110011 111110","110000 000000 000000 000000 000000","110000 000000 000000 000000 000000",
-"110000 000000 000000 000000 000000"];
-const at=(art,i)=>art.slice(i*6,i*6+6);
-
-function letters(){
-  const out=[];
-  for(let y=0;y<26;y++)for(let x=0;x<68;x++)if(GLYPHS[y>>1][x>>1]==='1')
-    for(let z=0;z<3;z++)out.push([x-33.5,12.5-y,z-1,.93,'#'+at(sky,y*68+x)]);
-  return out;
-}
-function cloud(out,cx,cy,cz,w){
-  for(let x=-w;x<=w;x++)for(let y=0;y<w*.7;y++)for(let z=-2;z<=2;z++){
-    const lump=.8+.35*Math.sin(x*.9+cx);
-    if((x/w)**2+(y/(w*.62*lump))**2+(z/2.6)**2<1)out.push([cx+x,cy+y,cz+z,.95,y<1?'#cfe2fb':'#ffffff']);
-  }
-}
-function moon(){ // luno's sleeping pangolin, as a shallow dome
-  const out=[];
-  for(let y=0;y<34;y++)for(let x=0;x<34;x++){
-    const c=at(luno,y*34+x);if(c==='------')continue;
-    const dx=x-16.5,dy=16.5-y,z=6*Math.sqrt(Math.max(0,1-(dx*dx+dy*dy)/300));
-    out.push([dx,dy,z,.95,'#'+c],[dx,dy,z-1,.95,'#'+c]);
-  }
-  cloud(out,-15,-13,8,7);cloud(out,14,-16,7,6);cloud(out,17,7,-4,5);
-  return out;
-}
-function app(){ // mova's Today screen
-  const out=[],W=44,H=28,put=(x0,y0,w,h,z,c)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)out.push([x-W/2+.5,H/2-.5-y,z,.95,c])};
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)out.push([x-W/2+.5,H/2-.5-y,0,.95,x<10?'#bdb3ee':'#ffffff']);
-  put(2,2,1,1,1,'#ff6b5e');put(4,2,1,1,1,'#ffc53d');put(6,2,1,1,1,'#3fc76a');
-  put(1,5,8,2,1,'#5b43d6');for(let i=0;i<4;i++)put(2,9+i*3,6-i%2,1,1,'#8a7ae0');
-  put(13,3,13,2,1,'#1d1546');
-  for(let i=0;i<4;i++){const y=8+i*5;put(13,y,3,3,1,i<2?'#5b43d6':'#cfc8f5');put(18,y+1,[11,8,10,7][i],1,1,'#1d1546')}
-  for(const [x,y] of [[13,9],[14,10],[15,8]])out.push([x-W/2+.5,H/2-.5-y,2,.95,'#ffffff']);
-  put(32,8,10,8,1,'#5b43d6');put(32,8,10,8,2,'#6f58ea');put(34,10,6,1,3,'#ffffff');put(34,13,3,1,3,'#ffd23f');
-  put(32,19,10,1,1,'#cfc8f5');put(32,22,7,1,1,'#cfc8f5');put(32,25,9,1,1,'#cfc8f5');
-  return out;
-}
-function island(){ // a small floating world
-  const out=[],R=11,has=new Map(),key=(x,y,z)=>x+','+y+','+z,put=(x,y,z,c)=>has.set(key(x,y,z),[x,y,z,.95,c]);
-  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){
-    const d=Math.hypot(x,z)+Math.sin(x*.8)*.9+Math.cos(z*.9)*.9;if(d>R-.5)continue;
-    const hill=Math.max(0,Math.round(3-Math.hypot(x-4,z+4)*.55)),pond=Math.hypot(x+4,z-4)<3.2,deep=Math.round((R-d)*.95+rnd(x*31+z)*1.6);
-    put(x,hill,z,pond?'#3f9bff':rnd(x*7+z*13)>.5?'#6ecb4b':'#5bb53d');
-    for(let y=hill-1;y>=-1-deep;y--)put(x,y,z,y>-3?(rnd(x+y*5+z*9)>.5?'#9a6a42':'#875a37'):rnd(x*3+y+z*5)>.86?'#b18cff':rnd(x+y+z*3)>.5?'#77708c':'#676080');
-  }
-  const tree=(tx,ty,tz,h)=>{for(let y=0;y<h;y++)put(tx,ty+y,tz,'#6b4527');
-    for(let x=-3;x<=3;x++)for(let y=-1;y<=3;y++)for(let z=-3;z<=3;z++)if(Math.hypot(x,y*1.1,z)<3.1)put(tx+x,ty+h+y,tz+z,rnd(x*5+y*3+z)>.5?'#3f9f3a':'#4fb546')};
-  tree(4,3,-4,5);
-  for(let i=0;i<9;i++)put(-4-(i>1?1:0),-i,8-(i>1?0:0),'#6db7ff'); // the pond spills over the edge
-  // only cubes that can be seen are worth drawing
-  for(const v of has.values()){const [x,y,z]=v;if(![[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].every(([a,b,c])=>has.has(key(x+a,y+b,z+c))))out.push([x,y+1,z,.97,v[4]])}
-  return out;
-}
-function hills(){ // Terrain: ground, and its diamond above it
-  const out=[],G=44;
-  for(let x=0;x<G;x++)for(let z=0;z<G;z++){
-    const a=x-G/2+.5,b=z-G/2+.5,r=Math.hypot(a,b)/(G/2);
-    const h=(7+5*Math.sin(a*.23+1)*Math.cos(b*.2)+3*Math.sin(a*.11-b*.29)+11*Math.exp(-((a-9)**2+(b+9)**2)/50)+7*Math.exp(-((a+10)**2+(b-2)**2)/40))*clamp(1.6-r);
-    if(r>1.02)continue;
-    const tall=Math.max(1,h);
-    out.push([a,tall/2-12,b,.95,h>15?'#ffffff':h>11?'#cfe3fd':h>7?'#7db1f5':h>4?'#4a8dea':'#2f6fd6',tall]);
-  }
-  for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)for(let z=-5;z<=5;z++){const d=Math.abs(x)+Math.abs(y)+Math.abs(z);if(d===5||d===4)out.push([x-6,y+15,z+2,.95,'#17171c'])}
-  return out;
-}
-function sea(){ // the end: a field of cubes that rolls
-  const out=[];
-  for(let x=0;x<60;x++)for(let z=0;z<40;z++)out.push([(x-29.5)*1.5,0,(z-20)*1.5,1.3,rnd(x*9+z*17)>.93?'#5cacf6':rnd(x+z*41)>.5?'#ffdf3d':'#f5c81f']);
-  return out;
-}
-
-/* ---- the chapters, in the order of the page. wide/tall: how much of the screen the shape may fill ---- */
-const chapters=[
-  {make:letters,bg:'#ffdf3d',w:68,h:26,fill:.86,tilt:[.06,-.16],sway:.1,dust:'#ffffff',hero:1},
-  {make:moon,bg:'#5cacf6',w:42,h:38,tilt:[.05,-.38],sway:.22,dust:'#ffffff'},
-  {make:app,bg:'#d3caff',w:46,h:34,tilt:[.16,-.55],sway:.2,dust:'#5b43d6'},
-  {make:island,bg:'#1d0f3d',w:27,h:27,tilt:[.42,.5],sway:.5,dust:'#b18cff'},
-  {make:hills,bg:'#fff1cf',w:50,h:44,tilt:[.42,.6],sway:.35,dust:'#2f6fd6'},
-  {make:sea,bg:'#16130a',w:64,h:0,tilt:[.3,0],sway:.03,dust:'#ffdf3d',end:1}];
-const tint=new T.Color();
-for(const c of chapters){
-  const list=c.make(),d=c.data=new Float32Array(N*8),reach=Math.max(c.w,30);
-  if(list.length>N)console.warn('shape has',list.length,'cubes, more than',N);
-  // Cubes near each other in the list stay near each other in flight; spares become dust around the shape.
-  const step=list.length/N;let used=0,spare=0;
-  for(let i=0;i<N;i++){
-    const k=Math.floor(i*step),fresh=i===0||k!==Math.floor((i-1)*step)||step>=1;
-    let v;
-    if(fresh&&used<list.length){v=list[k];used++}
-    else{const show=spare++<220;v=[(rnd(i)-.5)*reach*1.15,(rnd(i+.3)-.5)*reach*1.1,(rnd(i+.6)-.5)*reach*.9,show?.12+rnd(i+.9)**4*.6:0,c.dust]} // a few float about, the rest wait unseen
-    tint.set(v[4]);d.set([v[0],v[1],v[2],v[3],v[5]||v[3],tint.r,tint.g,tint.b],i*8);
-  }
-  c.color=new T.Color(c.bg);
-}
-
-/* ---- the stage ---- */
-export function start(canvas,gaps){
-  const gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;
+export async function start(canvas){
+  const gl=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.autoClear=false;
+  const load=new T.TextureLoader(),pic=src=>load.loadAsync(src).then(t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t});
+  const [skyPic,face,shot]=await Promise.all([pic('img/sky.webp'),pic('img/moon.webp'),pic('img/mova.webp')]);
+  const pm=new T.PMREMGenerator(gl),sky=pm.fromEquirectangular(skyPic).texture;skyPic.dispose();
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(32,1,1,200);cam.position.z=30;
-  scene.background=new T.Color(chapters[0].bg);scene.fog=new T.Fog(chapters[0].bg,34,62);
-  // soft light from all round, painted as a small room
-  {const room=new T.Scene(),wall=(c,x,y,z,s)=>{const m=new T.Mesh(new T.BoxGeometry(s,s,s),new T.MeshBasicMaterial({color:c}));m.position.set(x,y,z);room.add(m)};
-   room.background=new T.Color('#8f97a8');wall('#ffffff',0,14,2,16);wall('#ffffff',-14,3,8,10);wall('#4a5068',0,-14,0,16);
-   const p=new T.PMREMGenerator(gl);scene.environment=p.fromScene(room,.04).texture;p.dispose()}
-  const sun=new T.DirectionalLight('#fff4e0',2.4);sun.position.set(-9,14,18);sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:16,bottom:-16,near:1,far:60});
-  sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;scene.add(sun);
-  const wall=new T.Mesh(new T.PlaneGeometry(160,100),new T.ShadowMaterial({opacity:.16}));wall.position.z=-7;wall.receiveShadow=true;scene.add(wall);
-  const group=new T.Group();scene.add(group);
-  const mesh=new T.InstancedMesh(new RoundedBoxGeometry(1,1,1,1,.09),new T.MeshStandardMaterial({roughness:.38,metalness:.05,envMapIntensity:.75}),N);
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(N*3),3);
-  mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);
-  const M=mesh.instanceMatrix.array,C=mesh.instanceColor.array;
+  {const room=new T.Scene(),box=(c,x,y,z,s)=>{const m=new T.Mesh(new T.BoxGeometry(s,s,s),new T.MeshBasicMaterial({color:c}));m.position.set(x,y,z);room.add(m)};
+   room.background=new T.Color('#9aa2b4');box('#ffffff',0,14,2,16);box('#ffffff',-14,3,8,10);box('#4a5068',0,-14,0,16);scene.environment=pm.fromScene(room,.04).texture;pm.dispose()}
+  const sun=new T.DirectionalLight('#fff4e0',2.3);sun.position.set(-9,14,18);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+  Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14,near:1,far:60});sun.shadow.bias=-.0008;sun.shadow.normalBias=.05;scene.add(sun);
 
-  let W=0,H=0,viewH=2*30*Math.tan(16*Math.PI/180);
-  const pose=c=>{ // where a chapter's shape sits, and how large
-    const viewW=viewH*W/H,tall=W/H<1,small=W<=760;
-    if(c.end){const left=(document.documentElement.scrollHeight-innerHeight-scrollY)/innerHeight;return{s:Math.max(viewW,16)/40,x:0,y:-viewH*(.44+Math.min(1.1,Math.max(0,left)))}} // comes up with the end of the page
-    if(c.hero){const s=Math.min(viewW*c.fill/c.w,viewH*.46/c.h);return{s,x:0,y:viewH*(tall?.24:.17)}}
-    if(small||tall){const s=Math.min(viewW*.8/c.w,viewH*.4/c.h);return{s,x:0,y:viewH*.22}}
-    return{s:Math.min(viewW*.42/c.w,viewH*.68/c.h),x:viewW*.23,y:0};
-  };
-  const size=()=>{
-    W=innerWidth;H=canvas.clientHeight||innerHeight;gl.setPixelRatio(Math.min(W<760?1.5:1.75,devicePixelRatio||1));gl.setSize(W,H,false);
-    cam.aspect=W/H;cam.updateProjectionMatrix();
-  };
-  // How far through the journey we are: 2.4 is 40% of the way from chapter 2 to chapter 3.
-  const place=()=>{
-    let p=0;const h=innerHeight;
-    for(const g of gaps){const b=g.getBoundingClientRect(),a=h*.75-b.top,l=b.height+h*.1;p+=clamp(a/l)}
-    return p;
-  };
-  const mouse={x:0,y:0,sx:0,sy:0,on:0},ray=new T.Raycaster(),plane=new T.Plane(),hit=new T.Vector3(),nrm=new T.Vector3(),org=new T.Vector3();
-  addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2;mouse.on=1},{passive:true});
-  document.documentElement.addEventListener('pointerleave',()=>{mouse.on=0});
+  /* the ink version of a material keeps which way the surface faces, how dark it is and how far away */
+  const inks=new Map(),inkOf=m=>{
+    if(!inks.has(m)){const c=m.color||new T.Color('#888');
+      inks.set(m,new T.ShaderMaterial({uniforms:{map:{value:m.map||null},tone:{value:c.r*.3+c.g*.59+c.b*.11}},defines:{...(m.map?{MAPPED:1}:{}),...(m.flatShading?{FLAT:1}:{})},side:m.side,blending:T.NoBlending,vertexShader:`
+        varying vec3 n,v;varying vec2 q;varying float k;void main(){vec4 p=vec4(position,1.);n=normal;k=1.;q=uv;
+        #ifdef USE_INSTANCING
+          p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          k=dot(instanceColor,vec3(.3,.59,.11));
+        #endif
+        n=normalMatrix*n;p=modelViewMatrix*p;v=p.xyz;gl_Position=projectionMatrix*p;}`,fragmentShader:`
+        uniform sampler2D map;uniform float tone;varying vec3 n,v;varying vec2 q;varying float k;void main(){vec3 m=normalize(n);
+        #ifdef FLAT
+          m=normalize(cross(dFdx(v),dFdy(v)));
+        #endif
+        float b=tone*k;
+        #ifdef MAPPED
+          b=dot(texture2D(map,q).rgb,vec3(.3,.59,.11));
+        #endif
+        gl_FragColor=vec4(m.xy*.5+.5,sqrt(b),1.-min(.8,-v.z/60.));}`}))}
+    return inks.get(m)};
 
-  let at=place(),last=0,born=0,push=0,raf=0;
-  const frame=t=>{
-    raf=0;const s=t/1000,dt=Math.min(.1,s-last||.016);last=s;born||=s;
-    const goal=place();at=still?Math.round(goal):at+(goal-at)*(1-Math.exp(-dt*7));if(Math.abs(goal-at)<.0004)at=goal;
-    const i=Math.min(chapters.length-2,Math.floor(at)),p=at-i,A=chapters[i],B=chapters[i+1],a=pose(A),b=pose(B),q=ease(p);
-    const time=still?0:s,intro=still?1:clamp((s-born)/2.2);
-    mouse.sx+=(mouse.x*mouse.on-mouse.sx)*(1-Math.exp(-dt*4));mouse.sy+=(mouse.y*mouse.on-mouse.sy)*(1-Math.exp(-dt*4));
-    scene.background.copy(A.color).lerp(B.color,ease(clamp((p-.2)/.6)));scene.fog.color.copy(scene.background);
-    group.position.set(mix(a.x,b.x,q),mix(a.y,b.y,q)+(still?0:Math.sin(time*.7)*.12),0);group.scale.setScalar(mix(a.s,b.s,q));
-    const sway=mix(A.sway,B.sway,q);
-    group.rotation.set(mix(A.tilt[0],B.tilt[0],q)-mouse.sy*.12,mix(A.tilt[1],B.tilt[1],q)+Math.sin(time*.35)*sway+mouse.sx*.22+(A.hero?0:Math.sin(p*Math.PI)*.6),0);
-    wall.position.z=mix(A.hero?-3.2:-7,B.hero?-3.2:-7,q);group.updateMatrixWorld();
-    // the pointer pushes cubes aside
-    push+=((mouse.on&&!still?1:0)-push)*(1-Math.exp(-dt*5));
-    ray.setFromCamera(mouse,cam);nrm.set(0,0,1).applyQuaternion(group.quaternion);plane.setFromNormalAndCoplanarPoint(nrm,org.copy(group.position));
-    const touch=push>.01&&ray.ray.intersectPlane(plane,hit);if(touch)group.worldToLocal(hit);
-    const roll=mix(A.end?1:0,B.end?1:0,q),reach=2.2/group.scale.x;
-    for(let n=0,u=0,m=0,c=0;n<N;n++,u+=8,m+=16,c+=3){
-      const da=A.data,db=B.data,r1=rnd1[n],r2=rnd2[n],r3=rnd3[n];
-      const e=ease(clamp(p*1.7-r1*.7)),f=Math.sin(e*Math.PI),come=1-(1-clamp(intro*1.6-r2*.6))**3,away=(1-come)*30;
-      let x=mix(da[u],db[u],e)+(r2-.5)*(f*34+away*2),y=mix(da[u+1],db[u+1],e)+(r3-.5)*(f*22+away*2),z=mix(da[u+2],db[u+2],e)+(r1-.35)*(f*26+away);
-      let w=mix(da[u+3],db[u+3],e),h=mix(da[u+4],db[u+4],e);
-      if(roll)y+=roll*(Math.sin(x*.13+time*.9)*1.8+Math.cos(z*.17+time*.6)*1.8);
-      if(touch){const ox=x-hit.x,oy=y-hit.y,d=Math.hypot(ox,oy)||.01,k=Math.max(0,1-d/reach)*push;if(k){x+=ox/d*k*reach*.45;y+=oy/d*k*reach*.45;z+=k*reach*(.3+r1)}}
-      const turn=(f+(1-come))*(r1-.5)*7,co=Math.cos(turn),si=Math.sin(turn);
-      M[m]=w*co;M[m+1]=w*si;M[m+2]=0;M[m+4]=-h*si;M[m+5]=h*co;M[m+6]=0;M[m+10]=w;M[m+12]=x;M[m+13]=y;M[m+14]=z;M[m+15]=1;
-      C[c]=mix(da[u+5],db[u+5],e);C[c+1]=mix(da[u+6],db[u+6],e);C[c+2]=mix(da[u+7],db[u+7],e);
-    }
-    mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
-    gl.render(scene,cam);
+  const things={letters:O.letters(sky),orbit:O.orbit(sky,face),moon:O.moon(face,sky),panels:O.panels(shot),island:O.island(),hills:O.hills(sky),lock:O.lock(sky),gate:O.gate(sky),adapter:O.adapter(),notch:O.notch(),anvil:O.anvil(),editor:O.editor(),terminal:O.terminal(),worm:O.worm(),bubbles:O.bubbles(),matrix:O.matrix(),pipes:O.pipes(sky),gamepad:O.gamepad(),jar:O.jar(),uptime:O.uptime(),clapper:O.clapper(),hole:O.hole()};
+  for(const k in things){const o=things[k],[a,b,x,y]=looks[k];Object.assign(o,{key:k,ca:new T.Color(a),cb:new T.Color(b),lx:x,ly:y,peek:0,meshes:[]});scene.add(o.group);o.group.traverse(m=>m.isMesh&&o.meshes.push(m))}
+  const swap=on=>{for(const k in things)if(things[k].group.visible)for(const m of things[k].meshes){
+    if(m.userData.skip)m.visible=!on;else if(m.userData.own)m.userData.own.value=+on;else if(on){m.userData.real=m.material;m.material=inkOf(m.material)}else m.material=m.userData.real}};
+
+  /* the screenshots, drawn here so that they bend and blur with everything else (touch keeps the page's own) */
+  const front=new T.Scene(),ortho=new T.OrthographicCamera(0,1,0,1,-10,10),shots=[];
+  if(fine&&!still)for(const img of document.querySelectorAll('.shots img')){
+    const u={map:{value:null},size:{value:new T.Vector2(1,1)},crop:{value:new T.Vector2(1,1)},bend:{value:0},pad:{value:90}};
+    const m=new T.Mesh(new T.PlaneGeometry(1,1,24,1),new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,transparent:true,depthTest:false,vertexShader:`
+      uniform vec2 size;uniform float bend,pad;varying vec2 q;void main(){vec2 s=size+pad*2.;q=position.xy*s;vec3 p=vec3(q,0.);p.y+=bend*(cos(clamp(q.x/size.x,-.5,.5)*3.14159)-.6);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,fragmentShader:`
+      uniform sampler2D map;uniform vec2 size,crop;varying vec2 q;float box(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+      void main(){vec2 uv=q/size+.5;vec4 c=texture2D(map,vec2(uv.x*crop.x,1.-uv.y*crop.y));float e=1.-smoothstep(-.75,.75,box(q,size*.5,10.));
+        float s=.24*(1.-smoothstep(-50.,56.,box(q-vec2(0.,30.),size*.5-10.,30.)));gl_FragColor=vec4(mix(vec3(0.),c.rgb,e),max(e,s*(1.-e)));}`}));
+    m.visible=false;m.frustumCulled=false;front.add(m);const s={img,m,u};shots.push(s);
+    pic(img.getAttribute('src')).then(t=>{u.map.value=t;s.ready=1;measure();img.classList.add('drawn')}).catch(()=>{});
+  }
+
+  const flat=`varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,quad=new T.PlaneGeometry(2,2),one=new T.Camera(),screen=m=>{const s=new T.Scene();s.add(new T.Mesh(quad,m));return s};
+  /* paper, dots, ink lines, and the lens */
+  const draw=new T.ShaderMaterial({uniforms:{col:{value:null},ink:{value:null},res:{value:new T.Vector2()},lens:{value:new T.Vector3()},dpr:{value:1},t:{value:0},paper:{value:new T.Color(PAPER)},pen:{value:new T.Color(INK)},ga:{value:new T.Color()},gb:{value:new T.Color()}},depthTest:false,depthWrite:false,vertexShader:flat,fragmentShader:`
+    uniform sampler2D col,ink;uniform vec2 res;uniform vec3 lens,paper,pen,ga,gb;uniform float dpr,t;varying vec2 u;
+    vec4 K(vec2 p){return texture2D(ink,p/res);}
+    void main(){vec2 p=u*res;vec4 real=texture2D(col,u),m=K(p);float w=dpr*.62;
+      vec4 l=K(p-vec2(w,0.)),r=K(p+vec2(w,0.)),d=K(p-vec2(0.,w)),n=K(p+vec2(0.,w));
+      float hi=max(max(l.a,r.a),max(d.a,n.a)),lo=min(min(l.a,r.a),min(d.a,n.a)),on=smoothstep(.05,.2,m.a);
+      float turn=length(l.xy-r.xy)+length(d.xy-n.xy),tone=abs(l.z-r.z)+abs(d.z-n.z),step_=abs(l.a+r.a-2.*m.a)+abs(d.a+n.a-2.*m.a);
+      float line=max(smoothstep(.02,.12,hi-lo)*step(lo,.12),max(smoothstep(.16,.42,turn),max(smoothstep(.1,.34,tone)*.75,smoothstep(.006,.02,step_))));
+      vec2 xy=m.xy*2.-1.;vec3 nn=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));float shade=1.-dot(nn,normalize(vec3(-.45,.62,.64)));
+      float dark=on*clamp(shade*.75-.32+max(0.,.42-m.z)*.9,0.,1.),gapw=5.*dpr,h=abs(fract((p.x+p.y)/gapw)-.5)*gapw;
+      float hatch=(1.-smoothstep(dark*1.5*dpr-.5,dark*1.5*dpr+.5,h))*step(.03,dark)*.62;
+      // a page of small dots that swell into a shadow
+      float s=12.*dpr;vec2 cc=(floor(p/s)+.5)*s;float sh=0.;for(int i=0;i<5;i++){float a=float(i)*1.257;sh+=step(.1,K(cc+vec2(-46.,58.)*dpr+vec2(cos(a),sin(a))*20.*dpr).a);}sh/=5.;
+      float near=1.-smoothstep(lens.z*.95,lens.z*1.7,length(cc-lens.xy)),rad=dpr*(.7+sh*2.7+near*.7),dot_=(1.-smoothstep(rad-.6,rad+.6,length(p-cc)))*(.17+sh*.33+near*.14)*(1.-on);
+      float lum=dot(real.rgb,vec3(.3,.59,.11)),only=real.a*(1.-on)*step(hi,.02);
+      vec3 c=mix(paper,mix(paper,vec3(1.),.8),on);c=mix(c,pen,max(dot_*(1.-only),max(hatch,line*.94)));c=mix(c,pen,only*clamp(1.-lum*1.15,0.,1.)*.93);
+      vec3 world=mix(gb,ga,smoothstep(0.,1.,u.y))*(1.-real.a)+real.rgb;
+      vec2 q=p-lens.xy;float a=atan(q.y,q.x),edge=lens.z*(1.+.018*sin(a*3.+t*.9)+.014*sin(a*5.-t*.7)),in_=1.-smoothstep(edge-1.2*dpr,edge+1.2*dpr,length(q));
+      gl_FragColor=vec4(mix(c,world,in_*step(1.,lens.z)),1.);}`});
+  /* the blur: every pixel is an average along the way it moved while the shutter was open */
+  const blur=new T.ShaderMaterial({uniforms:{map:{value:null},go:{value:0},zoom:{value:0},seed:{value:0}},defines:{N:fine?22:12},depthTest:false,depthWrite:false,vertexShader:flat,fragmentShader:`
+    uniform sampler2D map;uniform float go,zoom,seed;varying vec2 u;float hash(vec2 a){return fract(sin(dot(a,vec2(12.9898,78.233))+seed)*43758.5453);}
+    void main(){vec3 c=vec3(0.);float j=hash(gl_FragCoord.xy);if(abs(go)+abs(zoom)<.0008)c=texture2D(map,u).rgb;
+      else{float w=0.;for(int i=0;i<N;i++){float s=(float(i)+j)/float(N)-.5,k=1.-abs(s)*.9;c+=max(texture2D(map,.5+(u-.5)*(1.+zoom*s)+vec2(0.,go*s)).rgb,0.)*k;w+=k;}c/=w;}
+      c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c+(j-.5)/255.,1.);}`});
+  const drawing=screen(draw),post=screen(blur);let A,B,C2;
+
+  const panels=[...document.querySelectorAll('[data-thing]')].map(el=>({el,o:things[el.dataset.thing]})),list=document.querySelector('.index'),rows=[...document.querySelectorAll('.index a')],ticks=[...document.querySelectorAll('.rail a')],parts=ticks.map(a=>document.querySelector(a.hash));
+  let W=1,H=1,ratio=Math.min(fine?1.75:1.5,devicePixelRatio||1),pageH=1,index=null,tops=[],hover=null;const viewH=2*30*Math.tan(16*Math.PI/180);
+  rows.forEach(a=>{const o=things[a.dataset.show];for(const e of ['pointerenter','focus'])a.addEventListener(e,()=>hover=o)});
+  const measure=()=>{const y=scrollY,box=e=>{const b=e.getBoundingClientRect();return{top:b.top+y,h:b.height}};pageH=root.scrollHeight;
+    for(const p of panels)Object.assign(p,box(p.el));index=box(list);tops=parts.map(e=>box(e).top);
+    for(const s of shots){const b=s.img.getBoundingClientRect();Object.assign(s,{x:b.left,y:b.top+y,w:b.width,h:b.height});s.u.size.value.set(b.width,b.height);
+      const have=+s.img.getAttribute('width')/+s.img.getAttribute('height'),want=b.width/b.height;s.u.crop.value.set(have>want?want/have:1,have>want?1:have/want)}};
+  const size=()=>{W=innerWidth;H=canvas.clientHeight||innerHeight;gl.setPixelRatio(ratio);gl.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();Object.assign(ortho,{left:0,right:W,top:0,bottom:H});ortho.updateProjectionMatrix();
+    for(const t of [A,B,C2])t?.dispose();const w=Math.round(W*ratio),h=Math.round(H*ratio),make=samples=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples,depthBuffer:samples>0});A=make(4);B=make(4);C2=make(0);
+    draw.uniforms.col.value=A.texture;draw.uniforms.ink.value=B.texture;draw.uniforms.res.value.set(w,h);draw.uniforms.dpr.value=ratio;blur.uniforms.map.value=C2.texture;measure()};
+  const small=()=>W/H<1||W<=760;
+  const pose=(o,kind)=>{const vw=viewH*W/H,s=small();
+    if(kind==='index')return{s:Math.min(vw*.34/o.w,viewH*.5/o.h),x:vw*.27,y:-viewH*.02};
+    if(o.key==='hole')return{s:Math.min(vw*(s?1.45:.8)/o.w,viewH*.72/o.h),x:0,y:-viewH*(s?.12:.17)};
+    if(o.key==='letters')return{s:Math.min(vw*.84/o.w,viewH*.5/o.h),x:0,y:viewH*(s?.16:.11)};
+    if(o.key==='orbit')return s?{s:Math.min(vw*.8/o.w,viewH*.3/o.h),x:0,y:viewH*.27}:{s:Math.min(vw*.4/o.w,viewH*.62/o.h),x:vw*.25,y:0};
+    return s?{s:Math.min(vw*.8/o.w,viewH*.36/o.h),x:0,y:viewH*.09}:{s:Math.min(vw*.45/o.w,viewH*.56/o.h),x:vw*.06,y:viewH*.055}};
+
+  const lenis=!still&&window.Lenis?new window.Lenis({autoRaf:false,lerp:.085,wheelMultiplier:.95,anchors:true}):null;
+  // Words blur too: only the blocks on screen carry the filter, and only while the page moves fast.
+  const gauss=document.querySelector('#smear feGaussianBlur'),safari=/^((?!chrome|android).)*safari/i.test(navigator.userAgent),seen=new Set();
+  const watch=new IntersectionObserver(l=>{for(const e of l){if(e.isIntersecting){seen.add(e.target);e.target.classList.add('here')}else{seen.delete(e.target);e.target.style.filter=''}}});document.querySelectorAll('.blur').forEach(w=>watch.observe(w));
+  let smeared=false;const smear=v=>{const on=v>.7;if(on)gauss.setAttribute('stdDeviation','0 '+v.toFixed(1));if(on||smeared)for(const w of seen)w.style.filter=on?(safari?`blur(${(v*.35).toFixed(1)}px)`:'url(#smear)'):'';smeared=on};
+
+  const mouse={x:0,y:0,sx:0,sy:0,used:false,hold:false},eye={x:innerWidth*.62,y:innerHeight*.4,r:0};
+  addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;mouse.x=e.clientX;mouse.y=e.clientY;mouse.used=true},{passive:true});
+  addEventListener('pointerdown',e=>{if(!e.target.closest('a,button'))mouse.hold=true},{passive:true});for(const n of ['pointerup','pointercancel','blur'])addEventListener(n,()=>{mouse.hold=false});
+
+  let resized=false,last=0,born=0,oldY=scrollY,speed=0,raf=0,slow=0,count=0,now=-1;const focus=new T.Vector3(),ga=new T.Color(looks.letters[0]),gb=new T.Color(looks.letters[1]);
+  const frame=ms=>{
+    raf=0;if(resized){resized=false;size()}lenis?.raf(ms);const s=ms/1000,gone=Math.max(.001,s-last),dt=Math.min(.05,gone);last=s;born||=s;const time=still?2:s-born,y=scrollY,h=innerHeight,k=v=>still?1:1-Math.exp(-dt*v);
+    const v=still?0:(y-oldY)/gone/60;oldY=y;speed+=(v-speed)*k(16);if(Math.abs(speed)<.05)speed=0; // pixels in one sixtieth of a second
+    const mx=mouse.used?mouse.x/W*2-1:0,my=mouse.used?mouse.y/H*2-1:0;mouse.sx+=(mx-mouse.sx)*k(3.5);mouse.sy+=(my-mouse.sy)*k(3.5);
+    const intro=still?1:1-(1-clamp((time-.1)/2.4))**2;let main=null,best=9;
+    for(const n in things)things[n].group.visible=false;
+    const place=(o,near,off,turn,kind,pop=1)=>{ // each thing comes up out of the distance, turns while its page is still, and leaves with the page
+      const g=o.group,q=pose(o,kind),e=ease(near);g.visible=true;g.scale.setScalar(q.s*pop);const vh=viewH*(o.key==='hole'?1:.5);
+      g.position.set(q.x,q.y-(1-near)*vh+off*viewH-speed*.005,o.key==='hole'?0:(1-e)*-22);
+      if(o.key!=='hole')g.rotation.set(o.lx+mouse.sy*.12+(1-e)*.8+speed*.0014,o.ly+mouse.sx*.22+(turn-.5)*.4-(1-e)*.75,(1-e)*-.25);
+      o.move(time,o.key==='letters'?intro:e);const far=Math.abs(1-near)+off;if(far<best){best=far;main=o;focus.copy(g.position)}};
+    const iTop=index.top,iNear=clamp(1-(iTop-y)/(h*.9)),iOff=clamp((y-(iTop+index.h-h))/h),showing=!small()&&iNear>0&&iOff<.9;
+    for(const n in things){const o=things[n];o.peek+=((showing&&iOff<.04&&iNear>.5&&(hover||things.moon)===o?1:0)-o.peek)*k(9)}
+    for(const p of panels){const near=clamp(1-(p.top-y)/(h*.96)),off=clamp((y-(p.top+p.h-h))/h);if(near<=0||off>=1||p.o.peek>.02)continue;place(p.o,near,off,clamp((y-p.top)/Math.max(1,p.h-h)))}
+    if(showing)for(const n in things){const o=things[n];if(o.peek>.02)place(o,iNear*(.55+.45*o.peek),iOff,.5,'index',ease(o.peek))}
+    if(main){ga.lerp(main.ca,k(5));gb.lerp(main.cb,k(5))}draw.uniforms.ga.value.copy(ga);draw.uniforms.gb.value.copy(gb);
+    cam.position.x=mouse.sx*.5;cam.position.y=-mouse.sy*.35;cam.lookAt(0,0,0);cam.updateMatrixWorld();
+    // the lens: under the mouse, or wandering over the drawing until there is one; hold to open it all the way
+    let ex=mouse.x,ey=mouse.y;if(!mouse.used){focus.project(cam);const wide=main?.key==='letters'?.24:.07;ex=(focus.x*.5+.5)*W+Math.sin(time*.45)*W*wide;ey=(.5-focus.y*.5)*H+Math.cos(time*.6)*H*.05}
+    eye.x+=(ex-eye.x)*k(8);eye.y+=(ey-eye.y)*k(8);const want=mouse.hold?Math.hypot(W,H)*1.05:Math.min(W*(small()?.24:.16),H*.23)*(main?1:mouse.used?.3:0)*intro;eye.r+=(want-eye.r)*k(mouse.hold?3.5:6);
+    draw.uniforms.lens.value.set(eye.x*ratio,(H-eye.y)*ratio,eye.r*ratio);draw.uniforms.t.value=time;
+    for(const o of shots){const top=o.y-y,on=o.ready&&top<h+140&&top+o.h>-140;o.m.visible=!!on;if(on){o.m.position.set(o.x+o.w/2,top+o.h/2,0);o.u.bend.value=clamp(-speed*.9,-70,70)}}
+    blur.uniforms.go.value=clamp(speed*1.15/h,-.13,.13);blur.uniforms.zoom.value=still?0:(1-intro)*.14+clamp(Math.abs(speed)/420,0,.09);blur.uniforms.seed.value=(s*7)%1;
+    smear(still||!fine?0:clamp(Math.abs(speed)*.2,0,11));
+    let at=0;tops.forEach((t,i)=>{if(y+h*.5>=t)at=i});if(at!==now){ticks[now]?.removeAttribute('aria-current');ticks[at]?.setAttribute('aria-current','true');now=at}
+    gl.setClearColor(0,0);gl.setRenderTarget(A);gl.clear();gl.render(scene,cam);gl.shadowMap.autoUpdate=false;swap(true);gl.setRenderTarget(B);gl.clear();gl.render(scene,cam);swap(false);gl.shadowMap.autoUpdate=true;
+    gl.setRenderTarget(C2);gl.render(drawing,one);if(shots.length)gl.render(front,ortho);gl.setRenderTarget(null);gl.render(post,one);
+    // a slow device gets fewer pixels rather than fewer frames
+    if(!still&&time>3){slow+=gone;if(++count===50){if(slow/50>.021&&ratio>.8){ratio=Math.max(.8,ratio*.82);resized=true}slow=count=0}}
     if(!still)go();
   };
   const go=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)};
-  addEventListener('resize',()=>{size();go()});document.addEventListener('visibilitychange',go);if(still)addEventListener('scroll',go,{passive:true});
-  size();go();
+  addEventListener('resize',()=>{size();go()});new ResizeObserver(measure).observe(document.body);document.addEventListener('visibilitychange',()=>{last=performance.now()/1000;oldY=scrollY;go()});
+  if(still)for(const n of ['scroll','pointermove','pointerdown','pointerup'])addEventListener(n,go,{passive:true});
+  size();root.classList.add('alive');go();
 }
-const rnd1=Float32Array.from({length:N},(_,i)=>rnd(i*1.7)),rnd2=Float32Array.from({length:N},(_,i)=>rnd(i*2.3+9)),rnd3=Float32Array.from({length:N},(_,i)=>rnd(i*3.1+5));
