@@ -64,6 +64,12 @@ test("the Chrome extension", { skip: !chromium && !process.env.CI && "Playwright
     await panel.locator("#key").fill("test-key");
     await panel.getByRole("button", { name: "Add account" }).click();
     await panel.locator("#modellist button").filter({ hasText: "stand-in" }).click();
+    await panel.getByRole("button", { name: "Effort: Usual" }).click();
+    if (process.env.LUNO_SHOTS) {
+      await panel.screenshot({ path: path.join(process.env.LUNO_SHOTS, "aide-effort.png") });
+    }
+    await panel.locator("#effortlist button").filter({ hasText: "High" }).click();
+    await panel.getByRole("button", { name: "Effort: High" }).waitFor();
     await panel.locator("#folder").click();
     await panel.getByRole("button", { name: "Yes, work here" }).click();
     await panel.getByText("Working in /work.").waitFor();
@@ -89,11 +95,13 @@ test("the Chrome extension", { skip: !chromium && !process.env.CI && "Playwright
     assert.match(results.at(-1), /\/work\/notes\/tea\.md/);
     assert.ok(!JSON.stringify(model.seen).includes("hunter2"));
     assert.ok(!model.seen[0].body.tools.some(tool => tool.function.name == "Bash"));
+    assert.equal(model.seen.at(-1).body.reasoning_effort, "high");
     assert.deepEqual(wrong, []);
     // it is all there again after a restart of the panel
     await panel.reload();
     await panel.locator("#model").getByText("stand-in, My own server").waitFor();
     assert.equal(await panel.locator("#folder").textContent(), "work");
+    assert.equal(await panel.locator("#effort").textContent(), "Effort: High");
   } finally {
     await context.close();
     model.close();

@@ -175,6 +175,7 @@ const FORMATS = {
       show();
       return {
         model: model.id, messages: out, stream: true, stream_options: { include_usage: true }, max_tokens: model.writes,
+        ...(model.think && { reasoning_effort: model.think }),
         ...(tools.length && { tools: tools.map(t => ({ type: "function", function: t })), tool_choice: "auto" }),
       };
     },
@@ -217,6 +218,7 @@ const FORMATS = {
       }
       return {
         model: model.id, instructions: rules, input, stream: true, store: false, max_output_tokens: model.writes, include: ["reasoning.encrypted_content"],
+        ...(model.think && { reasoning: { effort: model.think } }),
         ...(tools.length && { tools: tools.map(t => ({ type: "function", ...t, strict: false })), tool_choice: "auto" }),
       };
     },
@@ -265,6 +267,7 @@ const FORMATS = {
       Object.assign(out.at(-1)?.content.at(-1) ?? {}, keep);
       return {
         model: model.id, max_tokens: model.writes, stream: true, messages: out, system: [{ type: "text", text: rules, ...keep }],
+        ...(model.think && (model.think == "none" ? { thinking: { type: "disabled" } } : { output_config: { effort: model.think } })),
         ...(tools.length && { tools: tools.map(t => ({ name: t.name, description: t.description, input_schema: t.parameters })) }),
       };
     },
@@ -312,7 +315,7 @@ const FORMATS = {
         }
       }
       return {
-        contents, systemInstruction: { parts: [{ text: rules }] }, generationConfig: { maxOutputTokens: model.writes },
+        contents, systemInstruction: { parts: [{ text: rules }] }, generationConfig: { maxOutputTokens: model.writes, ...(model.think && { thinkingConfig: { thinkingLevel: model.think } }) },
         ...(tools.length && { tools: [{ functionDeclarations: tools.map(t => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }] }),
       };
     },
@@ -406,9 +409,9 @@ Object.assign(FORMATS, {
   },
 });
 
-/** What the provider itself lists, for one that runs on this computer or that the person added. */
-export async function models({ base, key, signal, who }) {
-  const { data = [] } = await (await open(`${base}/models`, { who, key, signal })).json();
+/** The models that the provider itself lists. */
+export async function models({ base, key, format, signal, who }) {
+  const { data = [] } = await (await open(`${base}/models`, { who, key, format, signal })).json();
   return data.map(model => model.id).filter(id => typeof id == "string").sort();
 }
 

@@ -49,6 +49,12 @@
     <div id="modellist"></div>
   </section>
 
+  <section id="efforts" aria-label="Effort" hidden>
+    <h2>Effort</h2>
+    <p class="note">More thinking can give better answers. It takes longer and can cost more.</p>
+    <div id="effortlist"></div>
+  </section>
+
   <footer id="foot">
     <ol id="todo" aria-label="What it is doing" hidden></ol>
     <div id="ask" hidden></div>
@@ -60,7 +66,10 @@
         <button type="button" id="folder"></button>
         <button type="submit" id="send">Send</button>
       </div>
-      <button type="button" id="model"></button>
+      <div class="row">
+        <button type="button" id="model"></button>
+        <button type="button" id="effort" title="How hard the model thinks before it answers"></button>
+      </div>
     </form>
     <p id="status" role="status"></p>
   </footer>

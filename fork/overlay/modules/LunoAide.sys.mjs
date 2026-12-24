@@ -142,7 +142,7 @@ let loading = null;
 export const LunoAide = {
   settings: null,
 
-  /** { accounts, choice, allowed, notes, trusted, folder }, one for all panels and terminals. */
+  /** { accounts, choice, effort, allowed, notes, trusted, folder }, one for all panels and terminals. */
   load() {
     loading ??= (async () => {
       let kept = {};

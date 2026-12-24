@@ -76,6 +76,7 @@ export class Agent {
     // Helpers share what the person allowed in this chat, and what elements are called.
     this.rules = parent?.rules ?? new Set();
     this.names = parent?.names ?? new Map(); // "tab element" -> its name
+    this.patience = 20_000; // ms of silence before it says so
   }
 
   get running() {
@@ -265,10 +266,15 @@ export class Agent {
     const { link, model } = this.#model();
     this.say({ type: "answer" });
     const tools = Object.entries(this.tools).map(([name, tool]) => ({ name, description: tool.about, parameters: { type: "object", properties: tool.in ?? {}, required: tool.need ?? [] } }));
+    const since = Date.now();
+    const quiet = setInterval(() => this.say({ type: "status", text: `${link.who} has not answered for ${Math.round((Date.now() - since) / 1000)} s. You can wait, or stop and choose another model.` }), this.patience);
     try {
       const got = await answer({
         link, model, tools, signal, rules: this.told, messages: this.messages,
-        heard: part => this.say({ type: "heard", ...part }),
+        heard: part => {
+          clearInterval(quiet);
+          this.say({ type: "heard", ...part });
+        },
         retry: seconds => this.say({ type: "status", text: `${link.who} is busy. Trying again in ${seconds} s.` }),
       });
       this.used = got.used || Math.round(JSON.stringify(this.messages.map(m => ({ ...m, pictures: undefined, raw: undefined }))).length / 3.5) + 5000;
@@ -280,6 +286,8 @@ export class Agent {
         return this.think(signal, false);
       }
       throw e;
+    } finally {
+      clearInterval(quiet);
     }
   }
 

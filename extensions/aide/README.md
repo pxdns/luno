@@ -33,6 +33,9 @@ Settings, Accounts: choose a provider and paste its key. You can add the same pr
 "NVIDIA, another account" until you name it, and has a section of its own in the list of models. "My own server" takes any address
 that speaks OpenAI's chat format, such as Ollama's `http://127.0.0.1:11434/v1`.
 
+**Effort** sets how hard the model thinks before it answers, from Off to Max: press it under the message box, or type `/effort`.
+Only the levels that a model has are shown, and some have none. Models that the provider no longer lists say "may be gone".
+
 GitHub Copilot takes a personal token of yours; whether GitHub accepts it depends on your plan. The ways to sign in to Azure,
 Bedrock, Cloudflare, GitLab, SAP, Vertex and watsonx are tested for what is sent, not with real accounts.
 

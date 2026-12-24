@@ -7,9 +7,20 @@
 import { models as listed } from "./api.mjs";
 import { readFile } from "./signin.mjs";
 
-const { providers } = await (await fetch(new URL("providers.json", import.meta.url))).json();
+const { providers, efforts } = await (await fetch(new URL("providers.json", import.meta.url))).json();
 export const PROVIDERS = providers;
 export const provider = id => providers.find(p => p.id == id);
+/** How hard a model can be told to think, from least to most. */
+export const EFFORTS = {
+  none: ["Off", "answers at once"],
+  minimal: ["Minimal", "hardly thinks"],
+  low: ["Low", "quick, for small things"],
+  medium: ["Medium", "in between"],
+  high: ["High", "careful"],
+  xhigh: ["Extra high", "for hard work, slower"],
+  max: ["Max", "all it can, slowest"],
+};
+export const levels = model => (typeof model?.effort == "number" ? efforts[model.effort].split(" ") : model?.effort ?? []);
 const MORE = ["another account", "a third account", "a fourth account", "a fifth account", "one more account"];
 
 /** "NVIDIA", then "NVIDIA, another account", and so on, until the person gives it a name of their own. */
@@ -71,20 +82,46 @@ export function account({ id, own, key, base, asks = {} }, accounts) {
   return { at: crypto.randomUUID(), provider: known?.id ?? "own", name: nameFor(id, accounts, own), base: address, key, ...(Object.keys(values).length && { values }) };
 }
 
-const unknown = id => ({ id, name: id, reads: 128000, writes: 4096, sees: 1 });
-const live = new Map(); // for servers that list their own models
+const unknown = id => ({ id, name: id, reads: 128000, writes: 4096, sees: 1, effort: ["none", "low", "medium", "high"] });
+const live = new Map(); // what a provider itself said it has
 
+/**
+ * Asks a provider for its own list. A server of the person's own has only that one. For the others,
+ * models that are not on it go to the end and get gone: some have been retired since our list was
+ * made, but a few providers leave out models that do work, so none is hidden.
+ */
 export async function look(one) {
   if (one.provider == "own" || local(one.base)) {
     live.set(one.at, (await listed({ who: one.name, base: one.base, key: one.key, signal: AbortSignal.timeout(8000) })).map(unknown));
+    return;
+  }
+  const { format, sign, models } = provider(one.provider) ?? {};
+  if (sign || !models || (format && !/^(responses|messages)$/.test(format))) {
+    return;
+  }
+  const has = new Set(await listed({ who: one.name, base: one.base, key: one.key, format, signal: AbortSignal.timeout(4000) }).catch(() => []));
+  const is = model => has.has(model.as ?? model.id);
+  if (models.some(is)) {
+    live.set(one.at, [...models.filter(is), ...models.filter(model => !is(model)).map(model => ({ ...model, gone: 1 }))]);
   }
 }
 
 /** Each account with all of its models: one section each, even when two are with the same provider. */
 export const sections = accounts => accounts.map(one => ({ account: one, models: live.get(one.at) ?? provider(one.provider)?.models ?? [] }));
 
+/** What the person chose, if this model has it, or else the nearest one that it has. Null is the model's own way. */
+function effortOf(model, wanted) {
+  const all = Object.keys(EFFORTS);
+  const far = level => Math.abs(all.indexOf(level) - all.indexOf(wanted));
+  const can = levels(model);
+  if (!all.includes(wanted) || !can.length) {
+    return null;
+  }
+  return can.includes(wanted) ? wanted : can.filter(level => level != "none").sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+
 /** What a choice ({ account, model }) means now, or null when there is nothing to ask. */
-export function chosen({ accounts = [], choice }) {
+export function chosen({ accounts = [], choice, effort }) {
   const one = accounts.find(a => a.at == choice?.account) ?? accounts[0];
   if (!one) {
     return null;
@@ -96,5 +133,5 @@ export function chosen({ accounts = [], choice }) {
     return null;
   }
   const { format, sign } = provider(one.provider) ?? {};
-  return { account: one, model: model.base ? { ...model, base: put(model.base, one.values) } : model, link: { who: one.name, base: one.base, key: one.key, values: one.values, format, sign } };
+  return { account: one, model: { ...model, ...(model.base && { base: put(model.base, one.values) }), think: effortOf(model, effort) }, link: { who: one.name, base: one.base, key: one.key, values: one.values, format, sign } };
 }

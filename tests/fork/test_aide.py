@@ -225,6 +225,13 @@ class Aide(Base):
         self.sees("› stand-in-large")
         self.keys("\r")
         self.sees("Now with stand-in-large, Mine.")
+        self.keys("/effort\r")
+        self.sees("How hard stand-in-large thinks")
+        self.shot("aide-terminal-effort")
+        self.keys("\x1b[B\x1b[B\r")
+        self.sees("effort low")
+        self.keys("/effort high\r")
+        self.sees("effort high")
         self.keys("/exit\r")
         self.assertTrue(self.until("return !gBrowser.selectedBrowser.contentWindow.aide || gBrowser.selectedBrowser.contentWindow.aide.closed"))
         self.keys("echo back-$((40+2))\r")  # the shell is still there
