@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pxdns portfolio</title>
+<meta name="claude:search" content="Personal portfolio website of pxdns, a developer. One 3D scene of about 2,400 cubes behind the page: scrolling rebuilds them from the handle into an object for each project (luno, mova, horizon-mods-lib, Terrain), with screenshots, links and smaller projects.">
+<meta name="description" content="pxdns makes browsers, desktop apps and Minecraft mods, all with public source.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Crect width='8' height='12' fill='%23ffdf3d'/%3E%3Cpath d='M1 1h5v1h1v4H6v1H3v4H1zM3 3v2h2V3z' fill='%231763d6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400..800&display=swap">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;background:#ffdf3d}
+body{margin:0;color:#16130a;font:17px/1.55 "Rethink Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+h1,h2,h3{line-height:1.02;letter-spacing:-.035em;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,60px)}h2{font-size:clamp(44px,7vw,104px)}
+a{color:inherit;text-underline-offset:.2em}
+img{display:block;width:100%;height:auto}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#stage{position:fixed;inset:0;z-index:-1;width:100%;height:100lvh;display:block}
+.in{width:min(1360px,100% - max(32px,7vw));margin-inline:auto}
+
+header{position:absolute;inset:0 0 auto}
+header .in{display:flex;justify-content:space-between;padding-block:14px;font-weight:600}
+nav{display:flex;gap:22px}
+header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+header a:hover{text-decoration:underline}
+
+section{color:var(--c)}
+.flat section{background:var(--b)} /* when the 3D scene cannot run */
+.hero{min-height:100svh;display:grid;align-items:end}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px 48px;align-items:end;padding-block:0 clamp(28px,6vh,64px)}
+.hero p{max-width:26em}
+
+.talk{min-height:100svh;display:grid;align-items:center}
+.talk .in>div{width:min(100%,30em);max-width:46%}
+.talk h2{margin-left:-.04em}
+.talk p{margin-top:20px;font-size:clamp(17px,1.35vw,20px)}
+.talk ul{display:flex;flex-wrap:wrap;gap:14px 34px;margin-top:26px}
+.talk li b{display:block;font-size:clamp(34px,3.4vw,50px);line-height:1;letter-spacing:-.03em}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.go a{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border:2px solid var(--c);font-weight:700;text-decoration:none}
+.go a:first-child{background:var(--c);color:var(--b)}
+.go a:hover{text-decoration:underline}
+
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.6vw,24px)}
+.shots img{box-shadow:0 50px 90px -40px #000a}
+.shots img:first-child{grid-column:1/-1}
+.shots img+img{aspect-ratio:16/10;object-fit:cover;object-position:0 0}
+.gap{height:110svh}
+.flat .gap{height:0}.flat .shots{padding-bottom:12svh}
+
+.more{min-height:150svh;padding-bottom:62svh}
+.more h2{font-size:clamp(40px,5vw,72px)}
+.more ul{margin-top:32px;border-bottom:1px solid #fff5}
+.more li{border-top:1px solid #fff5}
+.more li a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 110px;gap:4px 32px;align-items:baseline;padding-block:20px;text-decoration:none}
+.more li a:hover{color:#ffdf3d}
+.more h3{font-size:28px}
+.end{margin-top:clamp(56px,9vh,110px);display:grid;gap:10px;justify-items:start}
+
+@media(max-width:760px),(max-aspect-ratio:1){
+ .hero .in{grid-template-columns:minmax(0,1fr)}
+ .talk{align-items:end}.talk .in>div{max-width:none;padding-bottom:7svh}
+ .talk p{margin-top:12px}.talk ul,.go{margin-top:18px}
+ .shots img:first-child{margin-top:24px}
+ .more li a{grid-template-columns:minmax(0,1fr) auto}.more li p{grid-column:1/-1;grid-row:2}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<header><div class="in"><a href="#top">pxdns</a><nav aria-label="Main"><a href="#work">Work</a><a href="#more">More</a><a href="https://github.com/pxdns">GitHub</a></nav></div></header>
+<main id="top">
+<section class="hero" style="--b:#ffdf3d;--c:#16130a"><div class="in">
+  <h1>I make browsers, desktop apps and Minecraft mods.</h1>
+  <p>I’m pxdns. The source for everything here is public. Scroll, and the letters turn into the work.</p>
+</div></section>
+<div class="gap" id="work"></div>
+
+<section style="--b:#5cacf6;--c:#081b3d">
+  <div class="talk"><div class="in"><div>
+    <h2>luno</h2>
+    <p>The calm browser, for Mac, Windows and Linux. Built on Zen Browser and Firefox. Tabs live in Spaces, uBlock Origin is on from the start, and every new tab opens on the sky.</p>
+    <div class="go"><a href="https://thebrowserluno.vercel.app">Visit luno</a><a href="https://github.com/pxdns/luno">Source</a></div>
+  </div></div></div>
+  <div class="in shots">
+    <img loading="lazy" src="img/luno.webp" width="1800" height="1125" alt="A new tab in luno: a sleeping pangolin curled like a moon, floating in a bright cloudy sky above the time">
+    <img loading="lazy" src="img/luno-spaces.webp" width="1100" height="688" alt="The Travel Space in sunset orange, open on a page about a red cabin by a lake">
+    <img loading="lazy" src="img/luno-mac.webp" width="1100" height="619" alt="luno on a Mac desktop, with music showing on both sides of the notch">
+  </div>
+</section>
+<div class="gap"></div>
+
+<section style="--b:#d3caff;--c:#1d1546">
+  <div class="talk"><div class="in"><div>
+    <h2>mova</h2>
+    <p>A workspace organised around projects. Open one and its tasks, notes, files, deadlines and code are together. The Today screen answers one question: what am I doing today? Made with Tauri, React and TypeScript.</p>
+    <div class="go"><a href="https://movadesktop.vercel.app">Visit mova</a><a href="https://github.com/movainc/movadesktop">Source</a></div>
+  </div></div></div>
+  <div class="in shots"><img loading="lazy" src="img/mova.webp" width="1440" height="900" alt="mova's Today screen: a schedule, a task list and what is due soon"></div>
+</section>
+<div class="gap"></div>
+
+<section style="--b:#1d0f3d;--c:#f3eeff">
+  <div class="talk"><div class="in"><div>
+    <h2>horizon mods</h2>
+    <p>Popular Fabric mods, ported to Rust for Horizon, a Rust rewrite of Minecraft: Java. Each one is a small project with its own tests and release.</p>
+    <ul><li><b>53</b>mods shipped</li><li><b>304</b>unit tests</li></ul>
+    <div class="go"><a href="https://horizon-mods-lib.vercel.app">See the mods</a><a href="https://github.com/pxdns/horizon-mods-lib">Source</a></div>
+  </div></div></div>
+  <div class="in shots"><img loading="lazy" src="img/horizon.webp" width="1800" height="1125" alt="The horizon-mods-lib website, headed “Your favourite mods, rewritten in Rust.”"></div>
+</section>
+<div class="gap"></div>
+
+<section style="--b:#fff1cf;--c:#17171c">
+  <div class="talk"><div class="in"><div>
+    <h2>Terrain</h2>
+    <p>A local-first place to run AI agents, MCP servers and GitHub workflows with your own model keys. It asks before an agent does anything that matters, and keeps your data on your device unless you choose to sync. Still before version 1.0.</p>
+    <div class="go"><a href="https://theaiterrain.vercel.app">Visit Terrain</a><a href="https://github.com/terrainofficial/terrain">Source</a></div>
+  </div></div></div>
+  <div class="in shots"><img loading="lazy" src="img/terrain.webp" width="1800" height="1125" alt="Terrain's website: “Control your agents. Own your workflow.” over a blue sky"></div>
+</section>
+<div class="gap"></div>
+
+<section class="more" id="more" style="--b:#16130a;--c:#fff"><div class="in">
+  <h2>Smaller things</h2>
+  <ul>
+    <li><a href="https://github.com/pxdns/sealpad"><h3>Sealpad</h3><p>A VS Code fork with encrypted chat and file sharing inside the editor.</p><span>TypeScript</span></a></li>
+    <li><a href="https://github.com/Iridium-Group/iridium-proxy"><h3>Klyro</h3><p>An experimental web proxy for Iridium Group, an open-source collective.</p><span>Node</span></a></li>
+    <li><a href="https://github.com/eaglercraft-clients/wyvern"><h3>Wyvern</h3><p>A ViaBackwards fork that helps Eaglercraft clients join newer Minecraft servers.</p><span>Java</span></a></li>
+    <li><a href="https://github.com/pxdns/apprunner"><h3>AppRunner</h3><p>Now Playing in a Mac’s notch, plus a real terminal from the menu bar.</p><span>Swift</span></a></li>
+    <li><a href="https://github.com/pxdns/modelforge"><h3>ModelForge</h3><p>A small launcher for Minecraft installs, each with its own saves and mods.</p><span>Electron</span></a></li>
+  </ul>
+  <div class="end"><h2>Say hello</h2><p>Open an issue on any project to reach me.</p><div class="go"><a href="https://github.com/pxdns">github.com/pxdns</a></div></div>
+</div></section>
+</main>
+<script type="module">
+// Without WebGL the page still works: each section gets its own flat colour.
+import('./scene.js').then(m=>m.start(document.getElementById('stage'),[...document.querySelectorAll('.gap')]))
+  .catch(e=>{console.warn(e);document.getElementById('stage').remove();document.documentElement.classList.add('flat')});
+</script>
+</body>
+</html>
