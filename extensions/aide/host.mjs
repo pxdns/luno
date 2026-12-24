@@ -7,6 +7,8 @@
  * commands. luno has a host.mjs of its own (fork/overlay/aide/host.mjs).
  */
 
+import { MOST } from "./chats.mjs";
+
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const str = description => ({ type: "string", description });
 const TAB = { tab: { type: "integer", description: "The tab's number from browser_list_tabs." } };
@@ -150,16 +152,36 @@ async function picture(id) {
 
 // ---- the folder ----
 
-const keep = (mode, use) => new Promise((done, stop) => {
-  const open = indexedDB.open("aide", 1);
-  open.onupgradeneeded = () => open.result.createObjectStore("folders");
+const keep = (mode, use, name = "folders") => new Promise((done, stop) => {
+  const open = indexedDB.open("aide", 2);
+  open.onupgradeneeded = () => {
+    for (const store of ["folders", "chats", "lists"]) { // lists holds what the list of chats shows
+      open.result.objectStoreNames.contains(store) || open.result.createObjectStore(store);
+    }
+  };
   open.onerror = () => stop(open.error);
   open.onsuccess = () => {
-    const asked = use(open.result.transaction("folders", mode).objectStore("folders"));
+    const asked = use(open.result.transaction(name, mode).objectStore(name));
     asked.onsuccess = () => done(asked.result);
     asked.onerror = () => stop(asked.error);
   };
 });
+
+const chats = {
+  list: async () => (await keep("readonly", store => store.getAll(), "lists")).sort((a, b) => b.time - a.time),
+  read: id => keep("readonly", store => store.get(id), "chats"),
+  async write(about, chat) {
+    await keep("readwrite", store => store.put(chat, about.id), "chats");
+    await keep("readwrite", store => store.put(about, about.id), "lists");
+    for (const { id } of (await chats.list()).slice(MOST)) {
+      await chats.remove(id);
+    }
+  },
+  async remove(id) {
+    await keep("readwrite", store => store.delete(id), "chats");
+    await keep("readwrite", store => store.delete(id), "lists");
+  },
+};
 
 /** The folder looks as if it were at /its-name. Nothing outside it can be reached. */
 function diskOf(root, handle) {
@@ -255,6 +277,7 @@ export async function host() {
     },
     disk: null,
     shell: null,
+    chats,
     async pick() {
       let handle;
       try {
@@ -289,6 +312,7 @@ export async function host() {
       host.disk = null;
     },
     open: url => /^https?:/.test(url) && chrome.tabs.create({ url }),
+    logo: "icons/128.png",
     kept: "Keys stay in this Chrome profile, on this computer. Chrome does not lock them, so anyone who can use this profile could find them.",
   };
   return host;

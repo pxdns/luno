@@ -6,9 +6,11 @@
 
 import { chosen, EFFORTS, levels } from "./accounts.mjs";
 import { MODES } from "./agent.mjs";
+import { split } from "./programs.mjs";
 
 export const COMMANDS = {
   new: "Start a new chat",
+  resume: "Go on with an old chat",
   model: "Choose a model",
   effort: "How hard the model thinks before it answers",
   accounts: "Add or change accounts and keys",
@@ -17,12 +19,14 @@ export const COMMANDS = {
   mode: "Change what Aide may do without asking",
   compact: "Sum up the chat to make room",
   context: "How full the model's memory is",
+  mcp: "MCP servers: see them, start them again, add NAME ADDRESS or COMMAND, remove NAME",
+  hooks: "Your own commands that run by themselves",
   skills: "The skills, commands and helpers it found",
   memory: "What it keeps in mind for every chat",
   init: "Write a CLAUDE.md that explains this folder to agents",
   help: "What can be typed here",
 };
-const SAME = { clear: "new", login: "accounts", connect: "accounts", models: "model", "?": "help" };
+const SAME = { chats: "resume", continue: "resume", clear: "new", login: "accounts", connect: "accounts", models: "model", "?": "help" };
 const INIT = "Look through this folder: its README, settings, build files and main code. Then write CLAUDE.md in it, or improve the one that is there, for agents that work here later. Put in: how to build, run and test, with the exact commands, one single test too; how the parts fit together, where that takes more than one file to see; and rules of this project that are not obvious. Only what you found in the files. Keep it under 60 lines.";
 
 export const effortName = model => EFFORTS[model?.think]?.[0] ?? "Usual";
@@ -31,6 +35,50 @@ export const effortsOf = model => [undefined, ...levels(model)].map(level => ({ 
 export async function think(host, level) {
   host.settings.effort = level ?? null;
   await host.save();
+}
+
+/** The servers as a list: { name, state, about, mine, bad }. */
+export function serversOf(agent) {
+  const live = [...agent.servers.values()];
+  return (agent.known ?? []).map(is => {
+    const server = live.find(one => one.name == is.name);
+    const n = server?.tools.length;
+    return {
+      name: is.name, mine: is.mine, bad: server?.state == "off",
+      state: is.refused ? "not allowed" : !server ? "starts with your next message" : server.state == "on" ? `${n} tool${n == 1 ? "" : "s"}` : server.state == "off" ? "off" : "starting",
+      about: server?.problem || (is.mine ? is.url ?? [is.command, ...is.args].join(" ") : `From ${is.from}`),
+    };
+  });
+}
+
+export async function addServer(host, { name, line, key = "" }) {
+  name = String(name ?? "").trim();
+  line = String(line ?? "").trim();
+  if (!/^[\w-]{1,40}$/.test(name)) {
+    throw new Error("Give it a short name of letters, digits, - and _.");
+  }
+  if (/^https?:/i.test(line) ? !URL.canParse(line) : !split(line).length) {
+    throw new Error("Its address or command is missing.");
+  }
+  host.settings.servers = [...(host.settings.servers ?? []).filter(one => one.name != name), { name, line, key: key.trim() }];
+  await host.save();
+}
+
+export async function removeServer(host, name) {
+  const before = host.settings.servers ?? [];
+  host.settings.servers = before.filter(one => one.name != name);
+  if (before.length == host.settings.servers.length) {
+    throw new Error("You have not added a server of that name. One from a file is taken out there.");
+  }
+  await host.save();
+}
+
+function hooksOf(agent) {
+  if (!agent.host.start) {
+    return "Hooks are commands, and Chrome does not let extensions run any. They work in luno.";
+  }
+  const { otherHooks } = agent.found;
+  return [agent.hooks.map(({ event, matcher, command }) => `- **${event}**${matcher ? ` (${matcher})` : ""}: \`${command}\``).join("\n") || "None in use. They are set up in `.claude/settings.json`, in your folder or your home folder.", otherHooks ? `${otherHooks} of a kind that Aide does not know ${otherHooks == 1 ? "was" : "were"} left out.` : ""].filter(Boolean).join("\n\n");
 }
 
 /** Everything that can follow the /, for suggestions: [name, about]. */
@@ -42,7 +90,7 @@ export function known(agent) {
 const title = map => [...map.values()].map(({ name, about }) => `- **${name}**${about ? `: ${about.slice(0, 160)}` : ""}`).join("\n");
 
 /**
- * Does what the person typed. ui has: show(markdown), models(), efforts(), accounts(), folder(), fresh(), mode().
+ * Does what the person typed. ui has: show(markdown), models(), efforts(), accounts(), folder(), fresh(), mode(), chats().
  * Gives the words for the agent, or null when there are none.
  */
 export async function typed(words, agent, ui) {
@@ -92,6 +140,34 @@ export async function typed(words, agent, ui) {
       ui.mode();
       return null;
     }
+    case "resume":
+      if (host.chats) {
+        await ui.chats();
+      }
+      return null;
+    case "mcp": {
+      const [what, called, ...line] = rest.trim().split(/\s+/);
+      if (what == "add" || what == "remove") {
+        what == "add" ? await addServer(host, { name: called, line: line.join(" ") }) : await removeServer(host, called);
+      }
+      if (agent.running) {
+        ui.show("It is working. This counts from the next message.");
+        return null;
+      }
+      await agent.setup();
+      await agent.join(undefined, true);
+      ui.show(serversOf(agent).map(({ name, state, about }) => `- **${name}**: ${state}${about ? `. ${about}` : ""}`).join("\n") || "None yet. Add one with `/mcp add NAME ADDRESS`, `/mcp add NAME COMMAND`, or a `.mcp.json` in your folder.");
+      return null;
+    }
+    case "hooks":
+      if (agent.running) {
+        ui.show("It is working. Stop it first.");
+        return null;
+      }
+      await agent.setup();
+      await agent.join(undefined, true);
+      ui.show(hooksOf(agent));
+      return null;
     case "compact":
       if (agent.running || agent.messages.length < 3) {
         ui.show(agent.running ? "It is working. Stop it first." : "There is not enough in this chat to sum up.");

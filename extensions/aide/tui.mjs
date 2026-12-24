@@ -10,6 +10,7 @@
 
 import { account, asked, chosen, look, PROVIDERS, provider, sections } from "./accounts.mjs";
 import { Agent, MODES } from "./agent.mjs";
+import { shown, when } from "./chats.mjs";
 import { effortName, effortsOf, think, known, typed } from "./commands.mjs";
 
 const E = "\x1b[";
@@ -221,7 +222,7 @@ export class Tui {
   close() {
     this.closed = true;
     clearInterval(this.clock);
-    this.agent.clear();
+    this.agent.end();
     this.erase();
     this.out(`${E}?25h${E}0m`);
     this.end();
@@ -555,6 +556,38 @@ export class Tui {
     }
   }
 
+  async chats() {
+    const { chats, settings } = this.host;
+    const all = (await chats.list()).filter(one => one.id != this.agent.id);
+    if (!all.length) {
+      this.print([dim(settings.forget ? "Chats are not kept. You can change that in the panel's Settings, under Privacy." : "There are no old chats yet."), ""]);
+      return;
+    }
+    const id = await this.choose({ head: [bold("Go on with which chat?")], find: true, items: all.map(one => ({ label: plain(one.title), about: [when(one.time), one.folder && plain(one.folder)].filter(Boolean).join(", "), value: one.id })) });
+    if (!id) {
+      return;
+    }
+    const old = await chats.read(id);
+    if (old.folder && settings.trusted?.includes(old.folder) && old.folder != this.host.disk?.root) {
+      await this.host.work(old.folder).catch(() => this.print([dim(`The folder of that chat, ${plain(old.folder)}, cannot be opened now.`), ""]));
+    }
+    this.agent.open(old);
+    await this.agent.refresh();
+    this.print(shown(this.agent).flatMap(is => {
+      if (is.note) {
+        return [dim(is.note), ""];
+      }
+      if (is.title) {
+        return this.step({ title: is.title, state: is.ok ? "yes" : "no", text: "", args: {} });
+      }
+      return is.who == "you" ? this.mine(is.text) : [...markdown(is.text, this.width - 2).map(line => `  ${line}`), ""];
+    }));
+  }
+
+  mine(text) {
+    return [...wrap(plain(text), this.width - 2).map((line, i) => `${i ? "  " : blue("› ")}${bold(line)}`), ""];
+  }
+
   async efforts() {
     const { model } = chosen(this.host.settings);
     const all = effortsOf(model);
@@ -647,12 +680,12 @@ export class Tui {
   async send(text) {
     this.said.push(text);
     this.past = this.said.length;
-    this.print([...wrap(plain(text), this.width - 2).map((line, i) => `${i ? "  " : blue("› ")}${bold(line)}`), ""]);
+    this.print(this.mine(text));
     if (/^\/?(exit|quit)$/.test(text.trim())) {
       this.close();
       return;
     }
-    if (this.agent.running && /^\/(folder|new|clear)\b/.test(text)) {
+    if (this.agent.running && /^\/(folder|new|clear|resume|chats|continue)\b/.test(text)) {
       this.print([dim("It is working. Press Esc to stop it first."), ""]);
       return;
     }
@@ -663,6 +696,7 @@ export class Tui {
         efforts: () => this.efforts(),
         accounts: () => this.accounts(),
         folder: path => this.folder(path),
+        chats: () => this.chats(),
         mode: () => this.draw(),
         fresh: () => {
           this.out(`${E}2J${E}3J${E}H`);
@@ -671,7 +705,7 @@ export class Tui {
         },
       });
       if (more) {
-        await this.agent.send(more);
+        await this.agent.send(more, [], text);
       }
     } catch (e) {
       this.print([red(plain(e.message)), ""]);

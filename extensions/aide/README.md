@@ -19,9 +19,27 @@ code and is not made or endorsed by their makers. The list of providers comes fr
 | Run commands | yes | no, Chrome does not let extensions do that |
 | Skills, commands and `CLAUDE.md` in the folder | yes | yes |
 | Those in your home folder, and of installed plugins | yes | no |
+| MCP servers | programs and web addresses | web addresses |
+| Hooks | yes | no, they are commands |
+| Going on with old chats | yes | yes |
 | Helpers, plans, to-do list, summing up long chats | yes | yes |
 
-Not there yet: MCP servers, hooks, and going on with a chat after the window has closed.
+## MCP servers, hooks and old chats
+
+**MCP servers** give Aide more tools. It finds them in `.mcp.json` in your folder, `~/.claude.json`, `opencode.json` and installed
+plugins, or you add one in Settings or with `/mcp add NAME ADDRESS-OR-COMMAND`. You are asked before one that Aide found is
+started, and again when its setup changes. Only their tools are used, not their prompts and resources. Servers that make you sign in
+through a web page, and the older SSE kind, do not work yet; one that takes a key does.
+
+**Hooks** are your own commands that run at set moments, from `.claude/settings.json` in your folder or home folder and from plugins.
+You see them and say yes before any runs. Known are `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `Notification`, `Stop`, `SubagentStop`, `PreCompact` and `SessionEnd`, of the type `command`. They get the same
+JSON and give the same answers as in Claude Code, but `transcript_path` is empty. On Windows they run in PowerShell.
+
+**Old chats** are behind the clock, or `/resume`. The last 200 are kept, as plain files on your computer; pictures are left out.
+Settings, Privacy turns that off and deletes them.
+
+**Appearance** in Settings has light, dark and black, six themes, fonts, spacing and text size.
 
 It asks before it changes, runs or clicks something. Shift+Tab changes that: **Ask first**, **Accept edits**, or **Plan only**.
 Buying, sending, deleting and the like are asked about each time. It never reads or fills in passwords. Pages and files
