@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Packs Aide for Chrome.
+
+usage: scripts/pack-aide [OUT]    writes OUT (aide-for-chrome.zip), with the licence in it
+"""
+import json
+import os
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AIDE = os.path.join(ROOT, "extensions", "aide")
+NOT = {"make-providers.mjs", "tui.mjs", "README.md"}  # not used in Chrome
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "aide-for-chrome.zip"
+    with open(os.path.join(AIDE, "manifest.json")) as f:
+        version = json.load(f)["version"]
+    names = [os.path.relpath(os.path.join(folder, n), AIDE) for folder, _, files in os.walk(AIDE) for n in files if n not in NOT]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in sorted(names):
+            z.write(os.path.join(AIDE, name), name)
+        z.write(os.path.join(ROOT, "LICENSE"), "LICENSE")
+    print(f"{out}: Aide {version}, {len(names) + 1} files, {os.path.getsize(out) // 1024} KB")
+
+
+main()

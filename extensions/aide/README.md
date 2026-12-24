@@ -1,0 +1,48 @@
+# Aide
+
+An agent that works with your tabs and files, using a model you choose. One agent, three places:
+
+- **in luno**: the main menu, Aide (Ctrl+Alt+A, or Command+Option+A on a Mac)
+- **in luno's terminal**: `luno aide`, or "Aide in the Terminal" in the address bar's commands
+- **in Chrome**: this folder is the extension
+
+It was written from scratch for luno. It works in the way coding agents such as Claude Code and opencode do, and reads the same
+open file layouts (`CLAUDE.md`, `AGENTS.md`, `.claude/skills`, `.claude/commands`, `.claude/agents`), but holds none of their
+code and is not made or endorsed by their makers. The list of providers comes from [models.dev](https://models.dev) (MIT).
+
+## What it can do
+
+| | luno | Chrome |
+|---|---|---|
+| Read tabs, click, type, open and close them | yes | yes; some pages react only to a real mouse, which extensions do not have |
+| Read, make and change files in a folder | yes | yes, only in the folder you choose |
+| Run commands | yes | no, Chrome does not let extensions do that |
+| Skills, commands and `CLAUDE.md` in the folder | yes | yes |
+| Those in your home folder, and of installed plugins | yes | no |
+| Helpers, plans, to-do list, summing up long chats | yes | yes |
+
+Not there yet: MCP servers, hooks, and going on with a chat after the window has closed.
+
+It asks before it changes, runs or clicks something. Shift+Tab changes that: **Ask first**, **Accept edits**, or **Plan only**.
+Buying, sending, deleting and the like are asked about each time. It never reads or fills in passwords. Pages and files
+can hold text that tries to trick a model; Aide marks it as not from you, but no model is safe from that, so read what it asks.
+
+## Accounts
+
+Settings, Accounts: choose a provider and paste its key. You can add the same provider twice; the second is called
+"NVIDIA, another account" until you name it, and has a section of its own in the list of models. "My own server" takes any address
+that speaks OpenAI's chat format, such as Ollama's `http://127.0.0.1:11434/v1`.
+
+GitHub Copilot takes a personal token of yours; whether GitHub accepts it depends on your plan. The ways to sign in to Azure,
+Bedrock, Cloudflare, GitLab, SAP, Vertex and watsonx are tested for what is sent, not with real accounts.
+
+## Try it in Chrome
+
+Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick this folder. Then press Aide's icon.
+
+## Work on it
+
+    node --test tests/aide/*.test.mjs                  # the agent, and the extension in Chromium (needs Playwright)
+    scripts/test-fork test_aide                        # in the built luno
+    node extensions/aide/make-providers.mjs https://models.dev/api.json   # a newer list of providers
+    scripts/pack-aide                                  # aide-for-chrome.zip
