@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' chrome:; connect-src 'self' chrome: https: http://127.0.0.1:* http://localhost:*; img-src 'self' chrome: data:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width">
+  <title>Aide</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>Aide</h1>
+    <button type="button" id="fresh">New chat</button>
+    <button type="button" id="setup" aria-expanded="false">Settings</button>
+  </header>
+
+  <main id="chat" aria-live="polite" tabindex="-1"></main>
+
+  <section id="settings" aria-label="Settings" hidden>
+    <h2>Accounts</h2>
+    <ul id="accounts"></ul>
+    <form id="add">
+      <label>Provider <input id="provider" type="search" autocomplete="off" placeholder="Search OpenCode Zen, NVIDIA and more"></label>
+      <div id="providers" role="listbox" aria-label="Providers"></div>
+      <div id="details" hidden>
+        <div id="asks"></div>
+        <label id="keyline">Key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+        <label id="fileline" hidden>Key file, whole <textarea id="keyfile" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+        <label>Your name for it, if you like <input id="own" autocomplete="off" placeholder="such as school"></label>
+        <p id="page"></p>
+        <button type="submit">Add account</button>
+      </div>
+      <p id="problem" role="alert"></p>
+    </form>
+    <p id="kept"></p>
+    <h2>Sites where it need not ask</h2>
+    <ul id="allowed"></ul>
+    <h2>What it remembers</h2>
+    <ul id="notes"></ul>
+  </section>
+
+  <section id="models" aria-label="Models" hidden>
+    <input id="find" type="search" autocomplete="off" placeholder="Search models" aria-label="Search models">
+    <div id="modellist"></div>
+  </section>
+
+  <footer id="foot">
+    <ol id="todo" aria-label="What it is doing" hidden></ol>
+    <div id="ask" hidden></div>
+    <ul id="suggest" aria-label="Commands" hidden></ul>
+    <form id="write">
+      <textarea id="words" rows="1" aria-label="Message to Aide" placeholder="Ask, or type / for commands"></textarea>
+      <div class="row">
+        <button type="button" id="mode" title="Shift+Tab changes it"></button>
+        <button type="button" id="folder"></button>
+        <button type="submit" id="send">Send</button>
+      </div>
+      <button type="button" id="model"></button>
+    </form>
+    <p id="status" role="status"></p>
+  </footer>
+</body>
+</html>

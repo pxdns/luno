@@ -375,16 +375,17 @@ APP = {
         ('  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n',
          '  <menuitem data-l10n-id="tabs-toolbar-new-tab" command="cmd_newNavigatorTab" key="key_newNavigatorTab" image="chrome://browser/skin/zen-icons/plus.svg" />\n'
          '  <menuitem id="luno-new-terminal" label="New Terminal" command="cmd_lunoNewTerminal" key="key_lunoNewTerminal" image="chrome://browser/skin/zen-icons/console.svg" />\n'
+         '  <menuitem id="luno-open-aide" label="Aide" tooltiptext="An assistant that can use your tabs and files" command="cmd_lunoAide" key="key_lunoAide" image="chrome://browser/skin/zen-icons/sparkles.svg" />\n'
          '  <menuitem label="Lull" tooltiptext="A few quiet minutes, with soft sound and a slow breath" command="cmd_lunoBreak" image="chrome://browser/skin/zen-icons/selectable/leaf.svg" />\n'
          '  <menuitem label="Keepsake" tooltiptext="What you copied before" command="cmd_lunoClipboard" key="key_lunoClipboard" image="chrome://browser/skin/zen-icons/edit-paste.svg" />\n'
          '  <menuitem label="Halo" tooltiptext="Music, timers, calendar and more at the top of the screen" command="cmd_lunoIsland" key="key_lunoIsland" image="chrome://browser/skin/zen-icons/timer.svg" />\n'),
         ('  <command id="cmd_zenCopyCurrentURL" />\n',
-         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoIsland" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n  <command id="cmd_lunoAI" />\n'),
+         '  <command id="cmd_zenCopyCurrentURL" />\n  <command id="cmd_lunoNewTerminal" />\n  <command id="cmd_lunoBreak" />\n  <command id="cmd_lunoGalaxy" />\n  <command id="cmd_lunoClipboard" />\n  <command id="cmd_lunoIsland" />\n  <command id="cmd_lunoTour" />\n  <command id="cmd_lunoSaveSpace" />\n  <command id="cmd_lunoArchiveSpace" />\n  <command id="cmd_lunoSavedSpaces" />\n  <command id="cmd_lunoDownloads" />\n  <command id="cmd_lunoAI" />\n  <command id="cmd_lunoAide" />\n  <command id="cmd_lunoAideTerminal" />\n'),
         ('  <menuitem id="context_zenDeleteWorkspace" ',
          '  <menuitem label="Save a Copy" command="cmd_lunoSaveSpace"/>\n  <menuitem label="Archive" command="cmd_lunoArchiveSpace"/>\n'
          '  <menuitem label="Saved Spaces" command="cmd_lunoSavedSpaces"/>\n  <menuitem id="context_zenDeleteWorkspace" '),
         ('    <key id="key_sanitize" ',
-         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="p" modifiers="accel,alt"/>\n    <key id="key_lunoIsland" command="cmd_lunoIsland" key="n" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
+         '    <key id="key_lunoNewTerminal" command="cmd_lunoNewTerminal" key="`" modifiers="control"/>\n    <key id="key_lunoClipboard" command="cmd_lunoClipboard" key="p" modifiers="accel,alt"/>\n    <key id="key_lunoIsland" command="cmd_lunoIsland" key="n" modifiers="accel,alt"/>\n    <key id="key_lunoAide" command="cmd_lunoAide" key="a" modifiers="accel,alt"/>\n    <key id="key_sanitize" '),
     ],
     C + "zen-sets.js": [
         ("    cmd_zenCopyCurrentURL: () => gZenCommonActions.copyCurrentURLToClipboard(),",
@@ -405,6 +406,10 @@ APP = {
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "spaces"),\n'
          "    cmd_lunoAI: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "ai"),\n'
+         "    cmd_lunoAide: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoAide.sys.mjs").LunoAide.toggle(window),\n'
+         "    cmd_lunoAideTerminal: () =>\n"
+         '      ChromeUtils.importESModule("resource:///modules/LunoAide.sys.mjs").LunoAide.openTerminal(window),\n'
          "    cmd_lunoDownloads: () =>\n"
          '      ChromeUtils.importESModule("resource:///modules/LunoStartup.sys.mjs").LunoStartup.openPage(window, "downloads"),\n'
          "    cmd_lunoSaveSpace: () => gZenWorkspaces.lunoKeep(false),\n"
@@ -452,6 +457,16 @@ APP = {
     l10nId: "luno-action-downloads",
     command: "cmd_lunoDownloads",
     icon: "chrome://browser/skin/zen-icons/downloads.svg",
+  },
+  {
+    l10nId: "luno-action-aide",
+    command: "cmd_lunoAide",
+    icon: "chrome://browser/skin/zen-icons/sparkles.svg",
+  },
+  {
+    l10nId: "luno-action-aide-terminal",
+    command: "cmd_lunoAideTerminal",
+    icon: "chrome://browser/skin/zen-icons/console.svg",
   },
   {
     l10nId: "luno-action-ai",

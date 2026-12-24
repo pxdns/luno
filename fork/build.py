@@ -84,7 +84,7 @@ def rename_strings(files):
         for key in ("zen-welcome-title-line2", "-zen-engine-name"):
             new = re.sub(rf"^{key} =.*$", lambda _: f"{key} = {edits.STRINGS[key]}", new, flags=re.M)
         if name.endswith("/zen-command-palette.ftl"):
-            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Lull (Quiet Break)\nluno-action-galaxy = Galaxy\nluno-action-clipboard = Keepsake (Clipboard History)\nluno-action-island = Halo\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-ai = Aide (AI Assistants)\nluno-action-tour = Tour of luno\n"
+            new += "\nluno-action-new-terminal = New Terminal\nluno-action-break = Lull (Quiet Break)\nluno-action-galaxy = Galaxy\nluno-action-clipboard = Keepsake (Clipboard History)\nluno-action-island = Halo\nluno-action-saved-spaces = Saved Spaces\nluno-action-downloads = Where Downloads Came From\nluno-action-aide = Aide\nluno-action-aide-terminal = Aide in the Terminal\nluno-action-ai = Connect Other AI Assistants\nluno-action-tour = Tour of luno\n"
         if name.endswith("/zen-migration.ftl"):
             new += "\nluno-migration-settings = Settings and site permissions\nluno-migration-list-settings = settings\n"
         if new != text:
@@ -170,6 +170,12 @@ def change_app(files):
     overlay = os.path.join(HERE, "overlay")
     put_folder(files, os.path.join(overlay, "modules"), "modules/")
     put_folder(files, os.path.join(overlay, "content"), "chrome/browser/content/browser/luno/")
+    # Aide is the same as in the Chrome extension, but for its host.mjs.
+    aide = "chrome/browser/content/browser/luno/aide/"
+    for name in ("accounts.mjs", "agent.mjs", "api.mjs", "commands.mjs", "panel.css", "panel.html", "panel.mjs", "providers.json", "signin.mjs", "skills.mjs", "tools.mjs", "tui.mjs", "words.mjs"):
+        with open(os.path.join(HERE, "..", "extensions", "aide", name), "rb") as f:
+            files[aide + name] = f.read()
+    put_folder(files, os.path.join(overlay, "aide"), aide)
     # The galaxy toy is the same files the engine prototype in app/ uses.
     for name, source in (("galaxy.js",) * 2, ("galaxy-ui.js",) * 2, ("galaxy.css",) * 2):
         with open(os.path.join(HERE, "..", "ui", "shell", source), "rb") as f:

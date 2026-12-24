@@ -49,8 +49,9 @@ export function glob(pattern) {
 
 /** What changed, as lines to show: only around the change. */
 export function difference(before, after) {
-  const a = before.split("\n");
-  const b = after.split("\n");
+  const rows = text => (text ? text.replace(/\n$/, "").split("\n") : []);
+  const a = rows(before);
+  const b = rows(after);
   let top = 0;
   while (top < a.length && top < b.length && a[top] == b[top]) {
     top++;
