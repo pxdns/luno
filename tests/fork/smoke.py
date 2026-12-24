@@ -264,7 +264,15 @@ if (-not $icon) {
     $corner = $root.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), 'TrayNotifyWnd'))
     if ($corner) { $more = Seen $corner | Where-Object { $_.Current.ClassName -eq 'Button' } | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -First 1 }
   }
-  if ($more) { "opening: $($more.Current.Name) $($more.Current.BoundingRectangle)"; Press $more; Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) ($args[1] -replace 'icon', 'hidden'); $icon = Named '*luno Keepsake*' } else { 'no way to the hidden icons' }
+  if ($more) { # another program's icon can come in just then and move it, so that the press lands on that one
+    foreach ($try in 1..3) {
+      $at = $more.Current.BoundingRectangle
+      "opening: $($more.Current.Name) $at"; Press $more
+      if ((Named '*luno Keepsake*') -or $more.Current.BoundingRectangle -eq $at) { break }
+      "it moved to $($more.Current.BoundingRectangle)"
+    }
+    Picture ([Windows.Forms.Screen]::PrimaryScreen.Bounds) ($args[1] -replace 'icon', 'hidden'); $icon = Named '*luno Keepsake*'
+  } else { 'no way to the hidden icons' }
 }
 $old = if (-not $icon) { Named 'Overflow Notification Area' }
 if ($old) { # the taskbar before Windows 11 does not name its icons: from the newest on, the one that opens luno's menu
