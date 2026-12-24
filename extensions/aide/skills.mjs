@@ -69,7 +69,7 @@ async function filesIn(disk, folder, found, prefix = "") {
 }
 
 /** Where installed plugins are, by the list that the installer keeps. */
-async function plugins(disk, home) {
+export async function plugins(disk, home) {
   try {
     const { plugins: all } = JSON.parse(await words(disk, disk.join(home, ".claude", "plugins", "installed_plugins.json")));
     return Object.entries(all).flatMap(([id, places]) => [places].flat().map(place => ({ name: id.split("@")[0], path: place.installPath }))).filter(p => typeof p.path == "string");

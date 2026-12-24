@@ -6,9 +6,12 @@
 
 import { account, asked, chosen, look, nameFor, PROVIDERS, provider, sections, levels } from "./accounts.mjs";
 import { Agent, MODES } from "./agent.mjs";
-import { effortName, effortsOf, think, known, typed } from "./commands.mjs";
+import { shown, when } from "./chats.mjs";
+import { addServer, effortName, effortsOf, known, removeServer, serversOf, think, typed } from "./commands.mjs";
 import { host as open, changed } from "./host.mjs";
-import { draw } from "./words.mjs";
+import { icon } from "./icons.mjs";
+import { FONTS, lookOf, MODES as LIGHTS, putOn, SPACES, THEMES } from "./look.mjs";
+import { draw as plainDraw } from "./words.mjs";
 
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
@@ -21,6 +24,36 @@ const words = $("words");
 const host = await open();
 const { settings } = host;
 const agent = new Agent({ host, say, ask });
+putOn(settings);
+for (const node of document.querySelectorAll("[data-icon]")) {
+  node.prepend(icon(node.dataset.icon));
+}
+const put = (id, text) => {
+  $(id).querySelector("span").textContent = text;
+};
+
+/** Words with their Markdown drawn, and a button on each piece of code to copy it. */
+function draw(text) {
+  const nodes = plainDraw(text);
+  return nodes.map(node => {
+    if (node.localName != "pre") {
+      return node;
+    }
+    const button = make("button", { type: "button", title: "Copy", ariaLabel: "Copy" }, icon("copy"));
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(node.textContent);
+      button.replaceChildren(icon("check"));
+      setTimeout(() => button.replaceChildren(icon("copy")), 1500);
+    });
+    return make("div", { className: "code" }, node, button);
+  });
+}
+function sending(busy) {
+  $("send").replaceChildren(icon(busy ? "stop" : "up"));
+  $("send").dataset.now = busy ? "stop" : "send";
+  $("send").title = $("send").ariaLabel = busy ? "Stop" : "Send";
+}
+sending(false);
 let answering = null; // the question on show
 
 // ---- the chat ----
@@ -50,7 +83,8 @@ function redraw(is) {
 function say(event) {
   switch (event.type) {
     case "busy":
-      $("send").textContent = event.busy ? "Stop" : "Send";
+      sending(event.busy);
+      heading();
       $("status").textContent = "";
       if (!event.busy) {
         part = null;
@@ -73,7 +107,7 @@ function say(event) {
       if (event.thought) {
         if (!part.thoughts) {
           part.thoughts = make("pre");
-          part.box.before(make("details", {}, make("summary", { textContent: "Thoughts" }), part.thoughts));
+          part.box.before(make("details", {}, make("summary", {}, make("span", { textContent: "Thoughts" })), part.thoughts));
         }
         part.thoughts.append(event.thought);
       } else {
@@ -88,7 +122,7 @@ function say(event) {
       part = null;
       $("status").textContent = "";
       const out = make("pre", { textContent: Object.entries(event.args).map(([key, value]) => `${key}: ${typeof value == "string" ? value : JSON.stringify(value)}`).join("\n").slice(0, 4000) });
-      const step = make("details", {}, make("summary", { textContent: event.title }), out);
+      const step = make("details", {}, make("summary", {}, make("span", { textContent: event.title })), out);
       step.dataset.state = "busy";
       steps.set(event.id, { step, out, start: out.textContent });
       add(step);
@@ -114,7 +148,7 @@ function say(event) {
       }));
       break;
     case "used":
-      $("model").title = `This chat uses about ${Math.round((event.used / event.reads) * 100)}% of what the model can hold`;
+      fullness();
       break;
     case "mode":
       show();
@@ -138,6 +172,7 @@ function ask(question, signal) {
   const mine = queue.then(() => new Promise((done, stop) => {
     signal?.throwIfAborted();
     const box = $("ask");
+    delete box.dataset.first;
     const end = said => {
       signal?.removeEventListener("abort", stopped);
       box.hidden = true;
@@ -152,7 +187,10 @@ function ask(question, signal) {
     };
     signal?.addEventListener("abort", stopped, { once: true });
     const button = (label, said) => {
-      const node = make("button", { type: "button", textContent: label });
+      const node = make("button", { type: "button", textContent: label, className: /^(yes|Yes)\b/.test(said) && !box.dataset.first ? "main" : "" });
+      if (node.className) {
+        box.dataset.first = "1";
+      }
       node.addEventListener("click", () => end(said));
       return node;
     };
@@ -166,7 +204,7 @@ function ask(question, signal) {
     if (question.kind == "permission") {
       const { title, detail, site, heavy, always } = question;
       box.replaceChildren(
-        make("p", {}, make("strong", { textContent: `${title}?` }), make("br"), `${site == "your files" ? "In" : "On"} ${site}.${heavy ? " This one is asked about every time." : ""}`),
+        make("p", {}, make("strong", { textContent: `${title}?` }), make("br"), make("span", { textContent: `${site == "your files" ? "In" : "On"} ${site}.${heavy ? " This one is asked about every time." : ""}` })),
         ...(detail ? [make("pre", {}, ...lines(detail))] : []),
         button("Yes", "yes"),
         ...(always ? [button(always, "always")] : []),
@@ -178,9 +216,12 @@ function ask(question, signal) {
         ...(question.choices ?? []).map(choice => button(choice, choice)),
         ...(question.only ? [] : [reply]));
     }
+    if (view.now != "chat") {
+      view("chat");
+    }
     box.hidden = false;
     answering = end;
-    (box.querySelector("button") ?? reply).focus();
+    (box.querySelector("button:not(.code button)") ?? reply).focus();
   }));
   queue = mine.catch(() => {});
   return mine;
@@ -192,7 +233,8 @@ const ui = {
   show: text => add(make("div", { className: "said" }, ...draw(text))),
   models: () => view("models"),
   efforts: () => view("efforts"),
-  accounts: () => view("settings"),
+  accounts: () => view("settings", "accounts"),
+  chats: () => view("chats"),
   folder: pick,
   mode: show,
   fresh() {
@@ -212,7 +254,7 @@ async function send(text) {
   try {
     const more = await typed(text, agent, ui);
     if (more) {
-      await agent.send(more);
+      await agent.send(more, [], text);
     }
   } catch (e) {
     add(make("p", { className: "error", textContent: e.message }));
@@ -334,31 +376,111 @@ async function pick(path) {
 
 // ---- settings and models ----
 
-function view(name) {
+const TITLES = { settings: "Settings", models: "Models", efforts: "Effort", chats: "Old chats" };
+function heading() {
+  const first = shown(agent).find(part => part.who == "you")?.text;
+  $("title").textContent = TITLES[view.now] ?? (first ? first.replace(/\s+/g, " ").slice(0, 80) : "Aide");
+}
+
+function view(name, tab) {
   view.now = name;
+  if (name == "settings") {
+    pickTab(tab ?? (settings.accounts?.length ? view.tab ?? "look" : "accounts"));
+  }
   chat.hidden = name != "chat";
-  $("settings").hidden = name != "settings";
-  $("models").hidden = name != "models";
-  $("efforts").hidden = name != "efforts";
-  $("setup").textContent = name == "chat" ? "Settings" : "Done";
-  $("setup").setAttribute("aria-expanded", name != "chat");
+  for (const page of Object.keys(TITLES)) {
+    $(page).hidden = name != page;
+  }
+  $("back").hidden = name == "chat";
+  $("setup").setAttribute("aria-expanded", name == "settings");
   $("foot").hidden = name != "chat";
   show();
-  if (name == "models") {
-    $("find").focus();
-  } else if (name == "efforts") {
-    $("effortlist").querySelector('[aria-current="true"]')?.focus();
-  } else if (name == "settings") {
-    $("provider").focus();
-  } else {
-    words.focus();
+  const first = { chat: words, models: $("find"), chats: $("findchat"), efforts: $("effortlist").querySelector('[aria-current="true"]'), settings: view.tab == "accounts" ? $("provider") : $("tabs").querySelector('[aria-selected="true"]') }[name];
+  first?.focus();
+}
+
+function pickTab(name) {
+  view.tab = name;
+  for (const tab of $("tabs").children) {
+    const on = tab.dataset.tab == name;
+    tab.setAttribute("aria-selected", on);
+    tab.tabIndex = on ? 0 : -1;
+    $(`tab-${tab.dataset.tab}`).hidden = !on;
   }
+  if ((name == "servers" || name == "hooks") && !agent.running && !agent.known) {
+    agent.setup().then(() => agent.join(undefined, false)).then(show, console.error);
+  }
+}
+$("tabs").addEventListener("click", event => {
+  const { tab } = event.target.dataset;
+  if (tab) {
+    pickTab(tab);
+    show();
+  }
+});
+$("tabs").addEventListener("keydown", event => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (step) {
+    const all = [...$("tabs").children];
+    const next = all[(all.findIndex(tab => tab.dataset.tab == view.tab) + step + all.length) % all.length];
+    pickTab(next.dataset.tab);
+    show();
+    next.focus();
+  }
+});
+
+function fullness() {
+  const now = chosen(settings);
+  const part = now && agent.used ? Math.round((agent.used / now.model.reads) * 100) : 0;
+  $("full").textContent = part ? `${part}% full` : "";
+  $("full").title = "How much of what the model can hold this chat uses";
+}
+
+// ---- how it looks ----
+
+async function change(key, value) {
+  settings.look = { ...lookOf(settings), [key]: value };
+  putOn(settings);
+  await host.save();
+}
+const radios = (id, key, all, draw = name => [name]) => {
+  $(id).append(make("div", {}, ...Object.entries(all).map(([value, name]) => {
+    const input = make("input", { type: "radio", name: key, value });
+    input.addEventListener("change", () => change(key, value));
+    return make("label", {}, input, ...draw(name, value));
+  })));
+};
+radios("modes", "mode", LIGHTS);
+radios("fonts", "font", FONTS);
+radios("spaces", "space", SPACES);
+radios("themes", "theme", THEMES, (name, value) => {
+  const swatch = make("span", { className: "swatch" });
+  swatch.dataset.theme = value;
+  return [swatch, name];
+});
+$("size").addEventListener("input", () => {
+  $("sizeis").textContent = $("size").value;
+  change("size", Number($("size").value));
+});
+$("usual").addEventListener("click", async () => {
+  delete settings.look;
+  putOn(settings);
+  await host.save();
+  show();
+});
+function showLook() {
+  const look = lookOf(settings);
+  putOn(settings);
+  for (const key of ["mode", "font", "space", "theme"]) {
+    $("tab-look").querySelector(`input[name="${key}"][value="${look[key]}"]`).checked = true;
+  }
+  $("size").value = $("sizeis").textContent = look.size;
 }
 
 const row = (label, end) => {
   const button = make("button", { type: "button", textContent: "Remove" });
   button.addEventListener("click", async () => {
-    end();
+    await end();
     await host.save();
     show();
   });
@@ -367,12 +489,16 @@ const row = (label, end) => {
 
 function show() {
   const now = chosen(settings);
-  $("mode").textContent = MODES[agent.mode].name;
-  $("folder").textContent = host.disk ? host.disk.root.split(/[\\/]/).at(-1) || host.disk.root : "Choose a folder";
+  heading();
+  fullness();
+  showLook();
+  put("mode", MODES[agent.mode].name);
+  $("mode").dataset.mode = agent.mode;
+  put("folder", host.disk ? host.disk.root.split(/[\\/]/).at(-1) || host.disk.root : "Choose a folder");
   $("folder").title = host.disk?.root ?? "Aide can work with files there";
-  $("model").textContent = now ? `${now.model.name}, ${now.account.name}` : "Add an account";
+  put("model", now ? `${now.model.name}, ${now.account.name}` : "Add an account");
   $("effort").hidden = !levels(now?.model).length;
-  $("effort").textContent = `Effort: ${effortName(now?.model)}`;
+  put("effort", `Effort: ${effortName(now?.model)}`);
   if (view.now == "efforts") {
     listEfforts();
   }
@@ -381,6 +507,9 @@ function show() {
   }
   if (view.now == "models") {
     listModels();
+  }
+  if (view.now == "chats") {
+    listChats();
   }
   if (view.now != "settings") {
     return;
@@ -400,7 +529,111 @@ function show() {
   const none = text => make("li", { className: "note", textContent: text });
   $("allowed").replaceChildren(...(settings.allowed?.length ? settings.allowed.map(site => row(site, () => { settings.allowed = settings.allowed.filter(s => s != site); })) : [none("None. You can allow a site when Aide asks.")]));
   $("notes").replaceChildren(...(settings.notes?.length ? settings.notes.map(note => row(note, () => { settings.notes = settings.notes.filter(n => n != note); })) : [none("Nothing.")]));
+  const servers = serversOf(agent);
+  $("servers").replaceChildren(...(servers.length ? servers.map(({ name, state, about, mine, bad }) => {
+    const words = make("span", {}, make("strong", { textContent: name }), make("small", { textContent: state }), make("small", { textContent: about, className: bad ? "less" : "" }));
+    return mine ? row(words, async () => { await removeServer(host, name); again(); }) : make("li", {}, words);
+  }) : [none("None yet.")]));
+  $("serverlinelabel").firstChild.data = host.start ? "Address or command " : "Address ";
+  $("serverline").placeholder = host.start ? "https://… or npx -y some-server" : "https://…";
+  $("hooks").replaceChildren(...(agent.hooks.length ? agent.hooks.map(({ event, matcher, command, from }) => make("li", {}, make("span", {}, make("strong", { textContent: `${event}${matcher ? ` (${matcher})` : ""}` }), make("small", {}, make("code", { textContent: command })), make("small", { textContent: `From ${from}` })))) : [none(host.start ? "None in use." : "Chrome does not let extensions run commands. Hooks work in luno.")]));
+  $("hooksagain").hidden = !host.start;
+  $("keepchats").checked = !settings.forget;
   listProviders();
+}
+
+/** Looks for servers and hooks again. Questions about them are asked in the chat. */
+async function again(from = view.tab) {
+  if (agent.running) {
+    return;
+  }
+  try {
+    await agent.setup();
+    await agent.join(undefined, true);
+  } catch (e) {
+    $("serverproblem").textContent = e.message;
+  }
+  $("status").textContent = "";
+  view("settings", from);
+}
+$("again").addEventListener("click", () => again());
+$("hooksagain").addEventListener("click", () => again());
+$("addserver").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("serverproblem").textContent = "";
+  try {
+    await addServer(host, { name: $("servername").value, line: $("serverline").value, key: $("serverkey").value });
+    $("addserver").reset();
+    await again();
+  } catch (e) {
+    $("serverproblem").textContent = e.message;
+  }
+});
+
+// ---- old chats ----
+
+$("keepchats").addEventListener("change", async () => {
+  settings.forget = !$("keepchats").checked;
+  await host.save();
+});
+$("forgetall").addEventListener("click", async () => {
+  const all = await host.chats.list();
+  if (all.length && (await ask({ kind: "question", question: `Delete all ${all.length} old chats? This cannot be undone.`, choices: ["Yes, delete them", "No"], only: true })) == "Yes, delete them") {
+    for (const { id } of all) {
+      await host.chats.remove(id);
+    }
+  }
+  view("settings", "keeps");
+});
+
+async function listChats() {
+  const wanted = $("findchat").value.trim().toLowerCase();
+  const all = await host.chats.list();
+  const found = all.filter(({ title, folder }) => `${title} ${folder ?? ""}`.toLowerCase().includes(wanted));
+  $("chatlist").replaceChildren(...found.map(({ id, title, time, folder }) => {
+    const button = make("button", { type: "button", title }, make("span", { textContent: title }), make("small", { textContent: [when(time), folder?.split(/[\\/]/).at(-1), id == agent.id && "open now"].filter(Boolean).join(", ") }));
+    button.addEventListener("click", () => reopen(id));
+    return row(button, () => host.chats.remove(id));
+  }));
+  if (!found.length) {
+    $("chatlist").replaceChildren(make("li", { className: "note", textContent: all.length ? "No chat with those words." : settings.forget ? "Chats are not kept. You can change that in Settings, under Privacy." : "None yet. Your chats are kept here, on this computer." }));
+  }
+}
+$("findchat").addEventListener("input", listChats);
+
+async function reopen(id) {
+  view("chat");
+  if (id == agent.id) {
+    return;
+  }
+  if (agent.running) {
+    ui.show("It is working. Stop it first.");
+    return;
+  }
+  try {
+    const old = await host.chats.read(id);
+    if (old.folder && settings.trusted?.includes(old.folder) && old.folder != host.disk?.root) {
+      await host.work(old.folder).catch(() => ui.show(`The folder of that chat, \`${old.folder}\`, cannot be opened now.`));
+    }
+    agent.open(old);
+    await agent.refresh();
+    part = null;
+    chat.replaceChildren(...shown(agent).flatMap(is => {
+      if (is.note) {
+        return [make("p", { className: "note", textContent: is.note })];
+      }
+      if (is.title) {
+        const step = make("details", {}, make("summary", {}, make("span", { textContent: is.title })), make("pre", { textContent: "What it gave is not shown for old chats." }));
+        step.dataset.state = is.ok ? "yes" : "no";
+        return [step];
+      }
+      return [is.who == "you" ? make("div", { className: "mine", textContent: is.text }) : make("div", { className: "said" }, ...draw(is.text))];
+    }));
+    chat.scrollTop = chat.scrollHeight;
+  } catch (e) {
+    add(make("p", { className: "error", textContent: `That chat cannot be opened. ${e.message}` }));
+  }
+  show();
 }
 
 let adding = null;
@@ -498,8 +731,10 @@ function listEfforts() {
 }
 $("effort").addEventListener("click", () => view("efforts"));
 
-$("model").addEventListener("click", () => view(settings.accounts?.length ? "models" : "settings"));
-$("setup").addEventListener("click", () => view(view.now == "chat" ? "settings" : "chat"));
+$("model").addEventListener("click", () => (settings.accounts?.length ? view("models") : view("settings", "accounts")));
+$("setup").addEventListener("click", () => view(view.now == "settings" ? "chat" : "settings"));
+$("old").addEventListener("click", () => view(view.now == "chats" ? "chat" : "chats"));
+$("back").addEventListener("click", () => view("chat"));
 $("mode").addEventListener("click", () => typed("/mode", agent, ui));
 $("folder").addEventListener("click", () => pick());
 $("fresh").addEventListener("click", () => {
@@ -515,12 +750,17 @@ document.addEventListener("click", event => {
 });
 
 function begin() {
-  const start = make("div", { id: "start" });
+  const start = make("div", { id: "start" }, make("img", { src: host.logo, alt: "" }));
   if (chosen(settings)) {
-    start.append(make("strong", { textContent: "What should we do?" }), make("p", { textContent: "Aide can use your tabs, and files in a folder you choose. It asks before it changes anything." }));
+    const tries = [["page", "Sum up the page I am on"], ["tabs", "Compare my open tabs in a table"], ...(host.disk ? [["folder", "Explain what is in this folder"]] : [])];
+    start.append(make("strong", { textContent: "What should we do?" }), make("p", { textContent: "Aide can use your tabs, and files in a folder you choose. It asks before it changes anything." }), ...tries.map(([name, text]) => {
+      const button = make("button", { type: "button" }, icon(name), text);
+      button.addEventListener("click", () => send(text));
+      return button;
+    }));
   } else {
-    const button = make("button", { type: "button", textContent: "Add an account" });
-    button.addEventListener("click", () => view("settings"));
+    const button = make("button", { type: "button", className: "main", textContent: "Add an account" });
+    button.addEventListener("click", () => view("settings", "accounts"));
     start.append(make("strong", { textContent: "Bring your own model" }), make("p", { textContent: "Aide works with a key from OpenCode Zen, NVIDIA or any of the other providers, or with a model on your own computer." }), button);
   }
   chat.replaceChildren(start);
@@ -528,7 +768,7 @@ function begin() {
 
 changed(() => show());
 addEventListener("unload", () => {
-  agent.clear();
+  agent.end();
   host.end?.();
 });
 for (const one of settings.accounts ?? []) {

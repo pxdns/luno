@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -93,7 +94,7 @@ class Aide(Base):
         # two accounts with the same provider, each with a name and a section of its own
         self.js(PANEL + "$('setup').click()")
         for key in ("one", "two"):
-            self.js(PANEL + "$('setup').textContent == 'Settings' && $('setup').click(); $('provider').value = 'nvidia'; $('provider').dispatchEvent(new w.Event('input'))")
+            self.js(PANEL + "$('settings').hidden && $('setup').click(); $('provider').value = 'nvidia'; $('provider').dispatchEvent(new w.Event('input'))")
             self.js(PANEL + "$('providers').querySelector('button').click()")
             if key == "two":
                 self.shot("aide-add")
@@ -108,7 +109,7 @@ class Aide(Base):
         self.shot("aide-models")
 
         # a server on this computer
-        self.js(PANEL + "$('setup').click(); $('setup').click(); $('provider').value = 'my own'; $('provider').dispatchEvent(new w.Event('input'))")
+        self.js(PANEL + "$('settings').hidden && $('setup').click(); $('provider').value = 'my own'; $('provider').dispatchEvent(new w.Event('input'))")
         self.js(PANEL + "$('providers').querySelector('button').click(); $('asks').querySelector('input').value = args[0]; $('key').value = 'secret-key'; $('add').requestSubmit()", f"http://127.0.0.1:{port}/v1")
         self.assertTrue(self.until(PANEL + "return $('model').textContent == 'stand-in-large, My own server'"), self.js(PANEL + "return [$('model').textContent, $('problem').textContent]"))
         kept = self.js("return IOUtils.readUTF8(PathUtils.join(PathUtils.profileDir, 'luno-aide.json'))")
@@ -149,6 +150,69 @@ class Aide(Base):
         self.assertEqual(Model.asked[0][0], "Bearer secret-key")
         self.assertNotIn("hunter2", json.dumps(Model.asked))  # the page's password
         self.assertEqual(self.js(PANEL + "return $('chat').querySelectorAll('script, img').length"), 0)
+
+    def ready(self):
+        """An account with the stand-in, and the folder."""
+        self.js(PANEL + "const { settings } = w.aide.host; settings.accounts.push({ at: 'x', provider: 'own', name: 'Mine', base: args[0], key: 'k' }); settings.choice = { account: 'x', model: 'stand-in-small' }; settings.trusted = [args[1]]; await w.aide.host.work(args[1]); await w.aide.agent.refresh()", f"http://127.0.0.1:{self.model.server_port}/v1", self.folder)
+
+    def test_servers_hooks_and_old_chats(self):
+        server = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "aide", "server.py")
+        os.mkdir(os.path.join(self.folder, ".claude"))
+        with open(os.path.join(self.folder, ".mcp.json"), "w") as f:
+            json.dump({"mcpServers": {"sums": {"command": "python3", "args": [server], "env": {"NOTE": "a 'b' $c"}}}}, f)
+        with open(os.path.join(self.folder, ".claude", "settings.json"), "w") as f:
+            json.dump({"hooks": {
+                "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "grep -q secret && { echo Not that one >&2; exit 2; }; exit 0"}]}],
+                "PostToolUse": [{"matcher": "mcp__.*", "hooks": [{"type": "command", "command": "cat > \"$CLAUDE_PROJECT_DIR/seen.json\""}]}],
+            }}, f)
+        self.panel()
+        self.ready()
+        Model.script = [("", [("mcp__sums__add", {"a": 2, "b": 3})]), ("", [("Bash", {"command": "cat secret"})]), ("It is 5.", [])]
+        self.write("Add two and three")
+        self.assertTrue(self.until(PANEL + "return $('ask').textContent.includes('Start the MCP server sums')"), self.js(PANEL + "return $('chat').textContent"))
+        self.shot("aide-ask-server")
+        self.press("Yes")
+        self.assertTrue(self.until(PANEL + "return $('ask').textContent.includes('Use these hooks')"))
+        self.press("Yes")
+        self.assertTrue(self.until(PANEL + "return $('ask').textContent.includes('sums: add')"), self.js(PANEL + "return $('chat').textContent"))
+        self.press("Yes")
+        self.assertTrue(self.until(PANEL + "return !w.aide.agent.running && $('chat').textContent.includes('It is 5.')"), self.js(PANEL + "return $('chat').textContent"))
+        results = [m["content"] for m in Model.asked[-1][1]["messages"] if m["role"] == "tool"]
+        self.assertIn(f"5 a 'b' $c {os.path.basename(self.folder)}", results[0])
+        self.assertIn("said no: Not that one", results[1])
+        with open(os.path.join(self.folder, "seen.json")) as f:
+            seen = json.load(f)
+        self.assertEqual((seen["tool_name"], seen["tool_input"]), ("mcp__sums__add", {"a": 2, "b": 3}))
+
+        # themes, and what the settings say about all this
+        self.js(PANEL + "$('setup').click(); $('tabs').querySelector('[data-tab=servers]').click()")
+        self.assertIn("2 tools", self.js(PANEL + "return $('servers').textContent"))
+        self.js(PANEL + "$('tabs').querySelector('[data-tab=hooks]').click()")
+        self.assertIn("Bash", self.js(PANEL + "return $('hooks').textContent"))
+        self.js(PANEL + "$('tabs').querySelector('[data-tab=look]').click(); d.querySelector('input[name=mode][value=dark]').click(); d.querySelector('input[name=theme][value=forest]').click()")
+        self.shot("aide-look-luno")
+        self.assertEqual(self.js(PANEL + "return w.getComputedStyle(d.documentElement).colorScheme"), "dark")
+
+        # the server ends with the panel, and the chat is there in a new one
+        alive = lambda: subprocess.run(["pgrep", "-f", server], stdout=subprocess.PIPE).stdout.split()
+        self.assertTrue(alive())
+        self.js(PANEL + "await w.aide.agent.keep(); document.getElementById('luno-aide').remove(); document.getElementById('luno-aide-splitter').remove()")
+        end = time.time() + 8
+        while alive() and time.time() < end:
+            time.sleep(0.2)
+        self.assertEqual(alive(), [])
+        self.js("document.getElementById('cmd_lunoAide').doCommand()")
+        self.assertTrue(self.until(PANEL + "return !!w?.aide"))
+        self.assertEqual(self.js(PANEL + "return d.documentElement.dataset.theme"), "forest")
+        self.js(PANEL + "$('old').click()")
+        self.assertTrue(self.until(PANEL + "return $('chatlist').textContent.includes('Add two and three')"))
+        self.js(PANEL + "$('chatlist').querySelector('button').click()")
+        self.assertTrue(self.until(PANEL + "return $('chat').textContent.includes('It is 5.')"))
+        self.shot("aide-reopened")
+        Model.script = [("As I said, 5.", [])]
+        self.write("Sure?")
+        self.assertTrue(self.until(PANEL + "return !w.aide.agent.running && $('chat').textContent.includes('As I said')"), self.js(PANEL + "return $('chat').textContent"))
+        self.assertIn("Add two and three", json.dumps(Model.asked[-1][1]["messages"]))
 
     def test_stop_ends_what_a_command_started(self):
         self.panel()
@@ -232,6 +296,15 @@ class Aide(Base):
         self.sees("effort low")
         self.keys("/effort high\r")
         self.sees("effort high")
+        self.keys("/new\r")
+        self.sees("A new chat.")
+        self.keys("/resume\r")
+        self.sees("Go on with which chat?")
+        self.shot("aide-terminal-resume")
+        self.keys("\r")
+        self.sees("• hello.py prints hello")
+        self.keys("/mcp\r")
+        self.sees("None yet. Add one with")
         self.keys("/exit\r")
         self.assertTrue(self.until("return !gBrowser.selectedBrowser.contentWindow.aide || gBrowser.selectedBrowser.contentWindow.aide.closed"))
         self.keys("echo back-$((40+2))\r")  # the shell is still there
@@ -246,4 +319,4 @@ del Base
 
 def load_tests(loader, tests, pattern):
     import unittest
-    return unittest.TestSuite(Aide(name) for name in ("test_panel", "test_stop_ends_what_a_command_started", "test_paths", "test_terminal"))
+    return unittest.TestSuite(Aide(name) for name in ("test_panel", "test_servers_hooks_and_old_chats", "test_stop_ends_what_a_command_started", "test_paths", "test_terminal"))

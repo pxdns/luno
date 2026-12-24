@@ -21,6 +21,8 @@ const windows = AppConstants.platform == "win";
 const SLASH = windows ? "\\" : "/";
 const PAGE = "chrome://browser/content/luno/aide/panel.html";
 export const CHANGED = "luno-aide-changed";
+const CHATS = 200;
+const chatsAt = (...parts) => PathUtils.join(PathUtils.profileDir, "luno-aide-chats", ...parts);
 const file = () => PathUtils.join(PathUtils.profileDir, "luno-aide.json");
 // Keys are locked with the profile's own key, as saved passwords are.
 const locker = () => Cc["@mozilla.org/login-manager/crypto/SDR;1"].getService(Ci.nsILoginManagerCrypto);
@@ -107,15 +109,102 @@ const diskAt = root => ({
   }))).filter(Boolean),
 });
 
+const helper = () => {
+  const file = Services.dirsvc.get("XREExeF", Ci.nsIFile).parent;
+  file.append(windows ? "luno.exe" : "luno");
+  return file.path;
+};
+
+/**
+ * Starts a program that is talked with: { program, args } (an MCP server) or { shell } (a hook, which
+ * gets the first line written). Gives { write, ended }. What it says goes to heard and erred.
+ */
+async function start({ shell, program, args }, { folder, env = {}, signal, heard, erred = () => {} }) {
+  signal.throwIfAborted();
+  const child = await Subprocess.call({ command: helper(), arguments: shell === undefined ? ["--serve", program, ...args] : ["--hook", shell], workdir: folder ?? home(), environment: env, environmentAppend: true, stderr: "pipe" });
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    child.stdin.close(true).catch(() => {}); // the helper then ends all that was started
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) {
+    stop();
+  }
+  const listen = async (pipe, to) => {
+    const decoder = new TextDecoder();
+    let chunk;
+    while ((chunk = await pipe.read()).byteLength) {
+      to(decoder.decode(chunk, { stream: true }));
+    }
+  };
+  const ended = Promise.all([listen(child.stdout, heard), listen(child.stderr, erred)]).then(async () => {
+    const { exitCode } = await child.wait();
+    signal.removeEventListener("abort", stop);
+    child.stdin.close(true).catch(() => {});
+    return stopped ? null : exitCode;
+  });
+  return { write: text => child.stdin.write(text), ended };
+}
+
+/** Old chats, each in a file of its own, and a list of them. */
+const chats = {
+  last: Promise.resolve(),
+  /** One change at a time, whichever window it comes from. */
+  turn(job) {
+    const mine = this.last.then(job);
+    this.last = mine.catch(() => {});
+    return mine;
+  },
+  async all() {
+    try {
+      return await IOUtils.readJSON(chatsAt("list.json"));
+    } catch (e) {
+      return [];
+    }
+  },
+  list() {
+    return this.turn(() => this.all());
+  },
+  place(id) {
+    if (!/^[\da-f-]{36}$/.test(id)) {
+      throw new Error("There is no such chat.");
+    }
+    return chatsAt(`${id}.json`);
+  },
+  read(id) {
+    return this.turn(() => IOUtils.readJSON(this.place(id)));
+  },
+  put: async (path, is) => {
+    await IOUtils.writeJSON(path, is, { tmpPath: `${path}.new` });
+    await IOUtils.setPermissions(path, 0o600).catch(() => {});
+  },
+  write(about, chat) {
+    return this.turn(async () => {
+      await IOUtils.makeDirectory(chatsAt(), { ignoreExisting: true, permissions: 0o700 });
+      await this.put(this.place(about.id), chat);
+      const all = [about, ...(await this.all()).filter(one => one.id != about.id)];
+      for (const old of all.splice(CHATS)) {
+        await IOUtils.remove(this.place(old.id), { ignoreAbsent: true });
+      }
+      await this.put(chatsAt("list.json"), all);
+    });
+  },
+  remove(id) {
+    return this.turn(async () => {
+      await IOUtils.remove(this.place(id), { ignoreAbsent: true });
+      await this.put(chatsAt("list.json"), (await this.all()).filter(one => one.id != id));
+    });
+  },
+};
+
 const shellAt = root => ({
   name: windows ? "PowerShell" : "the shell",
   system: { macosx: "a Mac", win: "Windows", linux: "Linux" }[AppConstants.platform],
   /** Gives the code it ended with, or null when it was stopped. */
   async run(command, { signal, heard }) {
     signal.throwIfAborted();
-    const helper = Services.dirsvc.get("XREExeF", Ci.nsIFile).parent;
-    helper.append(windows ? "luno.exe" : "luno");
-    const child = await Subprocess.call({ command: helper.path, arguments: ["--run", command], workdir: root, stderr: "stdout" });
+    const child = await Subprocess.call({ command: helper(), arguments: ["--run", command], workdir: root, stderr: "stdout" });
     let stopped = false;
     const stop = () => {
       stopped = true;
@@ -142,7 +231,7 @@ let loading = null;
 export const LunoAide = {
   settings: null,
 
-  /** { accounts, choice, effort, allowed, notes, trusted, folder }, one for all panels and terminals. */
+  /** { accounts, choice, effort, allowed, notes, trusted, folder, servers, approved, look, forget }, one for all panels and terminals. */
   load() {
     loading ??= (async () => {
       let kept = {};
@@ -161,7 +250,14 @@ export const LunoAide = {
           console.error(e); // the profile's key has changed; the person has to paste theirs again
         }
       }
-      this.settings = { ...kept, accounts };
+      const servers = (kept.servers ?? []).map(server => {
+        try {
+          return { ...server, key: server.key && locker().decrypt(server.key) };
+        } catch (e) {
+          return { ...server, key: "" };
+        }
+      });
+      this.settings = { ...kept, accounts, servers };
     })();
     return loading;
   },
@@ -169,7 +265,7 @@ export const LunoAide = {
   async save() {
     const { settings } = this;
     const accounts = settings.accounts.map(account => ({ ...account, key: account.key && locker().encrypt(account.key) }));
-    await IOUtils.writeJSON(file(), { ...settings, accounts }, { tmpPath: `${file()}.new` });
+    await IOUtils.writeJSON(file(), { ...settings, accounts, servers: settings.servers?.map(server => ({ ...server, key: server.key && locker().encrypt(server.key) })) }, { tmpPath: `${file()}.new` });
     await IOUtils.setPermissions(file(), 0o600).catch(() => {});
     Services.obs.notifyObservers(null, CHANGED);
   },
@@ -191,6 +287,9 @@ export const LunoAide = {
       }, now: async () => hands.now(), site: async (name, args) => hands.site(name, args) },
       disk: null,
       shell: null,
+      start,
+      chats,
+      env: name => (Services.env.exists(name) ? Services.env.get(name) : undefined),
       /** Files and commands start here from now on. */
       async work(path) {
         path = place(home(), path);
@@ -210,6 +309,7 @@ export const LunoAide = {
         return (await new Promise(done => picker.open(done))) == Ci.nsIFilePicker.returnOK ? picker.file.path : null;
       },
       open: url => /^https?:/.test(url) && window.openTrustedLinkIn(url, "tab"),
+      logo: "chrome://branding/content/icon128.png",
       kept: "Keys stay on this computer, locked with this profile's own key.",
       end: () => hands.end(),
     };

@@ -101,5 +101,35 @@ export async function provider(script) {
     response.end();
   });
   await new Promise(done => server.listen(0, "127.0.0.1", done));
-  return { seen, base: `http://127.0.0.1:${server.address().port}/v1`, close: () => server.close() };
+  return { seen, script, base: `http://127.0.0.1:${server.address().port}/v1`, close: () => server.close() };
+}
+
+/** Starts programs that are talked with, as luno does through its launcher. */
+export async function start({ shell: command, program, args }, { folder, env, signal, heard, erred = () => {} }) {
+  const [file, ...rest] = command === undefined ? [program, ...args] : ["sh", "-c", command];
+  const child = spawn(file, rest, { cwd: folder, env: { ...process.env, ...env }, detached: true, stdio: "pipe" });
+  child.stdin.on("error", () => {});
+  child.stdout.on("data", d => heard(String(d)));
+  child.stderr.on("data", d => erred(String(d)));
+  const ended = new Promise((done, stop) => {
+    child.on("error", stop);
+    child.on("close", done);
+  });
+  signal.addEventListener("abort", () => {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch (e) {}
+  });
+  return { write: text => command === undefined ? child.stdin.write(text) : child.stdin.end(text), ended };
+}
+
+export function chats() {
+  const kept = new Map();
+  return {
+    kept,
+    list: async () => [...kept.values()].map(one => one.about),
+    read: async id => JSON.parse(kept.get(id).chat),
+    write: async (about, chat) => { kept.set(about.id, { about, chat: JSON.stringify(chat) }); },
+    remove: async id => { kept.delete(id); },
+  };
 }

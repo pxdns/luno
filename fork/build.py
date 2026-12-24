@@ -172,7 +172,7 @@ def change_app(files):
     put_folder(files, os.path.join(overlay, "content"), "chrome/browser/content/browser/luno/")
     # Aide is the same as in the Chrome extension, but for its host.mjs.
     aide = "chrome/browser/content/browser/luno/aide/"
-    for name in ("accounts.mjs", "agent.mjs", "api.mjs", "commands.mjs", "panel.css", "panel.html", "panel.mjs", "providers.json", "signin.mjs", "skills.mjs", "tools.mjs", "tui.mjs", "words.mjs"):
+    for name in ("accounts.mjs", "agent.mjs", "api.mjs", "chats.mjs", "commands.mjs", "icons.mjs", "look.mjs", "mcp.mjs", "panel.css", "panel.html", "panel.mjs", "programs.mjs", "providers.json", "signin.mjs", "skills.mjs", "tools.mjs", "tui.mjs", "words.mjs"):
         with open(os.path.join(HERE, "..", "extensions", "aide", name), "rb") as f:
             files[aide + name] = f.read()
     put_folder(files, os.path.join(overlay, "aide"), aide)
