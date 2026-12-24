@@ -1,5 +1,5 @@
 // Everything on this page is a 3D object drawn twice: once as an ink drawing, once as the real thing.
-// The page shows the drawing; a lens that follows the pointer shows the real thing. Lenis smooths the
+// The page shows the drawing; a drop of glass that drifts over it shows the real thing. Lenis smooths the
 // scrolling, the scroll places every object, and the speed of it sets the motion blur.
 import * as T from 'three';
 import * as O from './objects.js';
@@ -67,10 +67,22 @@ export async function start(canvas){
 
   const flat=`varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,quad=new T.PlaneGeometry(2,2),one=new T.Camera(),screen=m=>{const s=new T.Scene();s.add(new T.Mesh(quad,m));return s};
   /* paper, dots, ink lines, and the lens */
-  const draw=new T.ShaderMaterial({uniforms:{col:{value:null},ink:{value:null},res:{value:new T.Vector2()},lens:{value:new T.Vector3()},dpr:{value:1},t:{value:0},paper:{value:new T.Color(PAPER)},pen:{value:new T.Color(INK)},ga:{value:new T.Color()},gb:{value:new T.Color()}},depthTest:false,depthWrite:false,vertexShader:flat,fragmentShader:`
+  const draw=new T.ShaderMaterial({uniforms:{col:{value:null},ink:{value:null},res:{value:new T.Vector2()},lens:{value:new T.Vector3()},dpr:{value:1},pane:{value:Array.from({length:8},()=>new T.Vector4())},round_:{value:new Array(8).fill(0)},t:{value:0},paper:{value:new T.Color(PAPER)},pen:{value:new T.Color(INK)},ga:{value:new T.Color()},gb:{value:new T.Color()}},depthTest:false,depthWrite:false,vertexShader:flat,fragmentShader:`
     uniform sampler2D col,ink;uniform vec2 res;uniform vec3 lens,paper,pen,ga,gb;uniform float dpr,t;varying vec2 u;
+    uniform vec4 pane[8];uniform float round_[8];
     vec4 K(vec2 p){return texture2D(ink,p/res);}
-    void main(){vec2 p=u*res;vec4 real=texture2D(col,u),m=K(p);float w=dpr*.62;
+    float box(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+    void main(){vec2 p=u*res,p0=p,bend=vec2(0.);float shine=0.,veil=0.,drop=0.;const vec2 sun=vec2(-.6,.8);
+      // the lens: a drop of glass that bends more and more towards its edge
+      vec2 q=p-lens.xy;float far=length(q),a=atan(q.y,q.x),edge=lens.z*(1.+.045*sin(a*2.+t*.7)+.03*sin(a*3.-t*.9)),deep=edge-far,has=step(1.,lens.z),in_=smoothstep(-dpr,dpr,deep)*has;
+      vec2 out_=q/max(far,1.);float lip=1.-clamp(deep/(edge*.5+1.),0.,1.);
+      bend-=in_*(q*.07+out_*lip*lip*lip*edge*.5);float thin=1.-smoothstep(0.,3.2*dpr,abs(deep-1.8*dpr));
+      shine+=in_*(thin*(.3+.9*pow(abs(dot(out_,sun)),3.))+pow(lip,5.)*.4*smoothstep(-.2,1.,dot(out_,sun)));drop+=has*(1.-in_)*.16*exp(-max(0.,-(edge-length(q+vec2(-6.,16.)*dpr)))/(20.*dpr));
+      // the panes: the menu, the buttons and the cards
+      for(int i=0;i<8;i++){if(pane[i].z<1.)continue;vec2 c=p0-pane[i].xy,b=pane[i].zw;float r=round_[i],d=box(c,b,r),e=min(18.*dpr,b.y*.8),on_=smoothstep(dpr,-dpr,d),k=1.-clamp(-d/e,0.,1.);
+        vec2 g=normalize(vec2(box(c+vec2(1.,0.),b,r)-box(c-vec2(1.,0.),b,r),box(c+vec2(0.,1.),b,r)-box(c-vec2(0.,1.),b,r))+1e-5);
+        bend-=on_*g*k*k*e*1.7;veil=max(veil,on_);shine+=on_*((1.-smoothstep(0.,1.6*dpr,abs(d+dpr)))*(.35+.65*pow(abs(dot(g,sun)),2.))+k*k*k*.25);drop+=(1.-on_)*.1*exp(-max(0.,box(c+vec2(0.,6.*dpr),b,r))/(12.*dpr));}
+      p+=bend;vec2 split=bend*.09;vec4 real=texture2D(col,p/res),m=K(p);real.r=texture2D(col,(p+split)/res).r;real.b=texture2D(col,(p-split)/res).b;float w=dpr*.62;
       vec4 l=K(p-vec2(w,0.)),r=K(p+vec2(w,0.)),d=K(p-vec2(0.,w)),n=K(p+vec2(0.,w));
       float hi=max(max(l.a,r.a),max(d.a,n.a)),lo=min(min(l.a,r.a),min(d.a,n.a)),on=smoothstep(.05,.2,m.a);
       float turn=length(l.xy-r.xy)+length(d.xy-n.xy),tone=abs(l.z-r.z)+abs(d.z-n.z),step_=abs(l.a+r.a-2.*m.a)+abs(d.a+n.a-2.*m.a);
@@ -83,9 +95,8 @@ export async function start(canvas){
       float near=1.-smoothstep(lens.z*.95,lens.z*1.7,length(cc-lens.xy)),rad=dpr*(.7+sh*2.7+near*.7),dot_=(1.-smoothstep(rad-.6,rad+.6,length(p-cc)))*(.17+sh*.33+near*.14)*(1.-on);
       float lum=dot(real.rgb,vec3(.3,.59,.11)),only=real.a*(1.-on)*step(hi,.02);
       vec3 c=mix(paper,mix(paper,vec3(1.),.8),on);c=mix(c,pen,max(dot_*(1.-only),max(hatch,line*.94)));c=mix(c,pen,only*clamp(1.-lum*1.15,0.,1.)*.93);
-      vec3 world=mix(gb,ga,smoothstep(0.,1.,u.y))*(1.-real.a)+real.rgb;
-      vec2 q=p-lens.xy;float a=atan(q.y,q.x),edge=lens.z*(1.+.018*sin(a*3.+t*.9)+.014*sin(a*5.-t*.7)),in_=1.-smoothstep(edge-1.2*dpr,edge+1.2*dpr,length(q));
-      gl_FragColor=vec4(mix(c,world,in_*step(1.,lens.z)),1.);}`});
+      vec3 tint=mix(gb,ga,smoothstep(-1.,1.,q.y/max(edge,1.)));vec3 world=mix(vec3(1.),tint,.38+.5*lip*lip)*(1.-real.a)+real.rgb;
+c=mix(c,world*(1.-.16*lip*lip),in_);c=mix(c,vec3(1.),veil*.4);c*=1.-min(drop,.3);gl_FragColor=vec4(c+shine*.75,1.);}`});
   /* the blur: every pixel is an average along the way it moved while the shutter was open */
   const blur=new T.ShaderMaterial({uniforms:{map:{value:null},go:{value:0},zoom:{value:0},seed:{value:0}},defines:{N:fine?22:12},depthTest:false,depthWrite:false,vertexShader:flat,fragmentShader:`
     uniform sampler2D map;uniform float go,zoom,seed;varying vec2 u;float hash(vec2 a){return fract(sin(dot(a,vec2(12.9898,78.233))+seed)*43758.5453);}
@@ -118,35 +129,35 @@ export async function start(canvas){
   const watch=new IntersectionObserver(l=>{for(const e of l){if(e.isIntersecting){seen.add(e.target);e.target.classList.add('here')}else{seen.delete(e.target);e.target.style.filter=''}}});document.querySelectorAll('.blur').forEach(w=>watch.observe(w));
   let smeared=false;const smear=v=>{const on=v>.7;if(on)gauss.setAttribute('stdDeviation','0 '+v.toFixed(1));if(on||smeared)for(const w of seen)w.style.filter=on?(safari?`blur(${(v*.35).toFixed(1)}px)`:'url(#smear)'):'';smeared=on};
 
-  const mouse={x:0,y:0,sx:0,sy:0,used:false,hold:false},eye={x:innerWidth*.62,y:innerHeight*.4,r:0};
-  addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;mouse.x=e.clientX;mouse.y=e.clientY;mouse.used=true},{passive:true});
-  addEventListener('pointerdown',e=>{if(!e.target.closest('a,button'))mouse.hold=true},{passive:true});for(const n of ['pointerup','pointercancel','blur'])addEventListener(n,()=>{mouse.hold=false});
+  const eye={x:innerWidth*.62,y:innerHeight*.4,r:0};
+  const panes=[...document.querySelectorAll('.glass')],near_=new Set(),spot=new IntersectionObserver(l=>{for(const e of l)near_[e.isIntersecting?'add':'delete'](e.target);if(still)go()});panes.forEach(e=>{e.round=parseFloat(getComputedStyle(e).borderTopLeftRadius);spot.observe(e)});
 
   let resized=false,last=0,born=0,oldY=scrollY,speed=0,raf=0,slow=0,count=0,now=-1;const focus=new T.Vector3(),ga=new T.Color(looks.letters[0]),gb=new T.Color(looks.letters[1]);
   const frame=ms=>{
     raf=0;if(resized){resized=false;size()}lenis?.raf(ms);const s=ms/1000,gone=Math.max(.001,s-last),dt=Math.min(.05,gone);last=s;born||=s;const time=still?2:s-born,y=scrollY,h=innerHeight,k=v=>still?1:1-Math.exp(-dt*v);
     const v=still?0:(y-oldY)/gone/60;oldY=y;speed+=(v-speed)*k(16);if(Math.abs(speed)<.05)speed=0; // pixels in one sixtieth of a second
-    const mx=mouse.used?mouse.x/W*2-1:0,my=mouse.used?mouse.y/H*2-1:0;mouse.sx+=(mx-mouse.sx)*k(3.5);mouse.sy+=(my-mouse.sy)*k(3.5);
     const intro=still?1:1-(1-clamp((time-.1)/2.4))**2;let main=null,best=9;
     for(const n in things)things[n].group.visible=false;
     const place=(o,near,off,turn,kind,pop=1)=>{ // each thing comes up out of the distance, turns while its page is still, and leaves with the page
       const g=o.group,q=pose(o,kind),e=ease(near);g.visible=true;g.scale.setScalar(q.s*pop);const vh=viewH*(o.key==='hole'?1:.5);
       g.position.set(q.x,q.y-(1-near)*vh+off*viewH-speed*.005,o.key==='hole'?0:(1-e)*-22);
-      if(o.key!=='hole')g.rotation.set(o.lx+mouse.sy*.12+(1-e)*.8+speed*.0014,o.ly+mouse.sx*.22+(turn-.5)*.4-(1-e)*.75,(1-e)*-.25);
+      if(o.key!=='hole')g.rotation.set(o.lx+(1-e)*.8+speed*.0014,o.ly+Math.sin(time*.3)*.08+(turn-.5)*.4-(1-e)*.75,(1-e)*-.25);
       o.move(time,o.key==='letters'?intro:e);const far=Math.abs(1-near)+off;if(far<best){best=far;main=o;focus.copy(g.position)}};
     const iTop=index.top,iNear=clamp(1-(iTop-y)/(h*.9)),iOff=clamp((y-(iTop+index.h-h))/h),showing=!small()&&iNear>0&&iOff<.9;
     for(const n in things){const o=things[n];o.peek+=((showing&&iOff<.04&&iNear>.5&&(hover||things.moon)===o?1:0)-o.peek)*k(9)}
     for(const p of panels){const near=clamp(1-(p.top-y)/(h*.96)),off=clamp((y-(p.top+p.h-h))/h);if(near<=0||off>=1||p.o.peek>.02)continue;place(p.o,near,off,clamp((y-p.top)/Math.max(1,p.h-h)))}
     if(showing)for(const n in things){const o=things[n];if(o.peek>.02)place(o,iNear*(.55+.45*o.peek),iOff,.5,'index',ease(o.peek))}
     if(main){ga.lerp(main.ca,k(5));gb.lerp(main.cb,k(5))}draw.uniforms.ga.value.copy(ga);draw.uniforms.gb.value.copy(gb);
-    cam.position.x=mouse.sx*.5;cam.position.y=-mouse.sy*.35;cam.lookAt(0,0,0);cam.updateMatrixWorld();
-    // the lens: under the mouse, or wandering over the drawing until there is one; hold to open it all the way
-    let ex=mouse.x,ey=mouse.y;if(!mouse.used){focus.project(cam);const wide=main?.key==='letters'?.24:.07;ex=(focus.x*.5+.5)*W+Math.sin(time*.45)*W*wide;ey=(.5-focus.y*.5)*H+Math.cos(time*.6)*H*.05}
-    eye.x+=(ex-eye.x)*k(8);eye.y+=(ey-eye.y)*k(8);const want=mouse.hold?Math.hypot(W,H)*1.05:Math.min(W*(small()?.24:.16),H*.23)*(main?1:mouse.used?.3:0)*intro;eye.r+=(want-eye.r)*k(mouse.hold?3.5:6);
+    cam.updateMatrixWorld();
+    // the lens drifts over the drawing by itself
+    focus.project(cam);const wide=main?.key==='letters'?.24:.075,ex=(focus.x*.5+.5)*W+Math.sin(time*.45)*W*wide,ey=(.5-focus.y*.5)*H+Math.cos(time*.6)*H*.05;
+    eye.x+=(ex-eye.x)*k(5);eye.y+=(ey-eye.y)*k(5);const want=Math.min(W*(small()?.27:.18),H*.27)*(main?1:0)*intro;eye.r+=(want-eye.r)*k(6);
+    let n=0;for(const e of near_){if(n===8)break;const b=e.getBoundingClientRect();if(b.width<2)continue;draw.uniforms.pane.value[n].set((b.left+b.width/2)*ratio,(H-b.top-b.height/2)*ratio,b.width/2*ratio,b.height/2*ratio);draw.uniforms.round_.value[n++]=Math.min(e.round,b.height/2,b.width/2)*ratio}
+    for(;n<8;n++)draw.uniforms.pane.value[n].set(0,0,0,0);
     draw.uniforms.lens.value.set(eye.x*ratio,(H-eye.y)*ratio,eye.r*ratio);draw.uniforms.t.value=time;
-    for(const o of shots){const top=o.y-y,on=o.ready&&top<h+140&&top+o.h>-140;o.m.visible=!!on;if(on){o.m.position.set(o.x+o.w/2,top+o.h/2,0);o.u.bend.value=clamp(-speed*.9,-70,70)}}
-    blur.uniforms.go.value=clamp(speed*1.15/h,-.13,.13);blur.uniforms.zoom.value=still?0:(1-intro)*.14+clamp(Math.abs(speed)/420,0,.09);blur.uniforms.seed.value=(s*7)%1;
-    smear(still||!fine?0:clamp(Math.abs(speed)*.2,0,11));
+    for(const o of shots){const top=o.y-y,on=o.ready&&top<h+140&&top+o.h>-140;o.m.visible=!!on;if(on){o.m.position.set(o.x+o.w/2,top+o.h/2,0);o.u.bend.value=clamp(-speed*.6,-45,45)}}
+    blur.uniforms.go.value=clamp(speed*.38/h,-.04,.04);blur.uniforms.zoom.value=still?0:(1-intro)*.05+clamp(Math.abs(speed)/1500,0,.02);blur.uniforms.seed.value=(s*7)%1;
+    smear(still||!fine?0:clamp(Math.abs(speed)*.055,0,2.6));
     let at=0;tops.forEach((t,i)=>{if(y+h*.5>=t)at=i});if(at!==now){ticks[now]?.removeAttribute('aria-current');ticks[at]?.setAttribute('aria-current','true');now=at}
     gl.setClearColor(0,0);gl.setRenderTarget(A);gl.clear();gl.render(scene,cam);gl.shadowMap.autoUpdate=false;swap(true);gl.setRenderTarget(B);gl.clear();gl.render(scene,cam);swap(false);gl.shadowMap.autoUpdate=true;
     gl.setRenderTarget(C2);gl.render(drawing,one);if(shots.length)gl.render(front,ortho);gl.setRenderTarget(null);gl.render(post,one);
@@ -156,6 +167,6 @@ export async function start(canvas){
   };
   const go=()=>{if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)};
   addEventListener('resize',()=>{size();go()});new ResizeObserver(measure).observe(document.body);document.addEventListener('visibilitychange',()=>{last=performance.now()/1000;oldY=scrollY;go()});
-  if(still)for(const n of ['scroll','pointermove','pointerdown','pointerup'])addEventListener(n,go,{passive:true});
+  if(still)for(const n of ['scroll'])addEventListener(n,go,{passive:true});
   size();root.classList.add('alive');go();
 }

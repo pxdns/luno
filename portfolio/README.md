@@ -17,5 +17,5 @@ python3 -m http.server
 Each project is a `<section>` holding a `.page` whose `data-thing` names its object. To add one, write a function in
 `objects.js`, list it in `things` and `looks` in `scene.js`, then add the section and a line in the Work list.
 
-Every object is drawn twice: once as ink on paper, and once in colour. The lens shows the colour one. With reduced
+Every object is drawn twice: once as ink on paper, and once in coloured glass. A drop of glass shows the coloured one. With reduced
 motion turned on, nothing moves or blurs. Without WebGL, the words and pictures are still there.

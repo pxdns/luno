@@ -4,7 +4,11 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js';
 
 const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)}; // the same "random" on every visit
-const glossy=(color,o={})=>new T.MeshPhysicalMaterial({color,roughness:.26,clearcoat:1,clearcoatRoughness:.12,...o});
+// Coloured glass: see-through where it faces you, bright and solid at its edges.
+const glass=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`float rim=pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),2.);
+  outgoingLight+=diffuseColor.rgb*rim*.8+vec3(rim*rim*.5);diffuseColor.a*=mix(.7,1.,rim);
+  #include <opaque_fragment>`)};
+const glossy=(color,o={})=>{const m=new T.MeshPhysicalMaterial({color,roughness:.05,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1.35,iridescence:.45,iridescenceIOR:1.35,transparent:true,...o});m.onBeforeCompile=glass;return m};
 const slab=(w,h,d,r,color,o)=>{const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.absarc(x+w-r,y+r,r,-Math.PI/2,0);s.absarc(x+w-r,y+h-r,r,0,Math.PI/2);s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI);s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5);
   return new T.Mesh(new T.ExtrudeGeometry(s,{depth:d,bevelSize:.05,bevelThickness:.05,bevelSegments:4,curveSegments:14}),glossy(color,o))};
 const at=(g,m,x=0,y=0,z=0)=>{m.position.set(x,y,z);m.traverse(n=>{n.castShadow=n.receiveShadow=true});g.add(m);return m};
@@ -35,7 +39,7 @@ export function orbit(sky,face){
   const smooth=(color,o={})=>new T.MeshPhysicalMaterial({color,roughness:.25,clearcoat:1,clearcoatRoughness:.12,...o}),path=new T.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.5});
   const ball=new T.SphereGeometry(1.25,64,48),uv=ball.attributes.uv,p=ball.attributes.position;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/2.58+.5,p.getY(i)/2.58+.5);
   const tile=new T.Group();add(tile,new RoundedBoxGeometry(1.9,1.9,.6,6,.28),smooth('#5b43d6'));add(tile,new T.TubeGeometry(new T.CatmullRomCurve3([[-.52,.02],[-.14,-.36],[.56,.4]].map(([x,y])=>new T.Vector3(x,y,.34)),false,'catmullrom',.02),40,.12,12),smooth('#ffffff'));
-  const grass=new T.Group();add(grass,new RoundedBoxGeometry(1.7,1.15,1.7,3,.08),new T.MeshStandardMaterial({color:'#8d5f3a',roughness:.8}),0,-.28);add(grass,new RoundedBoxGeometry(1.76,.6,1.76,3,.08),new T.MeshStandardMaterial({color:'#66c144',roughness:.7}),0,.56);
+  const grass=new T.Group();add(grass,new RoundedBoxGeometry(1.7,1.15,1.7,3,.08),glossy('#8d5f3a'),0,-.28);add(grass,new RoundedBoxGeometry(1.76,.6,1.76,3,.08),glossy('#66c144'),0,.56);
   const gem=new T.Group();add(gem,new T.OctahedronGeometry(1.25),new T.MeshPhysicalMaterial({color:'#101014',metalness:.6,roughness:.06,envMap:sky,envMapIntensity:1.3,flatShading:true,clearcoat:1}));
   const moonlet=new T.Group();add(moonlet,ball,smooth('#fff',{map:face,roughness:.42}));
   const rings=[[5.1,.42,.12],[7.2,.3,-.2]].map(([r,a,b])=>{const g=new T.Group();g.rotation.set(a,0,b);const l=new T.Mesh(new T.TorusGeometry(r,.028,8,200),path);l.rotation.x=Math.PI/2;g.add(l);group.add(g);return{g,r}});
@@ -64,7 +68,7 @@ export function panels(shot){
   const parts=[],put=(m,x,y,z,k)=>{m.position.set(x,y,z);m.traverse(n=>{n.castShadow=n.receiveShadow=true});group.add(m);parts.push({m,x,y,z,k});return m};
   const screen=put(slab(14.6,9.3,.32,.45,'#ffffff'),0,0,0,0),pic=new T.Mesh(new T.PlaneGeometry(14.2,8.875),new T.MeshBasicMaterial({map:shot}));pic.position.z=.38;screen.add(pic);
   const line=(g,w,x,y,z,c)=>{const m=slab(w,.26,.05,.12,c);m.position.set(x,y,z);g.add(m)};
-  const tick=(g,z,s,c)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-.5,.02],[-.14,-.36],[.56,.4]].map(([x,y])=>new T.Vector3(x*s,y*s,0)),false,'catmullrom',.02),40,.11*s,12),new T.MeshStandardMaterial({color:c,roughness:.3}));m.position.z=z;g.add(m)};
+  const tick=(g,z,s,c)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-.5,.02],[-.14,-.36],[.56,.4]].map(([x,y])=>new T.Vector3(x*s,y*s,0)),false,'catmullrom',.02),40,.11*s,12),glossy(c));m.position.z=z;g.add(m)};
   const done=put(slab(2.5,2.5,.5,.6,'#5b43d6'),-7,3.9,2,1);tick(done,.62,1.25,'#ffffff');
   const focus=put(slab(4.8,2.7,.34,.4,'#6f58ea'),6.6,-3.4,2.6,2);line(focus,2.6,-.75,.65,.36,'#ffffff');line(focus,1.7,-1.2,.1,.36,'#b9adf5');line(focus,1.1,1.4,-.72,.36,'#ffd23f');
   const task=put(slab(5.2,1.25,.3,.35,'#ffffff'),-5.6,-4.3,3.1,3);{const b=slab(.62,.62,.08,.18,'#5b43d6');b.position.set(-1.95,0,.33);task.add(b);tick(b,.14,.42,'#fff');line(task,2.9,.35,0,.32,'#1d1546')}
@@ -111,7 +115,7 @@ export function hills(sky){
       gl_FragColor=vec4(c,1.);}`}));
   land.userData.own=uni.ink;group.add(land);
   const gem=add(group,new T.OctahedronGeometry(1.9),new T.MeshPhysicalMaterial({color:'#101014',metalness:.6,roughness:.06,envMap:sky,envMapIntensity:1.3,flatShading:true,clearcoat:1}));
-  const halo=add(group,new T.TorusGeometry(3,.05,12,120),new T.MeshStandardMaterial({color:'#17171c',roughness:.3}));
+  const halo=add(group,new T.TorusGeometry(3,.05,12,120),glossy('#17171c'));
   return{group,w:20,h:14,move(t,near){uni.t.value=t;uni.rise.value=near*near;gem.position.set(-1.2,7.4+Math.sin(t*.9)*.3+(1-near)*8,0);gem.rotation.y=t*.45;halo.position.copy(gem.position);halo.rotation.set(1.35+Math.sin(t*.5)*.15,Math.sin(t*.4)*.2,0);land.rotation.y=t*.05}};
 }
 
@@ -179,7 +183,7 @@ export function notch(){
 export function anvil(){
   const group=new T.Group(),s=new T.Shape();s.moveTo(-3.6,-4.4);s.lineTo(3.6,-4.4);s.lineTo(3.6,-3.5);s.bezierCurveTo(2,-3.2,1.6,-2.4,1.6,-1.4);s.bezierCurveTo(1.6,-.6,2.4,-.2,4.2,0);s.lineTo(4.2,2);s.lineTo(-3.4,2);s.bezierCurveTo(-5,1.9,-6.6,1.5,-7.6,.9);s.bezierCurveTo(-6,.3,-4.4,.1,-3,-.1);s.bezierCurveTo(-1.9,-.4,-1.6,-.9,-1.6,-1.5);s.bezierCurveTo(-1.6,-2.4,-2,-3.2,-3.6,-3.5);s.closePath();
   add(group,new T.ExtrudeGeometry(s,{depth:3,bevelSize:.16,bevelThickness:.16,bevelSegments:5,curveSegments:30}).translate(0,0,-1.5),new T.MeshPhysicalMaterial({color:'#3b3f4c',metalness:.75,roughness:.32,clearcoat:.4}));
-  const block=new T.Group(),g='#66c144';add(block,new RoundedBoxGeometry(2.5,1.7,2.5,3,.08),new T.MeshStandardMaterial({color:'#8d5f3a',roughness:.8}),0,-.4);add(block,new RoundedBoxGeometry(2.56,.8,2.56,3,.08),new T.MeshStandardMaterial({color:g,roughness:.7}),0,.85);group.add(block);
+  const block=new T.Group(),g='#66c144';add(block,new RoundedBoxGeometry(2.5,1.7,2.5,3,.08),glossy('#8d5f3a'),0,-.4);add(block,new RoundedBoxGeometry(2.56,.8,2.56,3,.08),glossy(g),0,.85);group.add(block);
   const bits=Array.from({length:12},(_,i)=>add(group,new RoundedBoxGeometry(1,1,1,2,.1),glossy(i%2?'#ffb21a':'#ff6a2e')));
   return{group,w:15,h:12,move(t,near){block.position.set(.3,4.3+Math.sin(t*.9)*.3+(1-near)*5,0);block.rotation.set(.12,t*.45,0);bits.forEach((b,i)=>{const k=(rnd(i)+t*.11)%1,a=i*2.4;b.position.set(.3+Math.cos(a)*k*6,2.6+Math.sin(k*Math.PI)*3.2*(.5+rnd(i+3)),Math.sin(a)*k*4);b.scale.setScalar(.38*(1-k)*(.5+rnd(i+6)))})}};
 }
@@ -269,7 +273,7 @@ export function star(){
 /* ---- Web Horizon: a world climbing out of a browser window ---- */
 export function portal(){
   const group=new T.Group();at(group,slab(15.5,10.4,.5,.6,'#ffffff'),0,0,-1.2);at(group,slab(14.7,8.5,.1,.35,'#8ec9ff'),0,-.55,-.62);for(let i=0;i<3;i++)at(group,new T.Mesh(new T.SphereGeometry(.22,22,16),glossy(['#ff6b5e','#ffc53d','#3fc76a'][i])),-6.9+i*.68,4.5,-.55);at(group,slab(8.6,.62,.1,.3,'#e4e9f3'),.8,4.5,-.65);
-  const geo=new RoundedBoxGeometry(1.2,1.2,1.2,3,.07),mats=['#66c144','#8d5f3a','#7c8190','#3f8fe0','#4f9e36'].map(c=>new T.MeshStandardMaterial({color:c,roughness:.75})),cells=[];
+  const geo=new RoundedBoxGeometry(1.2,1.2,1.2,3,.07),mats=['#66c144','#8d5f3a','#7c8190','#3f8fe0','#4f9e36'].map(c=>glossy(c)),cells=[];
   for(let x=0;x<10;x++)for(let z=0;z<4;z++){const top=Math.max(0,Math.round(1.5+Math.sin(x*.75+z*.4)*1.3+rnd(x*5+z)*.8));for(let y=0;y<=top;y++)cells.push({m:add(group,geo,y===top?(top===0?mats[3]:mats[0]):y===top-1?mats[1]:mats[2]),x:(x-4.5)*1.2,y:-4.4+y*1.2,z:.2+z*1.2,d:x*.06+y*.12+z*.1})}
   for(const [x,y,z] of [[3,-.2,2.6],[3,1,2.6],[1.8,1.6,2.6],[4.2,1.6,2.6],[3,2.2,2.6],[3,1.6,3.8],[3,1.6,1.4]])cells.push({m:add(group,geo,mats[x===3&&y<1.5?1:4]),x,y,z,d:.8+y*.1});
   const sun=at(group,new T.Mesh(new RoundedBoxGeometry(1.5,1.5,.5,3,.12),glossy('#ffd23f')),-4.4,2,.1);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>pxdns portfolio</title>
-<meta name="claude:search" content="Personal portfolio website of pxdns, a developer. Ink drawings of 3D objects on paper, one page for each of eighteen projects, with a lens under the pointer that shows each drawing in full colour. Smooth scrolling with motion blur, an about section, films and links.">
+<meta name="claude:search" content="Personal portfolio website of pxdns, a developer. Ink drawings of 3D objects on paper, one page for each of eighteen projects, with a drop of liquid glass that shows each drawing in full colour. Smooth scrolling with motion blur, an about section, films and links.">
 <meta name="description" content="pxdns takes big, awkward software apart and puts it back together calmer. Browsers, editors, desktop apps and Minecraft mods.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f5f5f1'/%3E%3Cpath d='M11 27V13a6 6 0 1 1 6 6h-1' fill='none' stroke='%2314161c' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -23,10 +23,12 @@ a{color:inherit;text-underline-offset:.22em}img{display:block;width:100%;height:
 .frame{position:fixed;z-index:4;inset:12px;border:1px solid var(--line);pointer-events:none}
 .in{width:min(1500px,100% - clamp(48px,8vw,128px));margin-inline:auto}
 
-header{position:fixed;z-index:5;inset:13px 13px auto;background:linear-gradient(var(--paper) 55%,#f5f5f100)}
-header .bar{display:flex;justify-content:space-between;padding:2px clamp(12px,2vw,28px) 14px;font-size:15px}
-header nav{display:flex;gap:clamp(14px,2vw,28px)}
-header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}header a:first-child:not(nav a){font-weight:700}header a:hover{text-decoration:underline}
+/* glass: scene.js bends the drawing behind each of these; this is the rest of it, and all of it without WebGL */
+.glass{background:#ffffff2e;box-shadow:inset 0 0 0 1px #14161c17,inset 0 1.5px 1px #ffffffd9;border-radius:99px;-webkit-backdrop-filter:blur(3px) saturate(1.5);backdrop-filter:blur(3px) saturate(1.5)}
+header{position:fixed;z-index:5;inset:22px clamp(20px,3.4vw,50px) auto;display:flex;justify-content:space-between;font-size:15px;pointer-events:none}
+header>*{pointer-events:auto}header a{display:inline-flex;align-items:center;min-height:46px;text-decoration:none}header>a{font-weight:700;padding-inline:22px}
+header nav{display:flex;gap:clamp(14px,2vw,28px);padding-inline:22px}header a:hover{text-decoration:underline}
+header .glass{-webkit-backdrop-filter:blur(9px) saturate(1.6);backdrop-filter:blur(9px) saturate(1.6)}
 
 .rail{position:fixed;z-index:5;right:13px;top:50%;translate:0 -50%}
 .rail a{display:flex;justify-content:flex-end;align-items:center;gap:10px;height:20px;text-decoration:none;font-size:13px}
@@ -38,8 +40,8 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 .hold{position:sticky;top:0;height:100svh;padding-block:88px clamp(40px,6vh,64px);display:flex;flex-direction:column;justify-content:space-between}
 .top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}.top p{text-align:right;color:var(--soft);flex:none;padding-top:.5em}
 .low{display:grid;grid-template-columns:minmax(0,25em) minmax(0,15em);justify-content:space-between;gap:18px 40px;align-items:end}
-.stat b{display:block;font-size:clamp(52px,6vw,92px);font-weight:500;letter-spacing:-.05em;line-height:.95}.stat span{display:block;margin-top:8px;color:var(--soft)}
-.go{display:flex;flex-wrap:wrap;gap:4px 26px;grid-column:1/-1}.go a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}.go a::after{content:"↗";margin-left:.35em;transition:translate .3s}.go a:hover::after{translate:3px -3px}
+.stat{border-radius:30px;padding:18px 24px 20px}.stat b{display:block;font-size:clamp(52px,6vw,92px);font-weight:500;letter-spacing:-.05em;line-height:.95}.stat span{display:block;margin-top:8px;color:var(--soft)}
+.go{display:flex;flex-wrap:wrap;gap:10px 12px;grid-column:1/-1}.go a{display:inline-flex;align-items:center;min-height:48px;padding-inline:22px;font-weight:600;text-decoration:none;transition:background .3s}.go a:hover{background:#ffffff8c}.go a::after{content:"↗";margin-left:.35em;transition:translate .3s}.go a:hover::after{translate:3px -3px}
 
 .hero{height:140svh}.hero .hold{justify-content:flex-end}
 .hero .low{border-top:1px solid var(--line);padding-top:22px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}
@@ -69,8 +71,8 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 
 @media(max-width:760px),(max-aspect-ratio:1){
  .rail{display:none}.in{width:calc(100% - 52px)}body{font-size:16px}
- .hold{padding-block:74px 34px}.top{gap:12px}.top p{font-size:14px}
- .low,.hero .low{grid-template-columns:minmax(0,1fr);gap:12px}.stat{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}.stat b{font-size:48px}.stat span{margin:0;font-size:14px;line-height:1.35}
+ header{inset:20px 20px auto}header>a{padding-inline:16px}header nav{gap:14px;padding-inline:16px}.hold{padding-block:84px 30px}.top{gap:12px}.top p{font-size:14px}
+ .low,.hero .low{grid-template-columns:minmax(0,1fr);gap:12px}.stat{padding:12px 18px;border-radius:24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}.stat b{font-size:48px}.stat span{margin:0;font-size:14px;line-height:1.35}
  .who .hold{justify-content:flex-end}.who .hold>div{max-width:none}.who .hold p{margin-top:12px;font-size:16px}
  .me{grid-template-columns:minmax(0,1fr)}.year ol{grid-template-columns:minmax(0,1fr);border-top:0;border-left:1px solid var(--ink);margin-left:5px}.year li{padding:0 0 18px 20px}.year li::before{top:8px;left:-5px}
  .index .in>div{width:100%}.index li a{grid-template-columns:2em minmax(0,1fr) auto}.index i{display:none}
@@ -81,12 +83,12 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <body>
 <canvas id="stage" aria-hidden="true"></canvas><div class="frame"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="smear" x="0" y="-25%" width="100%" height="150%"><feGaussianBlur stdDeviation="0 0"/></filter></svg>
-<header><div class="bar"><a href="#top">pxdns</a><nav aria-label="Main"><a href="#who">About</a><a href="#work">Work</a><a href="#films">Films</a><a href="#hello">Contact</a></nav></div></header>
+<header><a class="glass" href="#top">pxdns</a><nav class="glass" aria-label="Main"><a href="#who">About</a><a href="#work">Work</a><a href="#films">Films</a><a href="#hello">Contact</a></nav></header>
 <nav class="rail" aria-label="Sections"><a href="#top"><span>Hello</span></a><a href="#who"><span>Who I am</span></a><a href="#work"><span>Work</span></a><a href="#luno"><span>luno</span></a><a href="#tempest"><span>Tempest</span></a><a href="#atlas"><span>Atlas</span></a><a href="#mova"><span>mova</span></a><a href="#horizon-mods"><span>horizon mods</span></a><a href="#terrain"><span>Terrain</span></a><a href="#web-horizon"><span>Web Horizon</span></a><a href="#horizon-clients"><span>Horizon Clients</span></a><a href="#nova"><span>Nova</span></a><a href="#sealpad"><span>Sealpad</span></a><a href="#smp-plus"><span>smp-plus</span></a><a href="#klyro"><span>Klyro</span></a><a href="#luma-ide"><span>Luma IDE</span></a><a href="#apprunner"><span>AppRunner</span></a><a href="#fluzodium"><span>Fluzodium</span></a><a href="#modelforge"><span>ModelForge</span></a><a href="#nexa"><span>Nexa</span></a><a href="#modmatrix-suite"><span>ModMatrix Suite</span></a><a href="#films"><span>Films</span></a><a href="#hello"><span>Say hello</span></a></nav>
 <main>
 <section id="top"><div class="page hero" data-thing="letters"><div class="hold in"><div class="low blur">
   <h1>I take big, awkward software apart and put it back together calmer.</h1>
-  <p>I’m pxdns. Browsers, code editors, desktop apps, websites and Minecraft clients. The lens shows each drawing for real, and holding down opens it all the way.</p>
+  <p>I’m pxdns. Browsers, code editors, desktop apps, websites and Minecraft clients.</p>
 </div></div></div></section>
 
 <section id="who">
@@ -139,7 +141,7 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <section id="luno">
   <div class="page" data-thing="moon"><div class="hold in">
     <div class="blur top"><h2>luno</h2><p>Browser<br>December 2026</p></div>
-    <div class="blur low"><p>The calm browser, for Mac, Windows and Linux. It started as Firefox, by way of Zen. Tabs live in Spaces, uBlock Origin is on from the start, and every new tab opens on the sky.</p><div class="stat"><b>6</b><span>versions, for three systems on two kinds of chip</span></div><div class="go"><a href="https://thebrowserluno.vercel.app">Visit luno</a><a href="https://github.com/pxdns/luno">Source</a></div></div>
+    <div class="blur low"><p>The calm browser, for Mac, Windows and Linux. It started as Firefox, by way of Zen. Tabs live in Spaces, uBlock Origin is on from the start, and every new tab opens on the sky.</p><div class="stat glass"><b>6</b><span>versions, for three systems on two kinds of chip</span></div><div class="go"><a class="glass" href="https://thebrowserluno.vercel.app">Visit luno</a><a class="glass" href="https://github.com/pxdns/luno">Source</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/luno.webp" width="1800" height="1125" alt="A new tab in luno: a sleeping pangolin curled like a moon, floating in a bright cloudy sky above the time">
 <img loading="lazy" src="img/luno-spaces.webp" width="1100" height="688" alt="The Travel Space in sunset orange, open on a page about a red cabin by a lake">
@@ -148,118 +150,118 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 <section id="tempest">
   <div class="page" data-thing="storm"><div class="hold in">
     <div class="blur top"><h2>Tempest</h2><p>Game client<br>August 2026</p></div>
-    <div class="blur low"><p>A full Minecraft client that runs in a browser tab, compiled to WebAssembly. It speaks other versions’ languages, so it can join their servers. The same client also exists for 1.12 and 1.14, with newer ports on the way.</p><div class="stat"><b>77</b><span>modules in the 26.2 client, all searchable from one menu</span></div><p class="shut">Private source, for now</p></div>
+    <div class="blur low"><p>A full Minecraft client that runs in a browser tab, compiled to WebAssembly. It speaks other versions’ languages, so it can join their servers. The same client also exists for 1.12 and 1.14, with newer ports on the way.</p><div class="stat glass"><b>77</b><span>modules in the 26.2 client, all searchable from one menu</span></div><p class="shut">Private source, for now</p></div>
   </div></div>
 </section>
 <section id="atlas">
   <div class="page" data-thing="atlas"><div class="hold in">
     <div class="blur top"><h2>Atlas</h2><p>Website collection<br>December 2026</p></div>
-    <div class="blur low"><p>A hundred websites, each with its own type, colours and motion. Half are art-directed by hand, one for each kind of business. The other half open on real-time 3D.</p><div class="stat"><b>100</b><span>websites, every one of them working</span></div><div class="go"><a href="https://designpages-seven.vercel.app">Open Atlas</a></div></div>
+    <div class="blur low"><p>A hundred websites, each with its own type, colours and motion. Half are art-directed by hand, one for each kind of business. The other half open on real-time 3D.</p><div class="stat glass"><b>100</b><span>websites, every one of them working</span></div><div class="go"><a class="glass" href="https://designpages-seven.vercel.app">Open Atlas</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/atlas.webp" width="1440" height="900" alt="The Atlas gallery: “One hundred websites, each its own document.”"></div>
 </section>
 <section id="mova">
   <div class="page" data-thing="panels"><div class="hold in">
     <div class="blur top"><h2>mova</h2><p>Workspace<br>September 2026</p></div>
-    <div class="blur low"><p>One place for whatever you’re working on. Open a project and its tasks, notes, files, deadlines and code are together. Built with Tauri, React and TypeScript.</p><div class="stat"><b>1</b><span>question on the Today screen: what am I actually doing today?</span></div><div class="go"><a href="https://movadesktop.vercel.app">Visit mova</a><a href="https://github.com/movainc/movadesktop">Source</a></div></div>
+    <div class="blur low"><p>One place for whatever you’re working on. Open a project and its tasks, notes, files, deadlines and code are together. Built with Tauri, React and TypeScript.</p><div class="stat glass"><b>1</b><span>question on the Today screen: what am I actually doing today?</span></div><div class="go"><a class="glass" href="https://movadesktop.vercel.app">Visit mova</a><a class="glass" href="https://github.com/movainc/movadesktop">Source</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/mova.webp" width="1440" height="900" alt="mova's Today screen: a schedule, a task list and what is due soon"></div>
 </section>
 <section id="horizon-mods">
   <div class="page" data-thing="island"><div class="hold in">
     <div class="blur top"><h2>horizon mods</h2><p>Game mods<br>November 2026</p></div>
-    <div class="blur low"><p>Popular Fabric mods, ported to Rust for Horizon, a Rust rewrite of Minecraft: Java. Each one is its own small project with its own release.</p><div class="stat"><b>53</b><span>mods shipped, with 304 unit tests across them</span></div><div class="go"><a href="https://horizon-mods-lib.vercel.app">See the mods</a><a href="https://github.com/pxdns/horizon-mods-lib">Source</a></div></div>
+    <div class="blur low"><p>Popular Fabric mods, ported to Rust for Horizon, a Rust rewrite of Minecraft: Java. Each one is its own small project with its own release.</p><div class="stat glass"><b>53</b><span>mods shipped, with 304 unit tests across them</span></div><div class="go"><a class="glass" href="https://horizon-mods-lib.vercel.app">See the mods</a><a class="glass" href="https://github.com/pxdns/horizon-mods-lib">Source</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/horizon.webp" width="1800" height="1125" alt="The horizon-mods-lib website, headed “Your favourite mods, rewritten in Rust.”"></div>
 </section>
 <section id="terrain">
   <div class="page" data-thing="hills"><div class="hold in">
     <div class="blur top"><h2>Terrain</h2><p>AI agents<br>December 2026</p></div>
-    <div class="blur low"><p>A local-first place to run AI agents, MCP servers and GitHub workflows with your own model keys. Your data stays on your device unless you choose to sync. Still before version 1.0.</p><div class="stat"><b>6</b><span>kinds of action an agent needs permission for, from files to the terminal</span></div><div class="go"><a href="https://theaiterrain.vercel.app">Visit Terrain</a><a href="https://github.com/terrainofficial/terrain">Source</a></div></div>
+    <div class="blur low"><p>A local-first place to run AI agents, MCP servers and GitHub workflows with your own model keys. Your data stays on your device unless you choose to sync. Still before version 1.0.</p><div class="stat glass"><b>6</b><span>kinds of action an agent needs permission for, from files to the terminal</span></div><div class="go"><a class="glass" href="https://theaiterrain.vercel.app">Visit Terrain</a><a class="glass" href="https://github.com/terrainofficial/terrain">Source</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/terrain.webp" width="1800" height="1125" alt="Terrain's website: “Control your agents. Own your workflow.” over a blue sky"></div>
 </section>
 <section id="web-horizon">
   <div class="page" data-thing="portal"><div class="hold in">
     <div class="blur top"><h2>Web Horizon</h2><p>Web app<br>November 2026</p></div>
-    <div class="blur low"><p>Horizon, the Rust rewrite of Minecraft, running in a browser. The engine is the work of many people. In our private fork, my part has been a mod catalogue, plugins for the web version, and joining older servers.</p><div class="stat"><b>91</b><span>commits of mine in the browser branch</span></div><p class="shut">Private source, for now</p></div>
+    <div class="blur low"><p>Horizon, the Rust rewrite of Minecraft, running in a browser. The engine is the work of many people. In our private fork, my part has been a mod catalogue, plugins for the web version, and joining older servers.</p><div class="stat glass"><b>91</b><span>commits of mine in the browser branch</span></div><p class="shut">Private source, for now</p></div>
   </div></div>
 </section>
 <section id="horizon-clients">
   <div class="page" data-thing="modules"><div class="hold in">
     <div class="blur top"><h2>Horizon Clients</h2><p>Game client<br>November 2026</p></div>
-    <div class="blur low"><p>What I’m building on top of that fork: two complete looks for the game, one flat and one glass. Each has its own title screen, module menu, HUD editor and settings pages, and you can switch between them.</p><div class="stat"><b>43</b><span>modules, from keystrokes and zoom to a full HUD</span></div><p class="shut">Private source, for now</p></div>
+    <div class="blur low"><p>What I’m building on top of that fork: two complete looks for the game, one flat and one glass. Each has its own title screen, module menu, HUD editor and settings pages, and you can switch between them.</p><div class="stat glass"><b>43</b><span>modules, from keystrokes and zoom to a full HUD</span></div><p class="shut">Private source, for now</p></div>
   </div></div>
 </section>
 <section id="nova">
   <div class="page" data-thing="star"><div class="hold in">
     <div class="blur top"><h2>Nova</h2><p>Game client<br>November 2026</p></div>
-    <div class="blur low"><p>A Minecraft client built on Horizon, the Rust rewrite. Search for a module, switch it on, and the interface stays how you left it. Still early, and its site says exactly which parts are ready.</p><div class="stat"><b>26.3</b><span>the Minecraft version it’s made for</span></div><div class="go"><a href="https://meteorport.vercel.app">Visit Nova</a></div></div>
+    <div class="blur low"><p>A Minecraft client built on Horizon, the Rust rewrite. Search for a module, switch it on, and the interface stays how you left it. Still early, and its site says exactly which parts are ready.</p><div class="stat glass"><b>26.3</b><span>the Minecraft version it’s made for</span></div><div class="go"><a class="glass" href="https://meteorport.vercel.app">Visit Nova</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/nova.webp" width="1440" height="900" alt="Nova’s website: “Make your client feel yours.”"></div>
 </section>
 <section id="sealpad">
   <div class="page" data-thing="lock"><div class="hold in">
     <div class="blur top"><h2>Sealpad</h2><p>Code editor<br>September 2026</p></div>
-    <div class="blur low"><p>VS Code, with encrypted chat and file sharing built into it. Messages are locked on your computer before they leave, and can delete themselves later.</p><div class="stat"><b>0</b><span>messages the server is able to read, by design</span></div><div class="go"><a href="https://github.com/pxdns/sealpad">Source</a></div></div>
+    <div class="blur low"><p>VS Code, with encrypted chat and file sharing built into it. Messages are locked on your computer before they leave, and can delete themselves later.</p><div class="stat glass"><b>0</b><span>messages the server is able to read, by design</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/sealpad">Source</a></div></div>
   </div></div>
 </section>
 <section id="smp-plus">
   <div class="page" data-thing="gamepad"><div class="hold in">
     <div class="blur top"><h2>smp-plus</h2><p>Game launcher<br>September 2026</p></div>
-    <div class="blur low"><p>Minecraft 1.12.2 in a browser tab, also known as Axiom. Pick a client, find a server and play. There are texture packs, and a settings editor that carries over into the game.</p><div class="stat"><b>50+</b><span>servers to browse, search and join</span></div><div class="go"><a href="https://modernxsmp.vercel.app">Open smp-plus</a></div></div>
+    <div class="blur low"><p>Minecraft 1.12.2 in a browser tab, also known as Axiom. Pick a client, find a server and play. There are texture packs, and a settings editor that carries over into the game.</p><div class="stat glass"><b>50+</b><span>servers to browse, search and join</span></div><div class="go"><a class="glass" href="https://modernxsmp.vercel.app">Open smp-plus</a></div></div>
   </div></div>
   <div class="in shots"><img loading="lazy" src="img/axiom.webp" width="1440" height="660" alt="The launcher’s front page, over a dark sky full of stars"></div>
 </section>
 <section id="klyro">
   <div class="page" data-thing="gate"><div class="hold in">
     <div class="blur top"><h2>Klyro</h2><p>Web proxy<br>November 2026</p></div>
-    <div class="blur low"><p>Iridium Group’s experimental web proxy, built on one rule: every change it makes to a page must have a reason. Everything else streams straight through.</p><div class="stat"><b>3×</b><span>faster than the Scramjet client on a repeat visit, in its own test page of 100 images</span></div><div class="go"><a href="https://github.com/Iridium-Group/iridium-proxy">Source</a></div></div>
+    <div class="blur low"><p>Iridium Group’s experimental web proxy, built on one rule: every change it makes to a page must have a reason. Everything else streams straight through.</p><div class="stat glass"><b>3×</b><span>faster than the Scramjet client on a repeat visit, in its own test page of 100 images</span></div><div class="go"><a class="glass" href="https://github.com/Iridium-Group/iridium-proxy">Source</a></div></div>
   </div></div>
 </section>
 <section id="luma-ide">
   <div class="page" data-thing="editor"><div class="hold in">
     <div class="blur top"><h2>Luma IDE</h2><p>Code editor<br>October 2026</p></div>
-    <div class="blur low"><p>The whole VS Code workbench in a browser tab, with Python that runs in the page, Java and Gradle tools, and GitHub sign-in that commits for you.</p><div class="stat"><b>1</b><span>tab, and nothing to install</span></div><div class="go"><a href="https://luma-ide.vercel.app">Open Luma</a><a href="https://github.com/pxdns/sturdyotcopus">Source</a></div></div>
+    <div class="blur low"><p>The whole VS Code workbench in a browser tab, with Python that runs in the page, Java and Gradle tools, and GitHub sign-in that commits for you.</p><div class="stat glass"><b>1</b><span>tab, and nothing to install</span></div><div class="go"><a class="glass" href="https://luma-ide.vercel.app">Open Luma</a><a class="glass" href="https://github.com/pxdns/sturdyotcopus">Source</a></div></div>
   </div></div>
 </section>
 <section id="apprunner">
   <div class="page" data-thing="notch"><div class="hold in">
     <div class="blur top"><h2>AppRunner</h2><p>Mac app<br>August 2026</p></div>
-    <div class="blur low"><p>What’s playing, in the notch. It sits quietly at the size of the real notch, opens when you hover, and has a proper terminal in the menu bar. Written in Swift.</p><div class="stat"><b>3</b><span>sizes: resting, preview and open</span></div><div class="go"><a href="https://github.com/pxdns/apprunner">Source</a></div></div>
+    <div class="blur low"><p>What’s playing, in the notch. It sits quietly at the size of the real notch, opens when you hover, and has a proper terminal in the menu bar. Written in Swift.</p><div class="stat glass"><b>3</b><span>sizes: resting, preview and open</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/apprunner">Source</a></div></div>
   </div></div>
 </section>
 <section id="fluzodium">
   <div class="page" data-thing="terminal"><div class="hold in">
     <div class="blur top"><h2>Fluzodium</h2><p>Terminal<br>August 2026</p></div>
-    <div class="blur low"><p>A terminal that kept growing. The shell, SSH, a file manager, running processes, a system monitor and Git, in one desktop window. Written in Go.</p><div class="stat"><b>6</b><span>tools in one window</span></div><div class="go"><a href="https://github.com/pxdns/fluzodium">Source</a></div></div>
+    <div class="blur low"><p>A terminal that kept growing. The shell, SSH, a file manager, running processes, a system monitor and Git, in one desktop window. Written in Go.</p><div class="stat glass"><b>6</b><span>tools in one window</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/fluzodium">Source</a></div></div>
   </div></div>
 </section>
 <section id="modelforge">
   <div class="page" data-thing="anvil"><div class="hold in">
     <div class="blur top"><h2>ModelForge</h2><p>Launcher<br>June 2026</p></div>
-    <div class="blur low"><p>A small Minecraft launcher. It finds Java, downloads the version you pick, and keeps every install apart. Built with Electron.</p><div class="stat"><b>1</b><span>folder for each install, so saves and mods never mix</span></div><div class="go"><a href="https://github.com/pxdns/modelforge">Source</a></div></div>
+    <div class="blur low"><p>A small Minecraft launcher. It finds Java, downloads the version you pick, and keeps every install apart. Built with Electron.</p><div class="stat glass"><b>1</b><span>folder for each install, so saves and mods never mix</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/modelforge">Source</a></div></div>
   </div></div>
 </section>
 <section id="nexa">
   <div class="page" data-thing="bubbles"><div class="hold in">
     <div class="blur top"><h2>Nexa</h2><p>Community app<br>September 2026</p></div>
-    <div class="blur low"><p>Somewhere for communities to talk, with one codebase behind the website and the desktop app. Built with Next.js and Tauri, on its own set of glass components.</p><div class="stat"><b>3</b><span>apps in one repository: web, desktop and marketing</span></div><div class="go"><a href="https://github.com/pxdns/gatherguesswhat">Source</a></div></div>
+    <div class="blur low"><p>Somewhere for communities to talk, with one codebase behind the website and the desktop app. Built with Next.js and Tauri, on its own set of glass components.</p><div class="stat glass"><b>3</b><span>apps in one repository: web, desktop and marketing</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/gatherguesswhat">Source</a></div></div>
   </div></div>
 </section>
 <section id="modmatrix-suite">
   <div class="page" data-thing="matrix"><div class="hold in">
     <div class="blur top"><h2>ModMatrix Suite</h2><p>Desktop app<br>August 2026</p></div>
-    <div class="blur low"><p>A workbench for people who make Minecraft mods. See which mods get along, untangle their dependencies, start a plugin or put a modpack together.</p><div class="stat"><b>10</b><span>tools, with all their data kept on your machine</span></div><div class="go"><a href="https://github.com/pxdns/modmatrixsuite">Source</a></div></div>
+    <div class="blur low"><p>A workbench for people who make Minecraft mods. See which mods get along, untangle their dependencies, start a plugin or put a modpack together.</p><div class="stat glass"><b>10</b><span>tools, with all their data kept on your machine</span></div><div class="go"><a class="glass" href="https://github.com/pxdns/modmatrixsuite">Source</a></div></div>
   </div></div>
 </section>
 
 <section id="films"><div class="page" data-thing="clapper"><div class="hold in">
   <div class="blur top"><h2>Films</h2><p>After hours<br>December 2026</p></div>
-  <div class="blur low"><p>luno has its own films. One is two calm minutes of the browser, and one is a laptop falling out of the sky, made in Blender. The second is on GitHub shot by shot, so you can open the edit yourself.</p><div class="stat"><b>4</b><span>recordings of how the falling film was cut</span></div><div class="go"><a href="https://thebrowserluno.vercel.app/#film">Watch the calm one</a><a href="https://github.com/pxdns/luno/tree/main/art/fall">How the falling one was made</a></div></div>
+  <div class="blur low"><p>luno has its own films. One is two calm minutes of the browser, and one is a laptop falling out of the sky, made in Blender. The second is on GitHub shot by shot, so you can open the edit yourself.</p><div class="stat glass"><b>4</b><span>recordings of how the falling film was cut</span></div><div class="go"><a class="glass" href="https://thebrowserluno.vercel.app/#film">Watch the calm one</a><a class="glass" href="https://github.com/pxdns/luno/tree/main/art/fall">How the falling one was made</a></div></div>
 </div></div></section>
 
-<section id="hello"><div class="page bye" data-thing="hole"><div class="hold in"><div class="blur"><h2>Say hello</h2><p>Open an issue on any project to reach me.</p><div class="go"><a href="https://github.com/pxdns">github.com/pxdns</a></div></div></div></div></section>
+<section id="hello"><div class="page bye" data-thing="hole"><div class="hold in"><div class="blur"><h2>Say hello</h2><p>Open an issue on any project to reach me.</p><div class="go"><a class="glass" href="https://github.com/pxdns">github.com/pxdns</a></div></div></div></div></section>
 </main>
 <script src="vendor/lenis.min.js"></script>
 <script type="module">
