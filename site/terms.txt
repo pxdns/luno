@@ -49,9 +49,12 @@ problems.
 
 6. ASSISTANTS AND AUTOMATION
 
-Aide is off until you turn it on. When you let an assistant see or use
-your pages, it acts for you, and it can make mistakes. Check what it does,
-above all with money, messages, accounts and anything you cannot undo.
+Aide does nothing until you set it up, and other assistants cannot use
+luno until you turn that on. When you let an assistant see or use your
+pages, files or commands, it acts for you, and it can make mistakes. Check
+what it does, above all with money, messages, accounts, files and anything
+you cannot undo. An AI provider's own terms and prices apply to what you
+send it.
 
 7. BRINGING THINGS FROM OTHER BROWSERS
 
