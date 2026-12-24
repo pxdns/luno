@@ -4,10 +4,19 @@
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::io::{Read, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
 /// Longest frame accepted from the browser: a large paste, but not an endless one.
 const MAX_FRAME: usize = 16 * 1024 * 1024;
+
+/// Settings of the browser that programs started from it should not see.
+pub const BROWSERS_OWN: [&str; 4] = [
+    "XUL_APP_FILE",
+    "MOZ_CRASHREPORTER_DATA_DIRECTORY",
+    "MOZ_LAUNCHED_CHILD",
+    "LD_LIBRARY_PATH",
+];
 
 #[derive(Debug, PartialEq)]
 enum Frame {
@@ -70,16 +79,25 @@ pub fn serve(args: &[String]) -> Result<ExitCode, String> {
     shell.env("COLORTERM", "truecolor");
     shell.env("TERM_PROGRAM", "luno");
     // The browser's own settings are no business of programs started here.
-    for name in [
-        "XUL_APP_FILE",
-        "MOZ_CRASHREPORTER_DATA_DIRECTORY",
-        "MOZ_LAUNCHED_CHILD",
-        "LD_LIBRARY_PATH",
-    ] {
+    for name in BROWSERS_OWN {
         shell.env_remove(name);
     }
     if let Ok(folder) = std::env::current_dir() {
         shell.cwd(folder);
+    }
+    // So that `luno aide` works here wherever luno was put, unless the shell's own settings set PATH anew.
+    if let Some(folder) = std::env::current_exe()
+        .ok()
+        .as_deref()
+        .and_then(Path::parent)
+    {
+        let mut path = vec![folder.to_path_buf()];
+        path.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+        if let Ok(path) = std::env::join_paths(path) {
+            shell.env("PATH", path);
+        }
     }
     let mut child = pair.slave.spawn_command(shell).map_err(|e| e.to_string())?;
     drop(pair.slave);

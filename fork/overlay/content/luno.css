@@ -682,3 +682,21 @@ panel {
     }
   }
 }
+
+/* Aide, beside the page. */
+#luno-aide {
+  flex: none;
+  overflow: hidden;
+  min-width: 320px;
+  max-width: 60vw;
+  margin: 0 var(--zen-element-separation) var(--zen-element-separation) 0;
+  border-radius: var(--zen-native-inner-radius, 10px);
+  box-shadow: 0 0 0 1px light-dark(rgb(15 35 71 / 0.12), rgb(255 255 255 / 0.13));
+}
+
+#luno-aide-splitter {
+  min-width: 8px;
+  border: none;
+  background: none;
+  appearance: none;
+}
