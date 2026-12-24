@@ -47,7 +47,41 @@ async function newFont() {
 Services.obs.addObserver(newFont, CHANGED);
 window.addEventListener("unload", () => Services.obs.removeObserver(newFont, CHANGED), { once: true });
 
+window.term = term; // for the tests
 let shell = null;
+let aide = null; // Aide, while it is open here
+
+/** Opens Aide on this screen. The shell, if there is one, waits behind it. */
+async function openAide(folder, left) {
+  const [{ Tui }, { host }] = await Promise.all([import("chrome://browser/content/luno/aide/tui.mjs"), import("chrome://browser/content/luno/aide/host.mjs")]);
+  const mine = await host();
+  aide = new Tui({
+    host: mine,
+    out: text => term.write(text),
+    size: () => ({ columns: term.cols, rows: term.rows }),
+    end() {
+      aide = null;
+      mine.end();
+      left();
+    },
+  });
+  window.addEventListener("unload", () => aide?.close());
+  document.title = "Aide";
+  window.aide = aide; // for the tests
+  await aide.start(folder);
+}
+
+// What `luno aide` says, typed in this terminal: the folder it was typed in.
+term.parser.registerOscHandler(7717, hex => {
+  if (shell && !aide && /^([0-9a-f]{2})+$/.test(hex)) {
+    // Not waited for: the terminal shows nothing new until this has returned.
+    openAide(new TextDecoder().decode(Uint8Array.fromHex(hex)), () => {
+      document.title = "Terminal";
+      shell?.write("\r"); // it waits for that
+    }).catch(console.error);
+  }
+  return true;
+});
 
 async function start() {
   try {
@@ -69,15 +103,24 @@ function ended(message) {
 }
 
 term.onData(text => {
-  if (shell) {
+  if (aide) {
+    aide.key(text);
+  } else if (shell) {
     shell.write(text);
   } else if (text == "\r") {
     term.reset();
     start();
   }
 });
-term.onResize(({ cols, rows }) => shell?.resize(cols, rows));
-term.onTitleChange(title => { document.title = title || "Terminal"; });
+term.onResize(({ cols, rows }) => {
+  shell?.resize(cols, rows);
+  aide?.draw();
+});
+term.onTitleChange(title => {
+  if (!aide) {
+    document.title = title || "Terminal";
+  }
+});
 
 // Ctrl+C has to reach the shell, so copy and paste use Shift as other terminals do. The Mac's Command keys are free.
 term.attachCustomKeyEventHandler(event => {
@@ -105,4 +148,8 @@ new ResizeObserver(() => fit.fit()).observe(document.getElementById("terminal"))
 window.addEventListener("focus", () => term.focus());
 window.addEventListener("unload", () => shell?.close());
 term.focus();
-start();
+if (location.hash == "#aide") {
+  openAide(null, start).catch(console.error);
+} else {
+  start();
+}

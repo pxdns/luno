@@ -8,7 +8,8 @@
 //! `luno --media` tells the island what is playing and `luno --notch` where a Mac's camera is
 //! (`LunoIsland.sys.mjs`), `luno --keyring NAME` finds Chrome's key on Linux
 //! (`LunoChromeCrypto.sys.mjs`), and `luno --mcp FILE`
-//! joins an assistant to the browser (`LunoAgent.sys.mjs`).
+//! joins an assistant to the browser (`LunoAgent.sys.mjs`). `luno --run COMMAND`, `--hook COMMAND` and
+//! `--serve PROGRAM` run commands and MCP servers for Aide, and `luno aide` opens Aide in luno's terminal (`LunoAide.sys.mjs`).
 
 mod computer;
 mod keyring;
@@ -16,6 +17,7 @@ mod mcp;
 mod media;
 mod notch;
 mod pty;
+mod run;
 mod tray;
 
 use std::path::{Path, PathBuf};
@@ -89,6 +91,14 @@ fn main() -> ExitCode {
         tray::serve()
     } else if args.first().is_some_and(|a| a == "--mcp") {
         mcp::serve(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--run") {
+        run::serve(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--hook") {
+        run::hook(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--serve") {
+        run::talk(&args[1..])
+    } else if args == ["aide"] && std::env::var_os("TERM_PROGRAM").is_some_and(|t| t == "luno") {
+        run::aide()
     } else {
         start_browser()
     };

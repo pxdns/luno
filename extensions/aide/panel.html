@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' chrome:; connect-src 'self' chrome: https: http://127.0.0.1:* http://localhost:*; img-src 'self' chrome: data:; object-src 'none'">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width">
+  <title>Aide</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.mjs"></script>
+</head>
+<body>
+  <header>
+    <button type="button" id="back" data-icon="back" aria-label="Back to the chat" title="Back to the chat" hidden></button>
+    <h1 id="title">Aide</h1>
+    <button type="button" id="fresh" data-icon="new" aria-label="New chat" title="New chat"></button>
+    <button type="button" id="old" data-icon="clock" aria-label="Old chats" title="Old chats"></button>
+    <button type="button" id="setup" data-icon="sliders" aria-label="Settings" title="Settings" aria-expanded="false"></button>
+  </header>
+
+  <main id="chat" aria-live="polite" tabindex="-1"></main>
+
+  <section id="settings" class="page" aria-label="Settings" hidden>
+    <div id="tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" data-tab="look">Appearance</button>
+      <button type="button" role="tab" data-tab="accounts">Accounts</button>
+      <button type="button" role="tab" data-tab="servers">MCP</button>
+      <button type="button" role="tab" data-tab="hooks">Hooks</button>
+      <button type="button" role="tab" data-tab="keeps">Privacy</button>
+    </div>
+
+    <div id="tab-look" role="tabpanel" aria-label="Appearance">
+      <fieldset id="modes" class="segments"><legend>Light or dark</legend></fieldset>
+      <fieldset id="themes"><legend>Theme</legend></fieldset>
+      <fieldset id="fonts" class="segments"><legend>Font</legend></fieldset>
+      <fieldset id="spaces" class="segments"><legend>Spacing</legend></fieldset>
+      <label class="slider">Text size <output id="sizeis" for="size"></output><input id="size" type="range" min="12" max="19" step="1"></label>
+      <div id="sample" aria-label="Example">
+        <div class="mine">What does this page sell?</div>
+        <div class="said"><p>Tea, in <strong>two kinds</strong>. The cheaper one is black tea at <code>3.20</code>.</p></div>
+      </div>
+      <button type="button" id="usual" class="quiet">Back to the usual look</button>
+    </div>
+
+    <div id="tab-accounts" role="tabpanel" aria-label="Accounts">
+      <ul id="accounts" class="rows"></ul>
+      <form id="add" class="card">
+        <h2>Add an account</h2>
+        <label>Provider <input id="provider" type="search" autocomplete="off" placeholder="Search OpenCode Zen, NVIDIA and more"></label>
+        <div id="providers" role="listbox" aria-label="Providers"></div>
+        <div id="details" hidden>
+          <div id="asks"></div>
+          <label id="keyline">Key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label id="fileline" hidden>Key file, whole <textarea id="keyfile" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+          <label>Your name for it, if you like <input id="own" autocomplete="off" placeholder="such as school"></label>
+          <p id="page"></p>
+          <button type="submit" class="main">Add account</button>
+        </div>
+        <p id="problem" class="problem" role="alert"></p>
+      </form>
+      <p id="kept" class="note"></p>
+    </div>
+
+    <div id="tab-servers" role="tabpanel" aria-label="MCP servers">
+      <p class="note">MCP servers give Aide more tools. It also finds those in your folder's <code>.mcp.json</code>, and asks you before it uses one.</p>
+      <ul id="servers" class="rows"></ul>
+      <button type="button" id="again" class="quiet">Look for servers and start them again</button>
+      <form id="addserver" class="card">
+        <h2>Add a server</h2>
+        <label>Name <input id="servername" autocomplete="off" placeholder="such as notes"></label>
+        <label id="serverlinelabel">Address or command <input id="serverline" autocomplete="off" spellcheck="false"></label>
+        <label>Key, if the address needs one <input id="serverkey" type="password" autocomplete="off" spellcheck="false"></label>
+        <button type="submit" class="main">Add server</button>
+        <p id="serverproblem" class="problem" role="alert"></p>
+      </form>
+    </div>
+
+    <div id="tab-hooks" role="tabpanel" aria-label="Hooks">
+      <p class="note">Hooks are your own commands that run by themselves, such as a formatter after each change. They are set up in <code>.claude/settings.json</code>, in your folder or your home folder.</p>
+      <ul id="hooks" class="rows"></ul>
+      <button type="button" id="hooksagain" class="quiet">Look for hooks again</button>
+    </div>
+
+    <div id="tab-keeps" role="tabpanel" aria-label="Privacy">
+      <h2>Chats</h2>
+      <label class="check"><input id="keepchats" type="checkbox"> Keep chats on this computer, to go on with later</label>
+      <button type="button" id="forgetall" class="quiet">Delete all old chats</button>
+      <h2>Sites where it need not ask</h2>
+      <ul id="allowed" class="rows"></ul>
+      <h2>What it remembers</h2>
+      <ul id="notes" class="rows"></ul>
+    </div>
+  </section>
+
+  <section id="models" class="page" aria-label="Models" hidden>
+    <input id="find" type="search" autocomplete="off" placeholder="Search models" aria-label="Search models">
+    <div id="modellist" class="picks"></div>
+  </section>
+
+  <section id="efforts" class="page" aria-label="Effort" hidden>
+    <p class="note">More thinking can give better answers. It takes longer and can cost more.</p>
+    <div id="effortlist" class="picks"></div>
+  </section>
+
+  <section id="chats" class="page" aria-label="Old chats" hidden>
+    <input id="findchat" type="search" autocomplete="off" placeholder="Search old chats" aria-label="Search old chats">
+    <ul id="chatlist" class="rows"></ul>
+  </section>
+
+  <footer id="foot">
+    <ol id="todo" aria-label="What it is doing" hidden></ol>
+    <div id="ask" hidden></div>
+    <ul id="suggest" aria-label="Commands" hidden></ul>
+    <p id="status" role="status"></p>
+    <form id="write">
+      <textarea id="words" rows="1" aria-label="Message to Aide" placeholder="Ask, or type / for commands"></textarea>
+      <div class="row">
+        <button type="button" id="mode" data-icon="shield" title="What Aide may do without asking. Shift+Tab changes it"><span></span></button>
+        <button type="button" id="folder" data-icon="folder"><span></span></button>
+        <button type="submit" id="send" aria-label="Send" title="Send"></button>
+      </div>
+      <div class="row under">
+        <button type="button" id="model"><span></span></button>
+        <button type="button" id="effort" title="How hard the model thinks before it answers"><span></span></button>
+        <span id="full"></span>
+      </div>
+    </form>
+  </footer>
+</body>
+</html>
