@@ -17,7 +17,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason == "install") {
     chrome.tabs.create({ url: "welcome.html" });
   } else if (reason == "update") {
-    fromGroups().catch(console.error);
+    fromGroups().then(start).catch(console.error);
   }
 });
 chrome.runtime.onStartup.addListener(() => { start().catch(console.error); });

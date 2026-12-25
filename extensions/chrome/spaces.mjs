@@ -260,6 +260,9 @@ export const start = () => edit(async (state, now) => {
   for (const page of all.filter(tab => tab.pinned && addressOf(tab) == WAITING)) {
     if (isStray(page, all, state)) {
       await act(() => chrome.tabs.remove(page.id));
+      if ((await chrome.windows.get(page.windowId)).state == "minimized") { // that version took it for the one where tabs wait
+        await chrome.windows.update(page.windowId, { state: "normal", focused: true });
+      }
     } else {
       await act(() => chrome.tabs.update(page.id, { pinned: false }));
     }
