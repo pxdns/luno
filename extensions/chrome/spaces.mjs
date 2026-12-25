@@ -80,14 +80,22 @@ const note = (state, room, list) => {
   state.waiting = { room, tabs: list.map(({ tab, space }) => ({ id: tab.id, url: addressOf(tab), space })) };
 };
 
-/** The Space that a window shows: after a new start, the one that has no door there. */
+/** The Space that a window shows: after a new start, the one that has no door there; after an update of luno there are no doors. */
 function shownIn(windowId, tabs, state, now) {
   const has = id => state.spaces.some(space => space.id == id);
   if (has(now.at[windowId])) {
     return now.at[windowId];
   }
   const doors = tabs.filter(isDoor).map(tab => addressOf(tab).slice(DOOR.length));
-  return (doors.length && state.spaces.find(space => !doors.includes(space.id)) || state.spaces[0]).id;
+  if (doors.length) {
+    return (state.spaces.find(space => !doors.includes(space.id)) ?? state.spaces[0]).id;
+  }
+  if (has(state.shown[windowId])) {
+    return state.shown[windowId];
+  }
+  // The first versions did not note it. The Space in front is one without tabs that wait.
+  const first = !Object.keys(state.shown).length && state.waiting.tabs.length;
+  return (first && state.spaces.find(space => !state.waiting.tabs.some(one => one.space == space.id)) || state.spaces[0]).id;
 }
 
 const inWindow = windowId => chrome.tabs.query({ windowId });
@@ -273,7 +281,9 @@ export const start = () => edit(async (state, now) => {
   }
   for (const id of await windows(state)) {
     const tabs = await inWindow(id);
-    await show(id, shownIn(id, tabs, state, now), state, now);
+    const space = shownIn(id, tabs, state, now);
+    await show(id, space, state, now);
+    now.at[id] = space;
     for (const tab of tabs.filter(one => isDoor(one) && !one.active && one.title.includes("space.html"))) {
       await chrome.tabs.reload(tab.id).catch(() => {}); // Chrome loads old tabs late, and until then a door has no name
     }

@@ -9,6 +9,7 @@ const USUAL = {
   saved: [],
   mode: "auto",
   waiting: { room: null, tabs: [] }, // the window with the tabs of the Spaces that are not in front, and whose they are
+  shown: {}, // the Space of each window once more: Chrome forgets the other list, and closes luno's pages, when luno is updated
   newtab: { blur: 6, sky: "night", tiles: true },
   font: "",
   keepsake: false,
@@ -31,6 +32,9 @@ export function edit(change) {
     const state = await load(), now = await loadNow();
     const before = [JSON.stringify(state), JSON.stringify(now)];
     const answer = await change(state, now);
+    if (Object.keys(now.at).length) {
+      state.shown = { ...now.at };
+    }
     if (JSON.stringify(state) != before[0]) {
       await chrome.storage.local.set({ luno: state });
     }

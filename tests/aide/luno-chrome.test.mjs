@@ -174,6 +174,18 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await is("*a [Work] [Trip]");
       assert.equal((await kept()).length, 1);
 
+      // An update of luno closes its own pages, the doors too, and Chrome forgets what luno noted for the time it is open.
+      await door("Work");
+      await until(async () => (await row()).startsWith("[Space]"), "Work in front");
+      const before = await row();
+      await worker.evaluate(windowId => navigator.locks.request("luno", async () => { // all at once, before luno looks again
+        await chrome.tabs.remove((await chrome.tabs.query({ windowId })).filter(tab => (tab.pendingUrl || tab.url).includes("space.html#")).map(tab => tab.id));
+        await chrome.storage.session.remove("now");
+      }), here);
+      await is(before);
+      await door("Space");
+      await is("*a [Work] [Trip]");
+
       // A Space that is deleted takes only its own tabs along; without a second one there are no doors and no other window.
       const remove = name => side.evaluate(async one => { const { remove: end } = await import("./spaces.mjs"), { load } = await import("./store.mjs"); await end((await load()).spaces.find(space => space.name == one).id); }, name);
       await remove("Trip");
