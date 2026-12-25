@@ -59,11 +59,17 @@ Bedrock, Cloudflare, GitLab, SAP, Vertex and watsonx are tested for what is sent
 
 ## Try it in Chrome
 
-Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick this folder. Then press Aide's icon.
+1. Download [aide-for-chrome.zip](https://github.com/pxdns/luno/raw/main/extensions/aide-for-chrome.zip) and unpack it into a folder that you keep.
+2. Open `chrome://extensions` and turn on Developer mode.
+3. Choose "Load unpacked" and pick that folder.
+4. Press Aide's icon, or Alt+Shift+A, and add an account with your key.
+
+It is not in the Chrome Web Store, so Chrome does not update it by itself. For a newer one, unpack the new file over the old folder
+and press the round arrow on Aide's card in `chrome://extensions`.
 
 ## Work on it
 
     node --test tests/aide/*.test.mjs                  # the agent, and the extension in Chromium (needs Playwright)
     scripts/test-fork test_aide                        # in the built luno
     node extensions/aide/make-providers.mjs https://models.dev/api.json   # a newer list of providers
-    scripts/pack-aide                                  # aide-for-chrome.zip
+    scripts/pack-aide                                  # extensions/aide-for-chrome.zip, after every change here

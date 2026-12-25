@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Packs Aide for Chrome.
 
-usage: scripts/pack-aide [OUT]    writes OUT (aide-for-chrome.zip), with the licence in it
+usage: scripts/pack-aide [OUT]      writes OUT (extensions/aide-for-chrome.zip), with the licence in it
+       scripts/pack-aide --check    says whether that file still holds what the folder holds
 """
 import json
 import os
@@ -14,16 +15,32 @@ AIDE = os.path.join(ROOT, "extensions", "aide")
 NOT = {"make-providers.mjs", "tui.mjs", "README.md"}  # not used in Chrome
 
 
+READY = os.path.join(ROOT, "extensions", "aide-for-chrome.zip")
+
+
+def files():
+    names = sorted(os.path.relpath(os.path.join(folder, n), AIDE) for folder, _, all_ in os.walk(AIDE) for n in all_ if n not in NOT)
+    paths = {name.replace(os.sep, "/"): os.path.join(AIDE, name) for name in names} | {"LICENSE": os.path.join(ROOT, "LICENSE")}
+    held = {}
+    for name, path in paths.items():
+        with open(path, "rb") as f:
+            held[name] = f.read()
+    return held
+
+
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else "aide-for-chrome.zip"
-    with open(os.path.join(AIDE, "manifest.json")) as f:
-        version = json.load(f)["version"]
-    names = [os.path.relpath(os.path.join(folder, n), AIDE) for folder, _, files in os.walk(AIDE) for n in files if n not in NOT]
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in sorted(names):
-            z.write(os.path.join(AIDE, name), name)
-        z.write(os.path.join(ROOT, "LICENSE"), "LICENSE")
-    print(f"{out}: Aide {version}, {len(names) + 1} files, {os.path.getsize(out) // 1024} KB")
+    held = files()
+    if sys.argv[1:] == ["--check"]:
+        with zipfile.ZipFile(READY) as z:
+            if {name: z.read(name) for name in z.namelist()} != held:
+                sys.exit("extensions/aide-for-chrome.zip is old: run scripts/pack-aide")
+        print("extensions/aide-for-chrome.zip is up to date")
+        return
+    out = sys.argv[1] if len(sys.argv) > 1 else READY
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in held.items():  # one date for all, so that the same files give the same zip
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED, 9)
+    print(f"{out}: Aide {json.loads(held['manifest.json'])['version']}, {len(held)} files, {os.path.getsize(out) // 1024} KB")
 
 
 main()
