@@ -9,6 +9,8 @@ that is playing, Lull, Keepsake and Aide. It needs Chrome 144 or newer.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Press **Load unpacked** and choose the folder.
 
+The same with pictures: [luno's help page](https://thebrowserluno.vercel.app/help.html).
+
 To update, unpack the new zip over the old folder and press the round arrow on luno's card in `chrome://extensions`.
 Without that, Chrome goes on with the old version.
 
