@@ -158,6 +158,33 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await space("Space");
       await is("*a");
 
+      // After a crash Chrome may open fewer of the waiting tabs. The one that is missing comes back to its Space, and only then.
+      const lose = crash => worker.evaluate(crashed => navigator.locks.request("luno", async () => {
+        const { luno } = await chrome.storage.local.get("luno");
+        await chrome.tabs.remove(luno.waiting.tabs.find(one => one.url.endsWith("/c")).id);
+        if (crashed) {
+          luno.waiting.tabs = luno.waiting.tabs.map(one => ({ ...one, id: one.id + 5000 }));
+          await chrome.storage.session.remove("now");
+          await chrome.storage.local.set({ luno });
+        }
+      }), crash);
+      const cs = () => worker.evaluate(async () => (await chrome.tabs.query({ url: "http://tea.example/c" })).length);
+      await lose(true);
+      await until(async () => await cs() == 1, "the lost tab");
+      await space("Work");
+      await until(async () => /^\*?newtab \*?b \*?c$/.test(await row()), "Work whole again").catch(async () => assert.equal(await row(), "newtab b c"));
+      await space("Space");
+      await is("*a");
+      await lose(false); // the person closed it
+      await new Promise(done => setTimeout(done, 400));
+      assert.equal(await cs(), 0);
+      await space("Work");
+      await is("newtab *b");
+      await add("http://tea.example/c");
+      await is("newtab b *c");
+      await space("Space");
+      await is("*a");
+
       // Chrome opens pinned tabs again at every start: the page of the waiting window, which was pinned once, may come back in the wrong window.
       await worker.evaluate(id => chrome.tabs.create({ windowId: id, url: "waiting.html", pinned: true, active: false }), here);
       const extra = await worker.evaluate(async () => (await chrome.windows.create({})).id);
@@ -168,7 +195,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
 
       // An update makes Chrome forget what luno noted for the time it is open.
       await space("Work");
-      await until(async () => /^newtab \*?c \*?b$/.test(await row()), "Work in front");
+      await until(async () => /^newtab \*?b \*?c$/.test(await row()), "Work in front");
       const before = await row();
       await worker.evaluate(() => navigator.locks.request("luno", () => chrome.storage.session.remove("now")));
       await side.reload();
@@ -226,7 +253,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       const empty = await add("chrome://newtab/");
       await is("a *newtab");
       await go("Work", empty);
-      await is("c b *newtab");
+      await is("b c *newtab");
       await go("Trip", empty);
       await is("*newtab");
       await go("Space", empty);
@@ -247,7 +274,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await remove("Trip");
       await is("*a");
       await space("Work");
-      await until(async () => /^\*?c \*?b$/.test(await row()), "Work in front");
+      await until(async () => /^\*?b \*?c$/.test(await row()), "Work in front");
       await remove("Work");
       await is("*a");
       await until(async () => !(await kept()).length, "no window for waiting tabs");
