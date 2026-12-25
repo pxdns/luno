@@ -153,7 +153,7 @@ h1 {
   }
 }
 
-#island { position: fixed; right: 16px; bottom: 16px; width: min(330px, calc(100vw - 32px)); z-index: 1; }
+#island { position: fixed; right: 16px; bottom: 16px; width: min(288px, calc(100vw - 32px)); z-index: 1; }
 
 #corner {
   position: fixed;

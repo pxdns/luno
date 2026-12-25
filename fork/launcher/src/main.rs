@@ -84,7 +84,7 @@ fn main() -> ExitCode {
     let result = if args.first().is_some_and(|a| a == "--pty") {
         pty::serve(&args[1..])
     } else if args.first().is_some_and(|a| a == "--media") {
-        media::serve()
+        media::serve(&args[1..])
     } else if args.first().is_some_and(|a| a == "--notch") {
         notch::tell()
     } else if args.first().is_some_and(|a| a == "--keyring") {

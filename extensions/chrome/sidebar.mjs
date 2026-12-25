@@ -6,9 +6,9 @@
 
 import { halo, timers } from "./halo.mjs";
 import { ICONS } from "./icons.mjs";
-import { $, button, favicon, icon, make, mark, menu, paint, tell } from "./parts.mjs";
+import { $, button, favicon, icon, make, mark, menu, paint, scrolling, slide, tell } from "./parts.mjs";
 import { searching } from "./search.mjs";
-import { addressOf, alter, create, go, isNew, isPage, keep, look, moveTab, openKept, order, remove, reopen, save, unkeep } from "./spaces.mjs";
+import { addressOf, alter, create, go, isNew, isPage, keep, look, moveTab, openKept, order, remove, reopen, save, step, unkeep } from "./spaces.mjs";
 import { changed } from "./store.mjs";
 
 const { id: windowId } = await chrome.windows.getCurrent();
@@ -40,6 +40,7 @@ $("tools").append(
 $("fresh").prepend(icon("plus"));
 $("fresh").addEventListener("click", () => chrome.tabs.create({ windowId }));
 halo($("halo"));
+scrolling($("spaces"), by => $("page").hidden && $("edit").hidden && step(windowId, by).catch(tell));
 
 searching($("find"), $("found"), { windowId, shown(any) {
   $("found").hidden = !any;
@@ -172,6 +173,8 @@ async function draw() {
   if (mine != drawing || carried !== null) {
     return;
   }
+  const place = ({ state, space }) => state.spaces.findIndex(one => one.id == space.id);
+  slide($("lists"), now ? Math.sign(place(next) - place(now)) : 0);
   now = { ...next, all: [...next.essentials, ...next.kept.map(one => one.tab).filter(Boolean), ...next.tabs] };
   const { state, space, essentials, kept, tabs, folders } = now;
   if ($("edit").hidden) {

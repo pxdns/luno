@@ -15,11 +15,12 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 
 - **Spaces.** Each Space is a tab group, so your Spaces are where Chrome has your tabs: in the row at the top,
   or down the left with vertical tabs. Press one there and it opens, while the others fold away. The new tab shows
-  them on the same side. Each has its own colour, icon, kept pages and download folder.
+  them on the same side. On the new tab and in the sidebar, scroll right or left to go to the next one. Each has its own colour, icon, kept pages and download folder.
 - **The sidebar**, in Chrome's side panel: `Alt+Shift+L`.
 - **Blocker.** [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill, with a panel of our
   own. The lists for single countries are left out to keep the download small.
-- **Halo.** What plays in any tab, with the page's own next and previous. For other apps too, luno itself has to be
+- **Halo, the player.** Pin the extension (puzzle piece, then the pin) and its button opens the player beside Chrome's
+  own media button, which no extension can change or replace. It is on the new tab and in the sidebar too. It shows what plays in any tab, with the page's own next and previous. For other apps too, luno itself has to be
   installed, in a version after 1.0.2, as an extension cannot see other apps. Run once:
 
   ```
@@ -32,7 +33,7 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 
 ## What Chrome does not allow
 
-- An extension cannot change Chrome's own tab strip, address bar or menus.
+- An extension cannot change Chrome's own tab strip, address bar, media button or menus.
 - Chrome does not tell extensions whether vertical tabs are on. The new tab finds out by measuring the window; you can
   also choose the side yourself in Settings.
 - Incognito windows are left alone.

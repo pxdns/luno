@@ -5,9 +5,9 @@
 /** The new tab: a search and the person's sites on luno's sky, with the Spaces where Chrome has its tabs. */
 
 import { halo } from "./halo.mjs";
-import { $, button, favicon, make, mark, paint, tell } from "./parts.mjs";
+import { $, button, favicon, make, mark, paint, scrolling, tell } from "./parts.mjs";
 import { searching } from "./search.mjs";
-import { go, look } from "./spaces.mjs";
+import { go, look, step } from "./spaces.mjs";
 import { changed, edit, load, loadNow } from "./store.mjs";
 
 const { id: windowId } = await chrome.windows.getCurrent();
@@ -22,23 +22,29 @@ function tick() {
 tick();
 
 /**
- * Chrome tells extensions nothing about its vertical tabs, but they take room beside the page. So does the side
- * panel; while that is open, only the way from the window's left edge to the page counts, which the mouse gives away.
+ * Chrome tells extensions nothing about its vertical tabs, but they take room to the left of the page. The mouse gives
+ * that away: it knows its place on the screen and in the page. Before it moves, all that is missing beside the page counts.
  */
 async function measure(event) {
-  const zoom = await chrome.tabs.getZoom();
-  const panel = (await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] })).some(one => one.windowId == windowId);
-  let left;
-  if (event?.isTrusted) {
-    const { side } = (await chrome.sidePanel.getLayout?.()) ?? {};
-    left = panel && side == "left" ? undefined : event.screenX - event.clientX * zoom - screenX > 30;
-  } else if (!panel) {
-    left = outerWidth - innerWidth * zoom > 30;
+  const open = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] });
+  const panel = open.some(one => one.windowId == windowId || one.windowId == -1); // -1: Chrome does not say which
+  if (panel && (!event || (await chrome.sidePanel.getLayout?.())?.side == "left")) {
+    return; // the side panel takes room too
   }
-  if (left !== undefined && left != (await loadNow()).beside) {
+  const zoom = await chrome.tabs.getZoom();
+  const left = (event ? event.screenX - screenX - event.clientX * zoom : outerWidth - innerWidth * zoom) > 30;
+  if (left != (await loadNow()).beside) {
     await edit((state, now) => { now.beside = left; });
   }
 }
+let gap = null;
+addEventListener("pointermove", event => {
+  const now = Math.round((event.screenX - event.clientX - screenX) / 30);
+  if (event.isTrusted && now != gap) {
+    gap = now;
+    measure(event).catch(console.error);
+  }
+});
 
 async function draw() {
   const { mode, newtab, tabs } = await load();
@@ -72,6 +78,7 @@ async function draw() {
 }
 
 halo($("island"));
+scrolling($("spaces"), by => step(windowId, by).catch(tell));
 searching($("find"), $("found"), { windowId, here: true, shown(any) {
   $("found").hidden = !any;
   $("tiles").style.visibility = any ? "hidden" : "";
@@ -80,8 +87,6 @@ searching($("find"), $("found"), { windowId, here: true, shown(any) {
 changed(() => draw().catch(tell));
 chrome.storage.local.onChanged.addListener(({ picture }) => picture && draw().catch(tell));
 night.addEventListener("change", draw);
-addEventListener("resize", () => measure());
-addEventListener("pointermove", measure, { once: true });
 await measure();
 await draw();
 document.body.dataset.ready = "true";

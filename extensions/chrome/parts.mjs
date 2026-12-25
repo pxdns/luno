@@ -60,6 +60,43 @@ export async function dress() {
 dress();
 changed(dress);
 
+/**
+ * Scrolling right or left goes to the next Space or the one before; over `row`, where the Spaces are, up and down too.
+ * One move of the fingers is one Space, however long it runs on.
+ */
+export function scrolling(row, go) {
+  let sum = 0, done = false, still;
+  const wait = () => {
+    clearTimeout(still);
+    still = setTimeout(() => { sum = 0; done = false; }, 160);
+  };
+  document.addEventListener("visibilitychange", () => { // the rest of the move that led here still arrives
+    done = true;
+    wait();
+  });
+  addEventListener("wheel", event => {
+    const over = row.contains(event.target);
+    const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey || over ? event.deltaY : 0;
+    if (!by || event.ctrlKey || (event.target.closest?.("input, textarea, select") && !over)) {
+      return;
+    }
+    event.preventDefault(); // Chrome would go back a page
+    wait();
+    sum += by * (event.deltaMode ? 30 : 1);
+    if (!done && Math.abs(sum) >= 40) {
+      done = true;
+      go(Math.sign(sum));
+    }
+  }, { passive: false });
+}
+
+/** Lets `node` come in from the side that the person went to. */
+export function slide(node, by) {
+  if (by && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    node.animate([{ transform: `translateX(${by * 28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+  }
+}
+
 /** A menu beside what was pressed: `[[words, action], …]`, with null for a line between. */
 export function menu(event, lines) {
   event.preventDefault();

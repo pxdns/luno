@@ -10,7 +10,6 @@ import { ask as askHelper, watch } from "./helper.mjs";
 import { closed, folderOf, looked, opened, pressed, step } from "./spaces.mjs";
 import { edit } from "./store.mjs";
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 // Keys and copied texts are for luno's own pages, not for what runs beside a website.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 
@@ -34,7 +33,9 @@ chrome.tabGroups.onUpdated.addListener(group => { pressed(group).catch(console.e
 chrome.windows.onRemoved.addListener(windowId => { closed(windowId); });
 
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command == "aide" && tab) {
+  if (command == "sidebar" && tab) {
+    chrome.sidePanel.open({ windowId: tab.windowId });
+  } else if (command == "aide" && tab) {
     chrome.sidePanel.open({ windowId: tab.windowId }); // at once: Chrome allows it only right after the keys
     chrome.storage.session.set({ view: { name: "aide", at: Date.now() } });
   } else if (tab && command.endsWith("-space")) {

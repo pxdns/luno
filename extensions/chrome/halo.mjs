@@ -116,6 +116,7 @@ export function halo(box) {
   let tabs = [], app = null, picked = null, track = null, events = [], timer = null, dragging = false, helped = false;
   const back = make("div", { className: "back" });
   const art = make("img", { alt: "" });
+  art.addEventListener("error", () => { art.hidden = true; });
   const cover = make("div", { className: "art" }, icon("music"), art);
   const title = make("strong"), artist = make("span");
   const words = make("button", { type: "button", className: "words", title: "Show the tab" }, title, artist);
@@ -160,7 +161,7 @@ export function halo(box) {
 
   function all() {
     // Chrome tells the computer what its tabs play, so that comes back from there: once is enough.
-    const own = app && (/chrom|edge|brave/i.test(app.source) || tabs.some(one => one.title == app.title));
+    const own = app && tabs.some(one => one.title == app.title);
     return [...tabs, ...(app && !own ? [{ ...app, key: "app", app: true, position: app.position + (app.playing ? (Date.now() - app.at) / 1000 : 0), next: true, previous: true }] : [])];
   }
 

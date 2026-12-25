@@ -8,7 +8,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlgNbyM7fUBZdrHR4M040ADYhWEurFDSV3nHOad5UZYlpNJMiP72J7EaZ0w9bn9+T7C78io1R7TAR+R8oHXw0ON8QDwyO/kjYtvlpzKgJRpCQZmhcKzjSE1Q3ID3dTZmghBg5rjscKfjEEmMKPHAW4y3hZIQV0QVrBKqjHx+pSBKOtIoM82n8yCv/7Wvqvz8tQodsgP0t7GuE7O9UuswIClLGWnvlvBXuZSEkfOTVGE/ot5Fd50ArhhCK8wUf4kxxA2vx5FXl+Sy9K+OA6ILn43Y9MUbMwDFqIbQNIedtlNix+B74BShBryiriI4wn7IOnViLqbXatFIUBHv6BmQMlwIDAQAB",
   "default_locale": "en",
   "icons": { "16": "img/icon_16.png", "32": "img/icon_32.png", "64": "img/icon_64.png", "128": "img/icon_128.png" },
-  "action": { "default_title": "Open the sidebar" },
+  "action": { "default_title": "What is playing", "default_popup": "player.html" },
   "background": { "service_worker": "background.mjs", "type": "module" },
   "side_panel": { "default_path": "sidebar.html" },
   "options_ui": { "page": "settings.html", "open_in_tab": true },
@@ -18,7 +18,7 @@
   "host_permissions": ["<all_urls>"],
   "incognito": "not_allowed",
   "commands": {
-    "_execute_action": { "suggested_key": { "default": "Alt+Shift+L" } },
+    "sidebar": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "Open the sidebar" },
     "aide": { "suggested_key": { "default": "Alt+Shift+A" }, "description": "Open Aide" },
     "next-space": { "suggested_key": { "default": "Alt+Shift+Period" }, "description": "Go to the next Space" },
     "last-space": { "suggested_key": { "default": "Alt+Shift+Comma" }, "description": "Go to the Space before" }
