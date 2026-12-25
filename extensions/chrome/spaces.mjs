@@ -35,10 +35,17 @@ async function act(change) {
 
 // ---- which tab is in which Space ----
 
+/**
+ * An earlier version pinned the first page of the window where tabs wait. Chrome opens pinned tabs again at every start,
+ * in whichever window comes first: there it says nothing about the tabs beside it.
+ */
+const isStray = (page, all, state) => page.pinned && all.some(tab => tab.windowId == page.windowId && tab.id != page.id)
+  && !all.some(tab => tab.windowId == page.windowId && isOwn(tab) && isPage(addressOf(tab)) && state.waiting.tabs.some(one => one.url == addressOf(tab)));
+
 /** The windows where tabs wait. There is one, or none; more only for a moment after Chrome has opened its windows again. */
 async function rooms(state) {
   const all = await chrome.tabs.query({ windowType: "normal" });
-  const found = new Set(all.filter(tab => addressOf(tab) == WAITING).map(tab => tab.windowId));
+  const found = new Set(all.filter(tab => addressOf(tab) == WAITING && !isStray(tab, all, state)).map(tab => tab.windowId));
   if (!found.size && all.some(tab => tab.windowId == state.waiting.room && state.waiting.tabs.some(one => one.id == tab.id && one.url == addressOf(tab)))) {
     const room = await chrome.windows.get(state.waiting.room);
     if (room.state == "minimized") { // its first page is gone, as after an update of the extension
@@ -121,7 +128,6 @@ async function room(state) {
     return found;
   }
   const made = await chrome.windows.create({ url: WAITING, state: "minimized", focused: false });
-  await chrome.tabs.update(made.tabs[0].id, { pinned: true, autoDiscardable: true });
   return made.id;
 }
 
@@ -250,6 +256,14 @@ export const tidy = () => edit(arrange);
 
 /** Chrome has opened windows, maybe those of last time: no window stays at a door, and the one where tabs wait is minimised again. */
 export const start = () => edit(async (state, now) => {
+  const all = await chrome.tabs.query({});
+  for (const page of all.filter(tab => tab.pinned && addressOf(tab) == WAITING)) {
+    if (isStray(page, all, state)) {
+      await act(() => chrome.tabs.remove(page.id));
+    } else {
+      await act(() => chrome.tabs.update(page.id, { pinned: false }));
+    }
+  }
   await arrange(state, now);
   for (const id of await rooms(state)) {
     await chrome.windows.update(id, { state: "minimized" });

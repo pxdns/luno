@@ -166,6 +166,14 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await door("Space");
       await is("*a [Work] [Trip]");
 
+      // Chrome opens pinned tabs again at every start: the page of the waiting window, which was pinned once, may come back in the wrong window.
+      await worker.evaluate(id => chrome.tabs.create({ windowId: id, url: "waiting.html", pinned: true, active: false }), here);
+      const extra = await worker.evaluate(async () => (await chrome.windows.create({})).id);
+      await until(async () => !(await kept()).includes(here), "the page gone from the window in front");
+      await worker.evaluate(id => chrome.windows.remove(id), extra);
+      await is("*a [Work] [Trip]");
+      assert.equal((await kept()).length, 1);
+
       // A Space that is deleted takes only its own tabs along; without a second one there are no doors and no other window.
       const remove = name => side.evaluate(async one => { const { remove: end } = await import("./spaces.mjs"), { load } = await import("./store.mjs"); await end((await load()).spaces.find(space => space.name == one).id); }, name);
       await remove("Trip");
