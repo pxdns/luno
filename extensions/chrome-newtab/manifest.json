@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "luno new tab for Chrome",
+  "version": "1.0.0",
+  "description": "A new tab with a real sky, in a colour of your own. It changes nothing else.",
+  "homepage_url": "https://thebrowserluno.vercel.app",
+  "minimum_chrome_version": "144",
+  "icons": { "16": "img/icon_16.png", "32": "img/icon_32.png", "64": "img/icon_64.png", "128": "img/icon_128.png" },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "permissions": ["favicon", "search", "storage", "topSites"],
+  "incognito": "not_allowed"
+}

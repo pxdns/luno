@@ -7,18 +7,12 @@
 import { calendar } from "./halo.mjs";
 import { turn } from "./copied.mjs";
 import { $, icon, make, tell } from "./parts.mjs";
+import { dataOf, own } from "./picture.mjs";
 import { forget, reopen } from "./spaces.mjs";
 import { changed, edit, load } from "./store.mjs";
 
 const { id: windowId } = await chrome.windows.getCurrent();
 const LARGEST = 25 * 1024 * 1024;
-
-const dataOf = blob => new Promise((done, failed) => {
-  const reader = new FileReader();
-  reader.onload = () => done(reader.result);
-  reader.onerror = () => failed(new Error("The file could not be read."));
-  reader.readAsDataURL(blob);
-});
 
 for (const [id, drawing, words] of [["looks", "palette", "Look"], ["newtab", "tab", "New tab"], ["player", "music", "Halo"], ["copied", "clipboard", "Keepsake"], ["dates", "island/calendar", "Calendars"], ["saved", "folder", "Saved Spaces"], ["more", "sliders", "More"]]) {
   $("index").append(make("a", { href: `#${id}` }, icon(drawing), words));
@@ -87,13 +81,7 @@ $("blur").addEventListener("change", () => {
   localStorage.setItem("luno.newtab.blur", $("blur").value); // Lull has the same sky
   edit(state => { state.newtab.blur = Number($("blur").value); });
 });
-files("picturefile", "picture", async file => {
-  const picture = await createImageBitmap(file).catch(() => { throw new Error("That is not a picture that Chrome can show."); });
-  const part = Math.min(1, 3000 / Math.max(picture.width, picture.height));
-  const canvas = new OffscreenCanvas(picture.width * part, picture.height * part); // drawn anew, so nothing else that the file says is kept
-  canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
-  await chrome.storage.local.set({ picture: await dataOf(await canvas.convertToBlob({ type: "image/webp", quality: 0.88 })) });
-});
+files("picturefile", "picture", own);
 $("nopicture").addEventListener("click", () => chrome.storage.local.remove("picture"));
 $("keepsake").addEventListener("change", () => turn($("keepsake").checked).catch(tell));
 
