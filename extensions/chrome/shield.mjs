@@ -20,6 +20,7 @@ const ask = (what, more = {}) => chrome.runtime.sendMessage({ what, ...more });
 async function set(next) {
   level = await ask("setFilteringMode", { hostname: site.hostname, level: next });
   draw();
+  await new Promise(done => setTimeout(done, 450)); // Chrome needs a moment until its new rules count for every request
   await chrome.tabs.reload(tab.id);
 }
 

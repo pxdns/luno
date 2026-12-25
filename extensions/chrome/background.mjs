@@ -7,7 +7,7 @@
 import "./js/background.js"; // uBlock Origin Lite: scripts/pack-chrome puts it there
 import { remember } from "./copied.mjs";
 import { ask as askHelper, watch } from "./helper.mjs";
-import { closed, folderOf, looked, opened, pressed, step } from "./spaces.mjs";
+import { closed, folderOf, fromGroups, looked, run, start, step, tidy } from "./spaces.mjs";
 import { edit } from "./store.mjs";
 
 // Keys and copied texts are for luno's own pages, not for what runs beside a website.
@@ -16,21 +16,31 @@ chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason == "install") {
     chrome.tabs.create({ url: "welcome.html" });
+  } else if (reason == "update") {
+    fromGroups().catch(console.error);
   }
 });
+chrome.runtime.onStartup.addListener(() => { start().catch(console.error); });
+chrome.windows.onCreated.addListener(() => { setTimeout(() => start().catch(console.error), 600); }); // when its tabs are there
 
-chrome.tabs.onCreated.addListener(tab => { opened(tab).catch(console.error); });
+let soon;
+const later = () => {
+  clearTimeout(soon);
+  soon = setTimeout(() => tidy().catch(console.error), 60);
+};
+for (const event of ["onCreated", "onMoved", "onAttached", "onRemoved"]) {
+  chrome.tabs[event].addListener(later);
+}
 chrome.tabs.onActivated.addListener(({ tabId }) => { looked(tabId).catch(console.error); });
 chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if ("groupId" in change) {
-    looked(tabId).catch(console.error);
+  if ("pinned" in change) {
+    later();
   }
   if (change.audible) { // for Halo
     edit((state, now) => { now.heard = [tabId, ...now.heard.filter(id => id != tabId)].slice(0, 8); });
   }
 });
-chrome.tabGroups.onUpdated.addListener(group => { pressed(group).catch(console.error); });
-chrome.windows.onRemoved.addListener(windowId => { closed(windowId); });
+chrome.windows.onRemoved.addListener(windowId => { closed(windowId).catch(console.error); });
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command == "sidebar" && tab) {
@@ -66,6 +76,9 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
     remember(message.text).catch(console.error);
   } else if (message.what == "luno:styles" && /^(css\.[\w.-]+|filteringModeDetails)$/.test(message.key)) {
     chrome.storage.local.get(message.key).then(found => answer(found[message.key] ?? null)); // pages get no other part of the storage
+    return true;
+  } else if (message.what == "luno:space" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
+    run(message).then(answer);
     return true;
   } else if (message.what == "luno:helper" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
     askHelper(message.command);

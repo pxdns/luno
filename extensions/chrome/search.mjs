@@ -6,7 +6,7 @@
 
 import { favicon, icon, make, mark } from "./parts.mjs";
 import { load } from "./store.mjs";
-import { go } from "./spaces.mjs";
+import { go, reveal } from "./spaces.mjs";
 
 export const PLACES = { Lull: ["lull.html", "leaf"], Keepsake: ["keepsake.html", "clipboard"], "Filter lists": ["dashboard.html", "security"], "Saved Spaces": ["settings.html#saved", "library"], Settings: ["settings.html", "settings"] };
 
@@ -42,8 +42,7 @@ export async function find(words, windowId, here) {
   for (const tab of (await chrome.tabs.query({ windowType: "normal" })).filter(tab => fits(tab.title, tab.url) && !tab.url.startsWith(chrome.runtime.getURL(""))).slice(0, 5)) {
     seen.add(tab.url);
     list.push({ draw: () => favicon(tab.url), text: tab.title, about: "Open tab", run: async () => {
-      await chrome.tabs.update(tab.id, { active: true });
-      await chrome.windows.update(tab.windowId, { focused: true });
+      await reveal(tab.id, windowId);
     } });
   }
   const { spaces } = await load();
