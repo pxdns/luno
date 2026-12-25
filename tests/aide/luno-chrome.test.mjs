@@ -372,9 +372,15 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await Promise.all([page, film, song, player].map(one => one.close()));
     });
 
-    await t.test("Keepsake remembers only when it is on", async () => {
+    await t.test("tabs change their look, and Keepsake remembers only when it is on", async () => {
       const settings = watched(await context.newPage());
       await settings.goto(own("settings.html"));
+      assert.equal(await side.locator("html").getAttribute("data-tabs"), "tint");
+      const made = page => page.locator(".tab").first().evaluate(node => getComputedStyle(node).backgroundImage);
+      assert.doesNotMatch(await made(settings), /feTurbulence/);
+      await settings.getByRole("button", { name: "Brushed metal" }).click();
+      await until(async () => /feTurbulence/.test(await made(settings)), "a tab of metal");
+      await side.locator('html[data-tabs="metal"]').waitFor({ state: "attached" });
       await settings.locator("#keepsake").check();
       await until(() => worker.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).some(one => one.js.some(file => file.endsWith("copy.js")))), "its script for pages");
       const page = await context.newPage();

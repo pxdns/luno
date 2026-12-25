@@ -26,6 +26,7 @@ for (const [id, drawing, words] of [["looks", "palette", "Look"], ["newtab", "ta
 
 const CHOICES = {
   mode: [{ auto: "As Chrome", light: "Light", dark: "Dark" }, state => state.mode, (state, value) => { state.mode = value; }],
+  tabs: [{ glass: "Glass", tint: "Tinted glass", metal: "Brushed metal" }, state => state.tabs, (state, value) => { state.tabs = value; }],
   sky: [{ bright: "Bright", dimmed: "Dimmed", night: "Night" }, state => state.newtab.sky, (state, value) => { state.newtab.sky = value; }],
 };
 for (const [id, [all, , set]] of Object.entries(CHOICES)) {

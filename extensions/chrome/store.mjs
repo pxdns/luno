@@ -10,6 +10,7 @@ const USUAL = {
   mode: "auto",
   waiting: { room: null, tabs: [] }, // the window with the tabs of the Spaces that are not in front, and whose they are
   shown: {}, // the Space of each window once more: Chrome forgets the other list, and closes luno's pages, when luno is updated
+  tabs: "tint", // what tabs are made of: "glass", "tint" or "metal"
   tabWidth: 230, // of a tab where all Spaces are over the page
   newtab: { blur: 6, sky: "night", tiles: true },
   font: "",

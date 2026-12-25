@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Metal by day, a theme from luno",
+  "version": "1.0.0",
+  "description": "Chrome's tabs and toolbar in brushed metal, for light mode.",
+  "theme": {
+    "images": {
+      "theme_frame": "img/metal.png",
+      "theme_frame_inactive": "img/metal_away.png",
+      "theme_tab_background": "img/tab.png",
+      "theme_toolbar": "img/bar.png"
+    },
+    "colors": {
+      "frame": [176, 181, 189],
+      "frame_inactive": [199, 203, 209],
+      "frame_incognito": [22, 28, 46],
+      "frame_incognito_inactive": [32, 39, 60],
+      "tab_background_text_incognito": [226, 234, 250],
+      "toolbar": [236, 238, 241],
+      "toolbar_text": [24, 27, 33],
+      "toolbar_button_icon": [44, 48, 56],
+      "tab_text": [20, 23, 28],
+      "tab_background_text": [24, 27, 33],
+      "tab_background_text_inactive": [58, 62, 70],
+      "bookmark_text": [24, 27, 33],
+      "omnibox_background": [250, 251, 252],
+      "omnibox_text": [20, 23, 28],
+      "ntp_background": [214, 218, 224],
+      "ntp_text": [24, 27, 33]
+    }
+  }
+}

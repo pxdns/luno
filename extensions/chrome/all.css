@@ -42,9 +42,6 @@ main { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto
 }
 .tab {
   border-radius: 22px;
-  background: var(--glass);
-  box-shadow: var(--rim);
-  &:is(:hover, .shown) { background: var(--lit); }
   &:has(.to:focus-visible) { outline: 2.5px solid var(--accent); outline-offset: 1px; }
   & .to { outline: none; height: 58px; padding: 0 18px; border-radius: 22px; font-size: 14.5px; }
   & > button:not(.to) { width: 32px; height: 32px; margin-inline-end: 10px; }
