@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "luno for Chrome",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "Spaces, a new tab, an ad blocker, a player for everything that is playing, Lull, Keepsake and Aide.",
   "homepage_url": "https://thebrowserluno.vercel.app",
   "minimum_chrome_version": "144",
@@ -16,10 +16,12 @@
   "content_scripts": [{ "matches": ["https://*/*", "http://*/*"], "js": ["media.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN" }],
   "permissions": ["alarms", "bookmarks", "declarativeNetRequest", "declarativeNetRequestFeedback", "downloads", "favicon", "history", "nativeMessaging", "notifications", "offscreen", "scripting", "search", "sidePanel", "storage", "tabGroups", "tabs", "topSites", "unlimitedStorage", "userScripts"],
   "host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [{ "resources": ["all.html"], "matches": ["<all_urls>"], "use_dynamic_url": true }],
   "incognito": "not_allowed",
   "commands": {
+    "spaces": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "All Spaces over the page" },
     "_execute_action": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "Open the Spaces and the player" },
-    "aide": { "suggested_key": { "default": "Alt+Shift+A" }, "description": "Open Aide" },
+    "aide": { "description": "Open Aide" },
     "next-space": { "suggested_key": { "default": "Alt+Shift+Period" }, "description": "Go to the next Space" },
     "last-space": { "suggested_key": { "default": "Alt+Shift+Comma" }, "description": "Go to the Space before" }
   }

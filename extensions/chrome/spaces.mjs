@@ -3,15 +3,15 @@
  * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
 
 /**
- * Spaces in Chrome. A window's row of tabs shows one Space. Every other Space is one tab in that row, its door: those
- * before it on the left, those after it on the right. Whoever goes to a door, by a press or by scrolling along the
- * row, gets that Space's tabs in place of these. Chrome cannot hide tabs, so the others wait in a minimised window of
- * their own, as they are. Pinned tabs are the Essentials. The person's own groups are never changed.
+ * Spaces in Chrome. A window's row of tabs shows one Space, and only its tabs. A swipe goes from one to the
+ * next (swipe.mjs, deck.mjs), and then that one's tabs take the place of these. Chrome cannot hide tabs, so the others wait in a
+ * minimised window of their own, as they are. Pinned tabs are the Essentials. The person's own groups are never changed.
  */
 
 import { edit, load, loadNow } from "./store.mjs";
 
 export const NEW_TAB = chrome.runtime.getURL("newtab.html");
+// Up to 1.0.3 every other Space was a tab of its own in the row, its door. An update takes them away.
 const DOOR = chrome.runtime.getURL("space.html#"), WAITING = chrome.runtime.getURL("waiting.html");
 const isNew = url => !url || url == NEW_TAB || /^(chrome|edge|brave):\/\/newtab/.test(url);
 export const addressOf = tab => tab.pendingUrl || tab.url || "";
@@ -50,6 +50,14 @@ async function rooms(state) {
     const room = await chrome.windows.get(state.waiting.room);
     if (room.state == "minimized") { // its first page is gone, as after an update of the extension
       found.add(room.id);
+    }
+  } else if (!found.size && !all.some(tab => tab.windowId == state.waiting.room)) { // Chrome has started anew, and that page is gone
+    const pages = state.waiting.tabs.map(one => one.url).filter(isPage);
+    for (const id of pages.length ? new Set(all.map(tab => tab.windowId)) : []) {
+      const here = all.filter(tab => tab.windowId == id).map(addressOf).filter(isPage);
+      if (!found.size && pages.every(url => here.includes(url)) && here.every(url => pages.includes(url))) {
+        found.add(id);
+      }
     }
   }
   return [...found];
@@ -150,41 +158,15 @@ async function putAway(tabs, id, state) {
   note(state, place, [...list.filter(one => !tabs.some(tab => tab.id == one.tab.id)), ...tabs.map(tab => ({ tab, space: id }))]);
 }
 
-/** Puts the doors of a window where they belong. A tab that Chrome opened after the last door goes before it. */
-async function doors(windowId, state, now) {
-  const tabs = await inWindow(windowId);
-  if (!tabs.length) {
-    return;
-  }
-  const at = state.spaces.findIndex(space => space.id == shownIn(windowId, tabs, state, now));
-  const wanted = state.spaces.filter((_, i) => i != at).map(space => DOOR + space.id);
-  const have = new Map();
-  for (const tab of tabs.filter(isDoor)) {
-    const url = addressOf(tab);
-    if (wanted.includes(url) && !have.has(url)) {
-      have.set(url, tab.id);
-    } else {
-      await act(() => chrome.tabs.remove(tab.id));
+/** Takes the doors of an earlier version out of a window, once they have told which Space is in front. */
+async function withoutDoors(windowId, state, now) {
+  const tabs = await inWindow(windowId), doors = tabs.filter(isDoor);
+  if (doors.length) {
+    now.at[windowId] = shownIn(windowId, tabs, state, now);
+    if (tabs.length == doors.length) {
+      await act(() => chrome.tabs.create({ windowId, active: true }));
     }
-  }
-  for (const url of wanted) {
-    if (!have.has(url)) {
-      have.set(url, (await act(() => chrome.tabs.create({ windowId, url, active: false }))).id);
-    }
-  }
-  const pinned = tabs.filter(tab => tab.pinned).length;
-  const ids = wanted.map(url => have.get(url));
-  const order = async () => (await inWindow(windowId)).map(tab => tab.id);
-  for (let i = 0; i < at; i++) {
-    if ((await order())[pinned + i] != ids[i]) {
-      await act(() => chrome.tabs.move(ids[i], { index: pinned + i }));
-    }
-  }
-  const last = ids.slice(at);
-  if (last.length && (await order()).slice(-last.length).join() != last.join()) {
-    for (const id of last) {
-      await act(() => chrome.tabs.move(id, { index: -1 }));
-    }
+    await act(() => chrome.tabs.remove(doors.map(tab => tab.id)));
   }
 }
 
@@ -197,7 +179,8 @@ async function front(windowId, state, now) {
   now.last[windowId] = tab.id;
 }
 
-async function show(windowId, id, state, now) {
+/** Puts the tabs of a Space in the place of these. The tab `along`, a new tab on which somebody swipes, stays in front and comes with them. */
+async function show(windowId, id, state, now, along) {
   const tabs = await inWindow(windowId);
   const from = shownIn(windowId, tabs, state, now);
   if (from == id) {
@@ -217,23 +200,30 @@ async function show(windowId, id, state, now) {
       }
     }
   }
-  const going = tabs.filter(isOwn);
+  const companion = tabs.find(tab => tab.id == along && tab.active && !tab.pinned && isNew(addressOf(tab)));
+  const going = tabs.filter(tab => isOwn(tab) && tab != companion);
   now.at[windowId] = id;
   // First the new tabs, then the old ones away: a window without tabs would close.
-  let next = lately(coming);
-  if (next) {
+  let next = companion ?? lately(coming);
+  if (coming.length) {
     await carry(coming, windowId);
-    await act(() => chrome.tabs.update(next.id, { active: true }));
     note(state, state.waiting.room, list.filter(one => one.space != id));
+  }
+  if (companion) { // it takes the place of the empty ones there
+    await act(() => chrome.tabs.remove(coming.filter(tab => isNew(addressOf(tab))).map(tab => tab.id)));
+    await act(() => chrome.tabs.move(companion.id, { index: -1 }));
+    await act(() => chrome.tabs.update(companion.id, { active: true })); // one that was in front where it waited came to the front here
+  } else if (next) {
+    await act(() => chrome.tabs.update(next.id, { active: true }));
   } else {
     next = await act(() => chrome.tabs.create({ windowId, active: true }));
   }
   now.last[windowId] = next.id;
   await putAway(going, from, state);
-  await doors(windowId, state, now);
+  await withoutDoors(windowId, state, now);
 }
 
-/** Puts everything in order: doors in every window, one window for what waits, and none if nothing does. */
+/** Puts everything in order: one window for what waits, and none if nothing does. */
 async function arrange(state, now) {
   const found = await rooms(state), seen = await windows(state);
   if (found.length) {
@@ -252,9 +242,12 @@ async function arrange(state, now) {
       await chrome.windows.remove(id).catch(() => {});
     }
     note(state, list.length ? found[0] : null, list);
+    if (list.length && !(await inWindow(found[0])).some(tab => addressOf(tab) == WAITING)) { // an update closes it, and it is the sign of this window
+      await act(() => chrome.tabs.create({ windowId: found[0], url: WAITING, index: 0, active: false }));
+    }
   }
   for (const id of seen) {
-    await doors(id, state, now);
+    await withoutDoors(id, state, now);
   }
 }
 
@@ -262,7 +255,7 @@ async function arrange(state, now) {
 
 export const tidy = () => edit(arrange);
 
-/** Chrome has opened windows, maybe those of last time: no window stays at a door, and the one where tabs wait is minimised again. */
+/** Chrome has opened windows, maybe those of last time: each has its Space again, and the one where tabs wait is minimised. */
 export const start = () => edit(async (state, now) => {
   const all = await chrome.tabs.query({});
   for (const page of all.filter(tab => tab.pinned && addressOf(tab) == WAITING)) {
@@ -275,38 +268,31 @@ export const start = () => edit(async (state, now) => {
       await act(() => chrome.tabs.update(page.id, { pinned: false }));
     }
   }
+  // Chrome numbers its windows anew at every start, in the same order.
+  const seen = await windows(state), last = Object.values(state.shown);
+  if (!seen.some(id => now.at[id] || state.shown[id])) {
+    for (const [i, id] of seen.entries()) {
+      if (last[i] && !(await inWindow(id)).some(isDoor)) {
+        now.at[id] = last[i];
+      }
+    }
+  }
   await arrange(state, now);
   for (const id of await rooms(state)) {
     await chrome.windows.update(id, { state: "minimized" });
   }
   for (const id of await windows(state)) {
-    const tabs = await inWindow(id);
-    const space = shownIn(id, tabs, state, now);
+    const space = shownIn(id, await inWindow(id), state, now);
     await show(id, space, state, now);
     now.at[id] = space;
-    for (const tab of tabs.filter(one => isDoor(one) && !one.active && one.title.includes("space.html"))) {
-      await chrome.tabs.reload(tab.id).catch(() => {}); // Chrome loads old tabs late, and until then a door has no name
-    }
   }
 });
 
-/** The person went to a tab. If it is a door, its Space opens; but Chrome also goes to one when the tab beside it is closed. */
+/** The person went to a tab: it is the one to come back to. */
 export const looked = tabId => edit(async (state, now) => {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (!tab?.active || (await rooms(state)).includes(tab.windowId)) {
-    return;
-  }
-  const { windowId } = tab;
-  if (!isDoor(tab)) {
-    now.last[windowId] = tab.id;
-    return;
-  }
-  const last = now.last[windowId]; // not known just after an update of the extension
-  if (last === undefined || (await chrome.tabs.get(last).catch(() => null))?.windowId == windowId) {
-    await show(windowId, addressOf(tab).slice(DOOR.length), state, now);
-  } else {
-    await front(windowId, state, now);
-    await doors(windowId, state, now);
+  if (tab?.active && !isDoor(tab) && !(await rooms(state)).includes(tab.windowId)) {
+    now.last[tab.windowId] = tab.id;
   }
 });
 
@@ -357,6 +343,19 @@ export async function look(windowId) {
   return { state, space, active: all.find(tab => tab.active), kept, tabs: here.filter(tab => !used.has(tab.id)) };
 }
 
+/** All the Spaces side by side, each with its tabs: those of the one in front, and those that wait. */
+export async function lookAll(windowId) {
+  const front = await look(windowId);
+  const away = await waiting(front.state);
+  const all = Object.fromEntries(front.state.spaces.map(space => {
+    const tabs = away.filter(one => one.space == space.id).map(one => one.tab);
+    const kept = space.kept.map(page => ({ ...page, tab: tabs.find(tab => addressOf(tab) == page.url) }));
+    return [space.id, { kept, tabs: tabs.filter(tab => !kept.some(page => page.tab == tab)) }];
+  }));
+  all[front.space.id] = { kept: front.kept, tabs: front.tabs };
+  return { ...front, all };
+}
+
 // ---- what a person does ----
 
 const tasks = {};
@@ -381,7 +380,7 @@ export const run = async ({ name, all }) => {
   }
 };
 
-export const go = task("go", (windowId, id) => edit((state, now) => show(windowId, id, state, now)));
+export const go = task("go", (windowId, id, along) => edit((state, now) => show(windowId, id, state, now, along)));
 
 /** The Space after the one in front, or before it, round and round. */
 export const step = task("step", (windowId, by) => edit(async (state, now) => {
@@ -426,7 +425,8 @@ export const create = task("create", (windowId, { name, icon, colour, folder: pl
 }));
 
 export const alter = task("alter", (id, { name, icon, colour, folder: place }) => edit(state => {
-  Object.assign(state.spaces.find(one => one.id == id), { name: free(name, state, id), icon, colour, folder: folder(place) });
+  const space = state.spaces.find(one => one.id == id);
+  Object.assign(space, { name: free(name ?? space.name, state, id), icon: icon ?? space.icon, colour: colour ?? space.colour, folder: folder(place ?? space.folder) });
 }));
 
 export const order = task("order", (id, before) => edit(async (state, now) => {

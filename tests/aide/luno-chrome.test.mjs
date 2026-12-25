@@ -54,14 +54,14 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
   await new Promise(done => site.listen(0, "127.0.0.1", done));
   const { port } = site.address();
   const context = await chromium.launchPersistentContext(path.join(top, "profile"), {
-    channel: "chromium", headless: true, viewport: { width: 1200, height: 800 }, ignoreDefaultArgs: ["--mute-audio"], // Chrome calls a tab that is muted this way silent
+    channel: "chromium", headless: true, viewport: { width: 1200, height: 800 }, reducedMotion: "reduce", ignoreDefaultArgs: ["--mute-audio"], // Chrome calls a tab that is muted this way silent
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, `--host-resolver-rules=MAP * 127.0.0.1:${port}`],
   });
   const wrong = [];
   const watched = page => {
     process.env.LUNO_LOUD && page.on("console", m => /uBOL/.test(m.text()) || console.error("PAGE", m.text()));
     page.on("pageerror", e => wrong.push(`${page.url()}: ${e.message}`));
-    page.on("console", m => m.type() == "error" && !/ERR_BLOCKED_BY_CLIENT|404/.test(m.text()) && wrong.push(`${page.url()}: ${m.text()}`));
+    page.on("console", m => m.type() == "error" && !/ERR_BLOCKED_BY_CLIENT|404|Denying load of \S+all\.html/.test(m.text()) && wrong.push(`${page.url()}: ${m.text()}`));
     return page;
   };
   context.setDefaultTimeout(8000);
@@ -91,28 +91,24 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
     await t.test("a Space's tabs take the place of the others in the row", async () => {
       const here = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("player.html") }))[0].windowId);
       await worker.evaluate(async id => { for (const one of await chrome.windows.getAll()) { if (one.id != id) { await chrome.windows.remove(one.id); } } }, here);
-      /** The row of the window: a door as its Space in brackets, and the tab in front with a star. */
-      const row = (id = here) => worker.evaluate(async windowId => {
-        const { luno } = await chrome.storage.local.get("luno");
-        return (await chrome.tabs.query({ windowId })).filter(tab => !tab.pinned).map(tab => {
-          const url = tab.pendingUrl || tab.url, door = url.split("space.html#")[1];
-          return (tab.active ? "*" : "") + (door ? `[${luno?.spaces.find(one => one.id == door)?.name}]` : url.replace(/^.*\/(?=.)/, "").replace("newtab.html", "newtab").replace(/^newtab\/$/, "newtab").replace(/\/$/, ""));
-        }).join(" ");
-      }, id);
+      /** The row of the window, with a star at the tab in front. */
+      const row = (id = here) => worker.evaluate(async windowId => (await chrome.tabs.query({ windowId })).filter(tab => !tab.pinned).map(tab =>
+        (tab.active ? "*" : "") + (tab.pendingUrl || tab.url).replace(/^.*\/(?=.)/, "").replace("newtab.html", "newtab").replace(/\/$/, "")).join(" "), id);
       const is = async (what, id) => {
         let seen;
         await until(async () => (seen = await row(id)) == what, what).catch(() => assert.equal(seen, what));
       };
-      const press = (part, id = here) => worker.evaluate(async ([url, windowId]) => { // as a press, or scrolling along the row, does
-        const tab = (await chrome.tabs.query({ windowId })).find(one => (one.pendingUrl || one.url).includes(url));
-        await chrome.tabs.update(tab.id, { active: true });
-      }, [part, id]);
-      const door = async (name, id) => press(await worker.evaluate(async one => `space.html#${(await chrome.storage.local.get("luno")).luno.spaces.find(space => space.name == one).id}`, name), id);
+      const space = async name => {
+        await new Promise(done => setTimeout(done, 250)); // the page has to know what happened before
+        await side.getByRole("tab", { name, exact: true }).dispatchEvent("click"); // a real press waits long for a page that is not in front
+      };
+      const inFront = name => side.locator(".part:not([inert]) .name").getByText(name).waitFor();
       const add = url => worker.evaluate(async ([address, windowId]) => (await chrome.tabs.create({ windowId, url: address })).id, [url, here]);
       const make = async name => {
         await side.getByRole("button", { name: "New Space" }).click();
         await side.locator("#name").fill(name);
         await side.locator("#name").press("Enter");
+        await inFront(name);
       };
       await worker.evaluate(async () => chrome.tabs.remove((await chrome.tabs.query({})).filter(tab => !tab.url.includes("player.html")).map(tab => tab.id)));
       const pin = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("player.html") }))[0].id);
@@ -122,37 +118,33 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await is("a *b");
 
       await make("Work");
-      await is("[Space] *newtab");
+      await is("*newtab");
       const c = await add("http://tea.example/c");
-      await is("[Space] newtab *c");
+      await is("newtab *c");
       assert.deepEqual(await worker.evaluate(async () => (await chrome.tabGroups.query({})).map(one => one.title)), ["Mine"], "only the person's own group");
       const kept = () => worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("waiting.html") })).map(tab => tab.windowId));
       assert.equal((await kept()).length, 1);
       assert.notEqual((await kept())[0], here); // headless Chromium minimises no windows, a real one does
 
-      await door("Space");
-      await is("a *b [Work]");
+      await space("Space");
+      await is("a *b");
       assert.equal(await worker.evaluate(async id => (await chrome.tabs.get(id)).groupId, a), group, "the person's group went and came whole");
       assert.equal(await worker.evaluate(async id => (await chrome.tabs.get(id)).id, b), b, "the same tab, not a new one");
-      const d = await add("http://tea.example/d"); // Chrome puts it after the door
-      await is("a b *d [Work]");
-      await worker.evaluate(id => chrome.tabs.remove(id), d); // now Chrome goes to the door by itself
-      await is("a *b [Work]");
 
       await make("Trip");
-      await is("[Space] [Work] *newtab");
-      await door("Work");
-      await is("[Space] newtab *c [Trip]");
-      await side.locator("#space").getByText("Work").waitFor();
+      await is("*newtab");
+      await space("Work");
+      await is("newtab *c");
+      await inFront("Work");
       assert.equal((await kept()).length, 1);
 
       // A search and Halo find tabs that wait.
       await side.evaluate(async id => (await import("./spaces.mjs")).reveal(id), a);
-      await is("*a b [Work] [Trip]");
+      await is("*a b");
       await side.evaluate(async ([id, name]) => { const { moveTab } = await import("./spaces.mjs"), { load } = await import("./store.mjs"); await moveTab(id, (await load()).spaces.find(one => one.name == name).id); }, [b, "Work"]);
-      await is("*a [Work] [Trip]");
-      await door("Work");
-      await is("[Space] newtab *c b [Trip]").catch(() => is("[Space] newtab c *b [Trip]"));
+      await is("*a");
+      await space("Work");
+      await until(async () => /^newtab \*?c \*?b$/.test(await row()), "both tabs of Work");
 
       // After a new start Chrome has other numbers for its tabs and luno has forgotten where it was.
       await worker.evaluate(async () => {
@@ -161,37 +153,101 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
         await chrome.storage.session.remove("now");
         await chrome.storage.local.set({ luno });
       });
-      await door("Trip");
-      await is("[Space] [Work] *newtab");
-      await door("Space");
-      await is("*a [Work] [Trip]");
+      await space("Trip");
+      await is("*newtab");
+      await space("Space");
+      await is("*a");
 
       // Chrome opens pinned tabs again at every start: the page of the waiting window, which was pinned once, may come back in the wrong window.
       await worker.evaluate(id => chrome.tabs.create({ windowId: id, url: "waiting.html", pinned: true, active: false }), here);
       const extra = await worker.evaluate(async () => (await chrome.windows.create({})).id);
       await until(async () => !(await kept()).includes(here), "the page gone from the window in front");
       await worker.evaluate(id => chrome.windows.remove(id), extra);
-      await is("*a [Work] [Trip]");
+      await is("*a");
       assert.equal((await kept()).length, 1);
 
-      // An update of luno closes its own pages, the doors too, and Chrome forgets what luno noted for the time it is open.
-      await door("Work");
-      await until(async () => (await row()).startsWith("[Space]"), "Work in front");
+      // An update makes Chrome forget what luno noted for the time it is open.
+      await space("Work");
+      await until(async () => /^newtab \*?c \*?b$/.test(await row()), "Work in front");
       const before = await row();
-      await worker.evaluate(windowId => navigator.locks.request("luno", async () => { // all at once, before luno looks again
-        await chrome.tabs.remove((await chrome.tabs.query({ windowId })).filter(tab => (tab.pendingUrl || tab.url).includes("space.html#")).map(tab => tab.id));
-        await chrome.storage.session.remove("now");
-      }), here);
+      await worker.evaluate(() => navigator.locks.request("luno", () => chrome.storage.session.remove("now")));
+      await side.reload();
       await is(before);
-      await door("Space");
-      await is("*a [Work] [Trip]");
+      await inFront("Work");
 
-      // A Space that is deleted takes only its own tabs along; without a second one there are no doors and no other window.
+      // Up to 1.0.3 every other Space was a tab in the row. An update takes those away, and all else stays.
+      await worker.evaluate(async windowId => {
+        const { luno } = await chrome.storage.local.get("luno");
+        for (const one of luno.spaces.filter(space => space.name != "Work")) {
+          await chrome.tabs.create({ windowId, url: `space.html#${one.id}`, active: false });
+        }
+      }, here);
+      await side.evaluate(async () => (await import("./spaces.mjs")).start());
+      await is(before);
+      await space("Space");
+      await is("*a");
+
+      // Two fingers to the side: a little is not enough and comes back, a whole move goes one Space on and not two.
+      const fingers = (...moves) => side.evaluate(async all => {
+        for (const deltaX of all) { // Chrome gives no real ones to a page that is not in front
+          document.querySelector("#deck").dispatchEvent(new WheelEvent("wheel", { deltaX, bubbles: true, cancelable: true }));
+          await new Promise(done => setTimeout(done, 12));
+        }
+      }, moves);
+      await fingers(30, 30);
+      await new Promise(done => setTimeout(done, 700));
+      await inFront("Space");
+      await fingers(...Array(14).fill(60));
+      await inFront("Work");
+      await is(before);
+      await space("Space");
+      await is("*a");
+
+      // An update closes the page that marks the window with the waiting tabs. It comes back, and without it that window is known by its tabs.
+      const unmark = room => worker.evaluate(async number => navigator.locks.request("luno", async () => {
+        await chrome.tabs.remove((await chrome.tabs.query({ url: chrome.runtime.getURL("waiting.html") })).map(tab => tab.id));
+        if (number) { // a new start: other numbers
+          const { luno } = await chrome.storage.local.get("luno");
+          luno.waiting = { room: number, tabs: luno.waiting.tabs.map(one => ({ ...one, id: one.id + 5000 })) };
+          await chrome.storage.local.set({ luno });
+        }
+      }), room);
+      await unmark(1);
+      await side.evaluate(async () => (await import("./spaces.mjs")).start());
+      await until(async () => (await kept()).length == 1, "the page back in the window where tabs wait");
+      assert.notEqual((await kept())[0], here);
+      await is("*a");
+
+      // A swipe on a new tab takes that tab along, in the place of an empty one there, so that the next swipe goes on from it.
+      const go = (name, along) => side.evaluate(async ([one, tab]) => {
+        const { go: to } = await import("./spaces.mjs"), { load } = await import("./store.mjs");
+        await to((await chrome.windows.getCurrent()).id, (await load()).spaces.find(space => space.name == one).id, tab);
+      }, [name, along]);
+      const empty = await add("chrome://newtab/");
+      await is("a *newtab");
+      await go("Work", empty);
+      await is("c b *newtab");
+      await go("Trip", empty);
+      await is("*newtab");
+      await go("Space", empty);
+      await is("a *newtab");
+      await worker.evaluate(async ([id, tab]) => { await chrome.tabs.update(id, { active: true }); await chrome.tabs.remove(tab); }, [a, empty]);
+      await is("*a");
+
+      // The wheel under the name colours the Space at once.
+      const hue = () => worker.evaluate(async () => (await chrome.storage.local.get("luno")).luno.spaces[0].colour.h);
+      const was = await hue();
+      await side.locator(".part:not([inert]) .name").click();
+      await side.locator(".hue .wheel").press("ArrowRight");
+      await until(async () => (await hue()) == (was + 6) % 360, "the new colour kept");
+      await side.keyboard.press("Escape");
+
+      // A Space that is deleted takes only its own tabs along; without a second one there is no other window.
       const remove = name => side.evaluate(async one => { const { remove: end } = await import("./spaces.mjs"), { load } = await import("./store.mjs"); await end((await load()).spaces.find(space => space.name == one).id); }, name);
       await remove("Trip");
-      await is("*a [Work]");
-      await door("Work");
-      await until(async () => (await row()).startsWith("[Space]"), "Work in front");
+      await is("*a");
+      await space("Work");
+      await until(async () => /^\*?c \*?b$/.test(await row()), "Work in front");
       await remove("Work");
       await is("*a");
       await until(async () => !(await kept()).length, "no window for waiting tabs");
@@ -207,8 +263,11 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       assert.equal(await page.title(), "chrome");
       assert.equal(await page.locator("h1").textContent(), "chrome");
       assert.equal(await page.locator("img[src*=luno]").count(), 0);
+      const taken = y => page.evaluate(clientY => !document.body.dispatchEvent(new WheelEvent("wheel", { deltaX: 5, clientY, bubbles: true, cancelable: true })), y);
+      assert.equal(await taken(60), true, "a swipe at the top is for Spaces");
+      assert.equal(await taken(700), false, "below, it is Chrome's own back and forward");
       const beside = page.frameLocator("#side");
-      await beside.locator("#open .tab.shown").getByText("New Tab").waitFor();
+      await beside.locator(".part:not([inert]) .tab.shown").getByText("New Tab").waitFor();
       await beside.getByRole("button", { name: "Aide" }).click();
       await beside.frameLocator('iframe[title="Aide"]').locator("#words").waitFor();
       await page.locator("#fold").click();
@@ -226,11 +285,35 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       });
       await until(async () => {
         const wanted = await worker.evaluate(async id => (await chrome.tabs.query({ windowId: id })).length, other);
-        const names = await beside.locator("#open .tab").evaluateAll(all => all.map(one => one.textContent));
+        const names = await beside.locator(".part:not([inert]) .tab").evaluateAll(all => all.map(one => one.textContent));
         return wanted == names.length && names.some(name => /tea|other/i.test(name));
       }, "the side with the tabs of the window it is in");
       await worker.evaluate(id => chrome.windows.remove(id), other).catch(() => {});
       await page.close().catch(() => {});
+    });
+
+    await t.test("all Spaces over a website, and only when a person asks", async () => {
+      const page = watched(await context.newPage());
+      await page.goto("http://tea.example/");
+      await page.evaluate(address => { const frame = document.createElement("iframe"); frame.src = address; document.body.append(frame); }, own("all.html"));
+      await page.bringToFront();
+      const over = () => page.frames().filter(one => one.url().endsWith("/all.html"));
+      await new Promise(done => setTimeout(done, 400));
+      for (const frame of over()) { // a website that puts them in by itself gets nothing: Chrome denies it, and so does luno
+        assert.equal(await frame.locator(".part").count().catch(() => 0), 0);
+      }
+      await page.reload();
+      assert.equal(await side.evaluate(() => chrome.runtime.sendMessage({ what: "luno:over" })), true);
+      const frame = await until(() => over()[0], "the Spaces over the page");
+      await frame.locator("body[data-ready]").waitFor();
+      await frame.locator(".part .tab.shown").getByText("Tea").waitFor();
+      const wide = () => frame.locator(".tab.shown").evaluate(node => node.offsetWidth);
+      const before = await wide();
+      await frame.locator("#width").fill("420");
+      assert.ok((await wide()) > before, "wider tabs");
+      await page.keyboard.press("Escape");
+      await until(() => !over().length, "the page alone again");
+      await page.close();
     });
 
     await t.test("ads are blocked, and not where that is off", async () => {

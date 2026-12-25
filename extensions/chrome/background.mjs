@@ -5,10 +5,11 @@
 /** What goes on while no page of luno is open: tabs find their Space, downloads their folder, ads are blocked, and the timer rings. */
 
 import "./js/background.js"; // uBlock Origin Lite: scripts/pack-chrome puts it there
+import { badge } from "./badge.mjs";
 import { remember } from "./copied.mjs";
 import { ask as askHelper, watch } from "./helper.mjs";
 import { closed, folderOf, fromGroups, looked, run, start, step, tidy } from "./spaces.mjs";
-import { edit } from "./store.mjs";
+import { changed, edit, load } from "./store.mjs";
 
 // Keys and copied texts are for luno's own pages, not for what runs beside a website.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -42,7 +43,34 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 chrome.windows.onRemoved.addListener(windowId => { closed(windowId).catch(console.error); });
 
+changed(badge);
+chrome.windows.onFocusChanged.addListener(badge);
+badge();
+
+const asked = new Set(); // tabs where a person asked for all Spaces
+
+/** Lays all Spaces over the page in front. Chrome lets no extension onto some pages, such as its own settings: then the answer is no. */
+async function over(tab) {
+  if (/^chrome:\/\/newtab/.test(tab.url) || tab.url == chrome.runtime.getURL("newtab.html")) {
+    await chrome.runtime.sendMessage({ what: "luno:here", windowId: tab.windowId }).catch(() => {});
+    return true;
+  }
+  try {
+    asked.add(tab.id);
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["over.js"] });
+  } catch (e) {
+    return false;
+  }
+  const { mode } = await load();
+  await chrome.tabs.sendMessage(tab.id, { what: "luno:scheme", scheme: mode == "auto" ? "light dark" : mode }, { frameId: 0 }).catch(() => {});
+  return true;
+}
+
 chrome.commands.onCommand.addListener((command, tab) => {
+  if (command == "spaces" && tab) {
+    over(tab).then(done => done || chrome.action.openPopup({ windowId: tab.windowId })).catch(console.error);
+    return;
+  }
   if (command == "aide" && tab) {
     chrome.sidePanel.open({ windowId: tab.windowId }); // at once: Chrome allows it only right after the keys
   } else if (tab && command.endsWith("-space")) {
@@ -77,6 +105,13 @@ chrome.runtime.onMessage.addListener((message, sender, answer) => {
   } else if (message.what == "luno:space" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
     run(message).then(answer);
     return true;
+  } else if (message.what == "luno:over" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => over(tab)).then(answer, () => answer(false));
+    return true;
+  } else if (message.what == "luno:asked") { // no website may show them by itself
+    answer(asked.delete(sender.tab?.id));
+  } else if (message.what == "luno:shut" && sender.tab && sender.url?.startsWith(chrome.runtime.getURL(""))) {
+    chrome.tabs.sendMessage(sender.tab.id, { what: "luno:shut" }, { frameId: 0 }).catch(() => {});
   } else if (message.what == "luno:helper" && sender.url?.startsWith(chrome.runtime.getURL(""))) {
     askHelper(message.command);
   }

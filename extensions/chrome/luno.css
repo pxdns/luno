@@ -10,6 +10,10 @@
   --h3: var(--h);
   --s: 0.6;
   --font: system-ui;
+}
+
+/* These follow the hue, so that a part of a page can have the colour of another Space. */
+:root, #edit, .part, .card {
   --ink: light-dark(oklch(0.24 0.06 var(--h)), oklch(0.96 0.012 var(--h)));
   --quiet: light-dark(oklch(0.37 0.05 var(--h)), oklch(0.8 0.03 var(--h)));
   --accent: light-dark(oklch(0.47 0.16 var(--h)), oklch(0.82 0.1 var(--h)));
