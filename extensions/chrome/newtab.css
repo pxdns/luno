@@ -118,7 +118,7 @@ body[data-own] .clouds { display: none; }
 }
 
 /* The Spaces and tabs are a part of the page: the same sky, without an edge. */
-#over { position: fixed; z-index: 9; inset: 0; width: 100%; height: 100%; border: none; }
+#over { backdrop-filter: blur(22px) saturate(1.3); position: fixed; z-index: 9; inset: 0; width: 100%; height: 100%; border: none; }
 #side { position: fixed; z-index: 2; inset: 0 auto 0 0; width: 326px; height: 100%; border: none; transition: transform 0.35s var(--ease); body:not([data-side]) & { transform: translateX(-100%); visibility: hidden; } }
 #fold { position: fixed; z-index: 3; top: 14px; left: calc(14px + var(--side)); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; }
 @media (min-width: 900px) { body[data-side] { --side: 326px; & #island { display: none; } } }
