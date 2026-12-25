@@ -250,6 +250,45 @@ button {
   }
 }
 
+/* Where a Space gets its colour and icon */
+#wheel {
+  position: relative;
+  width: min(190px, 66vw);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  touch-action: none;
+  background:
+    radial-gradient(closest-side, oklch(0.93 0 0), transparent),
+    conic-gradient(from 90deg in oklch longer hue, oklch(0.8 0.13 0), oklch(0.8 0.13 360));
+  box-shadow: 0 0 0 7px var(--veil), var(--float);
+
+  & b {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    margin: -14px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 6px rgb(15 35 75 / 0.4);
+    pointer-events: none;
+    &:not(:first-child) { width: 18px; height: 18px; margin: -9px; }
+  }
+}
+#icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 2px;
+  max-height: 160px;
+  overflow: auto;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--sheet);
+  scrollbar-width: thin;
+
+  & button { display: grid; place-items: center; height: 36px; border-radius: 14px; &:hover { background: var(--veil-hover); } &[aria-pressed="true"] { color: var(--on-glass); background: var(--lit); box-shadow: var(--rim); } }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

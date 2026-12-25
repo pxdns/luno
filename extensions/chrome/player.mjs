@@ -3,13 +3,15 @@
  * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
 
 /** What the button at the top of Chrome opens: the Spaces, the player, and the ways on. The blocker, Keepsake and the form for a Space open in its place.
- * The new tab has it too, down its left side, where it also lists the tabs (player.html#side). */
+ * The new tab has it too, down its left side, where it also lists the tabs (player.html#side); its Spaces are in the strip above. */
 
+import { aboutSpace } from "./about.mjs";
 import { halo, timers } from "./halo.mjs";
 import { ICONS } from "./icons.mjs";
 import { $, button, favicon, icon, make, mark, menu, paint, scrolling, tell } from "./parts.mjs";
-import { addressOf, alter, create, go, isNew, isPage, keep, look, moveTab, openKept, order, remove, reopen, save, step, unkeep } from "./spaces.mjs";
+import { addressOf, alter, create, go, isNew, isPage, keep, look, moveTab, openKept, order, step, unkeep } from "./spaces.mjs";
 import { changed } from "./store.mjs";
+import { wheel } from "./wheel.mjs";
 
 let { id: windowId } = await chrome.windows.getCurrent(); // a new tab goes from one window to another with its Space
 const open = page => chrome.tabs.create({ windowId, url: chrome.runtime.getURL(page) });
@@ -29,7 +31,11 @@ $("tools").append(
   button("sliders", "Settings", doing(() => open("settings.html")), word("Settings")),
 );
 halo($("player"));
-scrolling($("spaces"), by => $("page").hidden && $("edit").hidden && step(windowId, by).catch(tell));
+if (side) { // the strip at the top of the new tab moves with the fingers
+  addEventListener("wheel", event => $("page").hidden && $("edit").hidden && parent.swipe?.(event), { passive: false });
+} else {
+  scrolling($("spaces"), by => $("page").hidden && $("edit").hidden && step(windowId, by).catch(tell));
+}
 
 // ---- the blocker and Keepsake ----
 
@@ -51,23 +57,7 @@ function page(name) {
 
 // ---- the Spaces ----
 
-function spaceMenu(event, space) {
-  const { state, active } = now, here = space == now.space, first = space == state.spaces[0];
-  const kept = here && now.kept.find(one => one.tab?.id == active?.id);
-  const place = { type: "again", currentTarget: event.currentTarget, preventDefault() {}, stopPropagation() {} };
-  menu(event, [
-    ...(here ? [
-      kept ? ["Stop keeping this page", () => unkeep(kept.id)] : isPage(addressOf(active ?? {})) ? ["Keep this page here", () => keep(active.id)] : undefined,
-      ...state.spaces.filter(one => one != space).map(one => [`Move this tab to ${one.name}`, () => moveTab(active.id, one.id)]),
-    ] : [[`Go to ${space.name}`, () => go(windowId, space.id)], ["Move this tab here", () => moveTab(active.id, space.id)]]),
-    null,
-    ["Edit", () => editing(space)],
-    ["Save a copy", () => save(space.id)],
-    first ? undefined : ["Put away", () => save(space.id, true)],
-    first ? undefined : ["Delete, and close its tabs", () => menu(place, [[`Yes, delete ${space.name}`, () => remove(space.id)], ["No, keep it", () => {}]])],
-    ...(state.saved.length ? [null, ...state.saved.slice(0, 5).map(one => [`Open ${one.name}${one.archived ? "" : " (copy)"}`, () => reopen(windowId, one.id)])] : []),
-  ]);
-}
+const spaceMenu = (event, space) => aboutSpace(event, space, now, windowId, () => editing(space));
 
 const nameOf = tab => (isNew(addressOf(tab)) ? "New Tab" : tab.title || addressOf(tab));
 
@@ -173,54 +163,18 @@ function editing(space) {
 }
 
 function drawForm() {
-  const { h, s, n } = form.colour;
   paint(form.colour);
   $("sample").replaceChildren(mark(form.icon));
-  $("wheel").setAttribute("aria-valuenow", Math.round(h));
-  [h, h + 55, h + 305].forEach((hue, i) => {
-    const dot = $("wheel").children[i], turn = (hue * Math.PI) / 180;
-    dot.hidden = i >= n;
-    dot.style.left = `${50 + Math.cos(turn) * s * 46}%`;
-    dot.style.top = `${50 + Math.sin(turn) * s * 46}%`;
-    dot.style.background = `oklch(0.75 ${0.15 * s} ${hue})`;
-  });
-  for (const node of $("many").children) {
-    node.setAttribute("aria-pressed", node.value == n);
-  }
+  showWheel(form.colour);
   for (const node of $("icons").children) {
     node.setAttribute("aria-pressed", node.value == form.icon);
   }
 }
 
-const turned = event => {
-  const { left, top, width } = $("wheel").getBoundingClientRect();
-  const x = (event.clientX - left) / width - 0.5, y = (event.clientY - top) / width - 0.5;
-  form.colour.h = Math.round((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-  form.colour.s = Math.round(Math.min(1, Math.hypot(x, y) / 0.46) * 100) / 100;
-  drawForm();
-};
-$("wheel").addEventListener("pointerdown", event => {
-  $("wheel").setPointerCapture(event.pointerId);
-  turned(event);
+const showWheel = wheel($("wheel"), $("many"), colour => {
+  form.colour = colour;
+  paint(colour);
 });
-$("wheel").addEventListener("pointermove", event => event.buttons && turned(event));
-$("wheel").addEventListener("keydown", event => {
-  const [by, deep] = { ArrowRight: [6, 0], ArrowLeft: [-6, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[event.key] ?? [];
-  if (by !== undefined) {
-    event.preventDefault();
-    form.colour.h = (form.colour.h + by + 360) % 360;
-    form.colour.s = Math.min(1, Math.max(0, Math.round((form.colour.s + deep) * 10) / 10));
-    drawForm();
-  }
-});
-$("many").append(...["1 colour", "2 colours", "3 colours"].map((textContent, i) => {
-  const node = make("button", { type: "button", textContent, value: i + 1 });
-  node.addEventListener("click", () => {
-    form.colour.n = i + 1;
-    drawForm();
-  });
-  return node;
-}));
 $("icons").append(...ICONS.map(value => {
   const node = button(`spaces/${value}`, value.replaceAll("-", " "), () => {
     form.icon = form.icon == value ? "" : value;
