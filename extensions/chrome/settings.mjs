@@ -22,7 +22,6 @@ const dataOf = blob => new Promise((done, failed) => {
 
 const CHOICES = {
   mode: [{ auto: "As Chrome", light: "Light", dark: "Dark" }, state => state.mode, (state, value) => { state.mode = value; }],
-  where: [{ auto: "As Chrome", left: "Left", top: "Top" }, state => state.tabs, (state, value) => { state.tabs = value; }],
   sky: [{ bright: "Bright", dimmed: "Dimmed", night: "Night" }, state => state.newtab.sky, (state, value) => { state.newtab.sky = value; }],
 };
 for (const [id, [all, , set]] of Object.entries(CHOICES)) {

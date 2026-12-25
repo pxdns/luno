@@ -162,9 +162,7 @@ body { overflow: hidden; user-select: none; }
 }
 .folder ~ .in { padding-inline-start: 10px; }
 
-/* Where Chrome's tabs are along the top, so are the Spaces. */
-#tabs:not(.left) footer { order: -1; }
-
+footer { order: -1; }
 footer { flex: none; display: flex; align-items: center; gap: 6px; }
 #spaces {
   flex: 1;

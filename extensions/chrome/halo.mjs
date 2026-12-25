@@ -6,6 +6,7 @@
 
 import { eventsOf } from "./calendar.mjs";
 import { button, favicon, icon, make, menu, tell } from "./parts.mjs";
+import { reveal } from "./spaces.mjs";
 import { changed, edit, load, loadNow } from "./store.mjs";
 
 const DAY = 86_400_000;
@@ -155,8 +156,7 @@ export function halo(box) {
   seek.addEventListener("change", async () => { await run("seek", Number(seek.value))(); dragging = false; });
 
   async function showTab(tab) {
-    await chrome.tabs.update(tab.id, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
+    await reveal(tab.id);
   }
 
   function all() {

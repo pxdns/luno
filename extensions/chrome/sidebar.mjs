@@ -67,11 +67,11 @@ async function page(name) {
   (name ? $("page").querySelector("button") : $("find")).focus();
 }
 
-/** The keys for Aide, and the plus on the new tab, open the sidebar and leave word of what it should show. */
+/** The keys for Aide open the sidebar and leave word of what it should show. */
 async function asked({ view } = {}) {
   if (view?.at > Date.now() - 4000) {
     await chrome.storage.session.remove("view");
-    await (view.name == "new" ? editing(null) : page(view.name));
+    await page(view.name);
   }
 }
 chrome.storage.session.onChanged.addListener(({ view }) => asked({ view: view?.newValue }).catch(tell));
@@ -176,11 +176,10 @@ async function draw() {
   const place = ({ state, space }) => state.spaces.findIndex(one => one.id == space.id);
   slide($("lists"), now ? Math.sign(place(next) - place(now)) : 0);
   now = { ...next, all: [...next.essentials, ...next.kept.map(one => one.tab).filter(Boolean), ...next.tabs] };
-  const { state, space, essentials, kept, tabs, folders } = now;
+  const { state, space, essentials, kept, tabs, groups } = now;
   if ($("edit").hidden) {
     paint(space.colour);
   }
-  $("tabs").classList.toggle("left", state.tabs == "left" || (state.tabs == "auto" && now.beside));
   const focus = document.activeElement?.closest("[data-key]")?.dataset.key;
   const scroll = $("lists").scrollTop;
   $("essentials").replaceChildren(...essentials.map(tab => {
@@ -194,8 +193,8 @@ async function draw() {
   const more = button("menu", `More for ${space.name}`, event => spaceMenu(event, space));
   $("space").replaceChildren(mark(space.icon), make("span", { textContent: space.name }), more);
   $("kept").replaceChildren(...kept.map(one => row(one.tab, one)));
-  const loose = tabs.filter(tab => !folders.some(folder => folder.id == tab.groupId));
-  $("open").replaceChildren(...loose.map(tab => row(tab)), ...(space == state.spaces[0] ? folders : []).flatMap(folder => [make("li", { className: "folder", textContent: folder.title || "Group" }), ...tabs.filter(tab => tab.groupId == folder.id).map(tab => {
+  const loose = tabs.filter(tab => !groups.some(group => group.id == tab.groupId));
+  $("open").replaceChildren(...loose.map(tab => row(tab)), ...groups.flatMap(folder => [make("li", { className: "folder", textContent: folder.title || "Group" }), ...tabs.filter(tab => tab.groupId == folder.id).map(tab => {
     const line = row(tab);
     line.classList.add("in");
     return line;

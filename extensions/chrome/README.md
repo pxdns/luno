@@ -13,9 +13,11 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 
 ## What is in it
 
-- **Spaces.** Each Space is a tab group, so your Spaces are where Chrome has your tabs: in the row at the top,
-  or down the left with vertical tabs. Press one there and it opens, while the others fold away. The new tab shows
-  them on the same side. On the new tab and in the sidebar, scroll right or left to go to the next one. Each has its own colour, icon, kept pages and download folder.
+- **Spaces.** Chrome's own row of tabs shows one Space at a time. Every other Space is one tab at its end, with its
+  name and icon: those before yours on the left, those after it on the right. Press it, and its tabs take the place of
+  these. On Linux Chrome also goes through its tabs when you scroll over the row at the top, so there you scroll right or
+  left into the next Space. With vertical tabs you press it. In the sidebar scrolling works everywhere, and `Alt+Shift+.` and `Alt+Shift+,` do the same.
+  It makes no tab groups, and your own stay as they are. Each Space has its own colour, icon, kept pages and download folder.
 - **The sidebar**, in Chrome's side panel: `Alt+Shift+L`.
 - **Blocker.** [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill, with a panel of our
   own. The lists for single countries are left out to keep the download small.
@@ -34,8 +36,9 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 ## What Chrome does not allow
 
 - An extension cannot change Chrome's own tab strip, address bar, media button or menus.
-- Chrome does not tell extensions whether vertical tabs are on. The new tab finds out by measuring the window; you can
-  also choose the side yourself in Settings.
+- An extension cannot hide tabs, so the tabs of your other Spaces wait in a minimised window. Leave it open: closing it
+  closes them.
+- An extension cannot notice scrolling over Chrome's row of tabs. What works there is Chrome's own doing, on Linux.
 - Incognito windows are left alone.
 - A terminal, locked Spaces and Halo at the top of the screen are only in luno.
 

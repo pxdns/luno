@@ -8,7 +8,7 @@ const USUAL = {
   spaces: [{ id: "first", name: "Space", icon: "", colour: { h: 247, s: 0.6, n: 1 }, folder: "", kept: [] }], // the first holds every tab that is in no other
   saved: [],
   mode: "auto",
-  tabs: "auto", // where Chrome has its tabs: "left", "top", or what the new tab finds out
+  waiting: { room: null, tabs: [] }, // the window with the tabs of the Spaces that are not in front, and whose they are
   newtab: { blur: 6, sky: "night", tiles: true },
   font: "",
   keepsake: false,
@@ -20,9 +20,9 @@ export async function load() {
   return { ...structuredClone(USUAL), ...(await chrome.storage.local.get("luno")).luno };
 }
 
-/** Where things are now: which group of tabs is which Space, the Space of each window, the open tab of each kept page, which tabs were heard, and whether Chrome's tabs stand on the left. */
+/** Where things are now: the Space of each window and the tab it showed last, the open tab of each kept page, and which tabs were heard. */
 export async function loadNow() {
-  return { groups: {}, at: {}, links: {}, heard: [], beside: false, ...(await chrome.storage.session.get("now")).now };
+  return { at: {}, last: {}, links: {}, heard: [], ...(await chrome.storage.session.get("now")).now };
 }
 
 /** Changes what is remembered. Not to be called from within another change. */
