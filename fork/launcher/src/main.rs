@@ -10,7 +10,9 @@
 //! (`LunoChromeCrypto.sys.mjs`), and `luno --mcp FILE`
 //! joins an assistant to the browser (`LunoAgent.sys.mjs`). `luno --run COMMAND`, `--hook COMMAND` and
 //! `--serve PROGRAM` run commands and MCP servers for Aide, and `luno aide` opens Aide in luno's terminal (`LunoAide.sys.mjs`).
+//! `luno --chrome on` lets luno's extension for Chrome show what other apps play (`chrome.rs`).
 
+mod chrome;
 mod computer;
 mod keyring;
 mod mcp;
@@ -97,6 +99,10 @@ fn main() -> ExitCode {
         run::hook(&args[1..])
     } else if args.first().is_some_and(|a| a == "--serve") {
         run::talk(&args[1..])
+    } else if args.first().is_some_and(|a| a == "--chrome") {
+        chrome::set(&args[1..])
+    } else if args.first().is_some_and(|a| chrome::is_chrome(a)) {
+        chrome::serve() // Chrome says who asks as the first argument
     } else if args == ["aide"] && std::env::var_os("TERM_PROGRAM").is_some_and(|t| t == "luno") {
         run::aide()
     } else {

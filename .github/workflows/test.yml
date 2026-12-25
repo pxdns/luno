@@ -60,12 +60,12 @@ jobs:
         run: |
           npm install -g playwright@1.63.0
           playwright install --with-deps chromium
-      - name: Aide's agent, and its extension in Chromium
-        run: NODE_PATH="$(npm root -g)" xvfb-run -a node --test tests/aide/*.test.mjs && scripts/pack-aide --check
+      - name: Aide's agent, and the extensions in Chromium
+        run: NODE_PATH="$(npm root -g)" xvfb-run -a node --test tests/aide/*.test.mjs && scripts/pack-chrome --check
       - uses: actions/upload-artifact@v4
         with:
-          name: aide-for-chrome
-          path: extensions/aide-for-chrome.zip
+          name: extensions-for-chrome
+          path: extensions/*.zip
       - name: Drive the real `luno shell`
         run: mkdir -p "$SHOTS" && ./scripts/test-ui
         env:

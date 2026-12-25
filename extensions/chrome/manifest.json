@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "luno for Chrome",
+  "version": "1.0.0",
+  "description": "Spaces, a new tab, an ad blocker, a player for everything that is playing, Lull, Keepsake and Aide.",
+  "homepage_url": "https://thebrowserluno.vercel.app",
+  "minimum_chrome_version": "144",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlgNbyM7fUBZdrHR4M040ADYhWEurFDSV3nHOad5UZYlpNJMiP72J7EaZ0w9bn9+T7C78io1R7TAR+R8oHXw0ON8QDwyO/kjYtvlpzKgJRpCQZmhcKzjSE1Q3ID3dTZmghBg5rjscKfjEEmMKPHAW4y3hZIQV0QVrBKqjHx+pSBKOtIoM82n8yCv/7Wvqvz8tQodsgP0t7GuE7O9UuswIClLGWnvlvBXuZSEkfOTVGE/ot5Fd50ArhhCK8wUf4kxxA2vx5FXl+Sy9K+OA6ILn43Y9MUbMwDFqIbQNIedtlNix+B74BShBryiriI4wn7IOnViLqbXatFIUBHv6BmQMlwIDAQAB",
+  "default_locale": "en",
+  "icons": { "16": "img/icon_16.png", "32": "img/icon_32.png", "64": "img/icon_64.png", "128": "img/icon_128.png" },
+  "action": { "default_title": "Open the sidebar" },
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "side_panel": { "default_path": "sidebar.html" },
+  "options_ui": { "page": "settings.html", "open_in_tab": true },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "content_scripts": [{ "matches": ["https://*/*", "http://*/*"], "js": ["media.js"], "run_at": "document_start", "all_frames": true, "world": "MAIN" }],
+  "permissions": ["alarms", "bookmarks", "declarativeNetRequest", "declarativeNetRequestFeedback", "downloads", "favicon", "history", "nativeMessaging", "notifications", "offscreen", "scripting", "search", "sidePanel", "storage", "tabGroups", "tabs", "topSites", "unlimitedStorage", "userScripts"],
+  "host_permissions": ["<all_urls>"],
+  "incognito": "not_allowed",
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+L" } },
+    "aide": { "suggested_key": { "default": "Alt+Shift+A" }, "description": "Open Aide" },
+    "next-space": { "suggested_key": { "default": "Alt+Shift+Period" }, "description": "Go to the next Space" },
+    "last-space": { "suggested_key": { "default": "Alt+Shift+Comma" }, "description": "Go to the Space before" }
+  }
+}

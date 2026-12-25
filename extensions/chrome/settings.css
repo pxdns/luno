@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+body { min-height: 100vh; background-attachment: fixed; font-size: 14px; }
+main { max-width: 680px; margin: 0 auto; padding: 48px 20px 80px; }
+h1 { margin: 0 0 22px; font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+section { margin-bottom: 16px; padding: 18px 20px; border-radius: 20px; background: var(--pane); box-shadow: var(--rim), var(--float); scroll-margin-top: 20px; }
+ul { margin: 0; padding: 0; list-style: none; }
+a { color: var(--accent); }
+.note { margin: 8px 0 4px; color: var(--quiet); }
+small { color: var(--quiet); }
+.row small { display: block; }
+.row, li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 46px;
+
+  & > div { display: flex; gap: 6px; }
+  & button { flex: none; padding: 7px 15px; border-radius: 999px; background: var(--line); font-weight: 500; &:hover { color: var(--on-accent); background: var(--accent); } }
+  & input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  & input[type="range"] { width: 180px; accent-color: var(--accent); }
+  & input:not([type]), & input[type="text"] { min-width: 0; flex: 1; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: transparent; &::placeholder { color: var(--quiet); opacity: 1; } }
+}
+li + li, .row + .row { border-top: 1px solid var(--line); }
+li > span { min-width: 0; flex: 1; overflow-wrap: anywhere; & small { display: block; } }
+.segments { padding: 3px; border-radius: 999px; background: var(--line); & button { background: transparent; } & button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); } }
+.welcome { max-width: 760px; text-align: center; & img { width: 120px; } & .note { max-width: 54ch; margin: 0 auto 28px; font-size: 16px; } & ol { margin: 0 0 26px; padding: 0; list-style: none; display: grid; gap: 10px; text-align: start; } & li { padding: 14px 18px; border: none !important; border-radius: 18px; background: var(--pane); box-shadow: var(--rim), var(--float); } & kbd { padding: 2px 7px; border-radius: 6px; background: var(--line); font: 600 12px var(--font); } }
+.main { padding: 12px 30px; border-radius: 999px; font-weight: 600; color: var(--on-accent); background: var(--accent); }

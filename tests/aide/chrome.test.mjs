@@ -22,8 +22,8 @@ try {
 test("the Chrome extension", { skip: !chromium && !process.env.CI && "Playwright is not installed" }, async () => {
   const top = await fs.mkdtemp(path.join(os.tmpdir(), "aide-chrome-"));
   const root = path.join(import.meta.dirname, "..", "..");
-  const zip = path.join(top, "aide.zip");
-  execFileSync(path.join(root, "scripts", "pack-aide"), [zip]);
+  const zip = path.join(top, "aide-for-chrome.zip");
+  execFileSync(path.join(root, "scripts", "pack-chrome"), [top]);
   const extension = path.join(top, "aide");
   execFileSync("python3", ["-m", "zipfile", "-e", zip, extension]);
   const site = http.createServer((request, response) => {

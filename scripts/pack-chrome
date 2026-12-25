@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Packs luno's extensions for Chrome.
+
+usage: scripts/pack-chrome [FOLDER]   writes the zips in FOLDER (extensions/): Aide alone, and all of luno
+       scripts/pack-chrome --check    says whether the zips in extensions/ still hold what the sources hold
+
+All of luno is extensions/chrome, with Aide, the parts of luno itself that also work in Chrome, and
+uBlock Origin Lite: its own release, fetched once and checked against extensions/chrome/ublock.json.
+"""
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import urllib.request
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXTENSIONS = os.path.join(ROOT, "extensions")
+CONTENT = os.path.join(ROOT, "fork", "overlay", "content")
+MODULES = os.path.join(ROOT, "fork", "overlay", "modules")
+ICONS = os.path.join(ROOT, "fork", "icons")
+NOT = {"make-providers.mjs", "tui.mjs", "README.md", "ublock.json"}  # not used in Chrome
+LICENCE = "/* SPDX-License-Identifier: GPL-3.0-or-later\n * luno, Copyright (C) 2026 luno contributors. */\n"
+
+
+def read(*path):
+    with open(os.path.join(*path), "rb") as f:
+        return f.read()
+
+
+def text(*path):
+    return read(*path).decode()
+
+
+def folder(path):
+    return {os.path.relpath(os.path.join(top, name), path).replace(os.sep, "/"): read(top, name)
+            for top, folders, names in os.walk(path) for name in names if name not in NOT}
+
+
+def cut(source, start, end):
+    """The part of a file from one line to another. Stops if they are no longer there."""
+    if source.count(start) != 1 or end not in source[source.index(start):]:
+        sys.exit(f"pack-chrome: cannot find the part from {start!r} to {end!r}")
+    return source[source.index(start):source.index(end, source.index(start))]
+
+
+def drawing(path):
+    """An icon, without the words that only Firefox knows."""
+    return re.sub(r' fill(-opacity)?="context-fill[^"]*"', "", text(path)).encode()
+
+
+def aide():
+    return folder(os.path.join(EXTENSIONS, "aide")) | {"LICENSE": read(ROOT, "LICENSE")}
+
+
+def ublock():
+    """uBlock Origin Lite's files, without its panel and icons, and with only the lists for all countries."""
+    pin = json.loads(read(EXTENSIONS, "chrome", "ublock.json"))
+    cached = os.path.join(ROOT, "fork", "cache", os.path.basename(pin["url"]))
+    if not os.path.exists(cached):
+        with urllib.request.urlopen(pin["url"], timeout=60) as answer:
+            data = answer.read()
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        with open(cached, "wb") as f:
+            f.write(data)
+    data = read(cached)
+    if hashlib.sha256(data).hexdigest() != pin["sha256"]:
+        os.remove(cached)
+        sys.exit(f"pack-chrome: {pin['url']} is not the file that was reviewed")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        held = {name: z.read(name) for name in z.namelist() if not name.endswith("/")}
+    every = json.loads(held["rulesets/ruleset-details.json"])
+    lists = [one for one in every if not re.match(r"\w{3}-\d", one["id"]) and one["id"] != "ubol-tests"]
+    gone = {one["id"] for one in every if one not in lists}
+    held["rulesets/ruleset-details.json"] = json.dumps(lists).encode()
+    for name in ("rulesets/generic-details.json", "rulesets/scriptlet-details.json"):
+        held[name] = json.dumps([one for one in json.loads(held[name]) if one[0] not in gone]).encode()
+    held = {name: data for name, data in held.items()
+            if not re.match(r"rulesets/.+/", name) or name.rsplit("/", 1)[1].split(".")[0] not in gone}
+    for name in [one for one in held if one.startswith(("img/icon_", "img/flags", "popup.", "js/popup.", "css/popup.", "README"))]:
+        del held[name]
+    held["ublock-origin-lite.txt"] = held.pop("LICENSE.txt")
+    # Pages must not read the extension's storage, where keys are too: they ask for the one part they need.
+    file = "js/scripting/css-specific.js"
+    script = held[file].decode()
+    old = cut(script, "const localRead = async function(key) {", "const selectorsFromListIndex")
+    held[file] = script.replace(old, """const localRead = async function(key) {
+    try {
+        return await chrome.runtime.sendMessage({ what: 'luno:styles', key }) ?? undefined;
+    } catch {
+    }
+};
+
+""").encode()
+    return held
+
+
+def luno():
+    held = ublock()
+    theirs = json.loads(held.pop("manifest.json"))
+    held |= folder(os.path.join(EXTENSIONS, "chrome"))
+    mine = json.loads(held["manifest.json"])
+    rules = theirs["declarative_net_request"]["rule_resources"]
+    mine["declarative_net_request"] = {"rule_resources": [one for one in rules if one["path"].lstrip("/") in held]}
+    for key in ("web_accessible_resources", "storage"):
+        mine[key] = theirs[key]
+    held["manifest.json"] = (json.dumps(mine, indent=1) + "\n").encode()
+    held |= {f"aide/{name}": data for name, data in aide().items() if name not in ("manifest.json", "background.js", "LICENSE")}
+    held["LICENSE"] = read(ROOT, "LICENSE")
+    held["phosphor-icons.txt"] = read(ROOT, "fork", "licenses", "phosphor-icons.txt")
+    for name in ("clouds.webp", "sky-day.jpg", "sky-night.jpg"):
+        held[f"sky/{name}"] = read(CONTENT, name)
+    # Lull and Keepsake's look are luno's own, with other addresses.
+    for name, source in (("lull.html", "break.html"), ("break.css", "break.css"), ("break.mjs", "break.mjs"), ("clipboard.css", "clipboard.css")):
+        page = text(CONTENT, source)
+        page = re.sub(r"chrome://browser/content/luno/((?:sky|luno)-\w+\.\w+)", r"sky/\1", page)
+        page = page.replace("chrome://browser/content/luno/", "").replace("chrome://browser/skin/zen-icons/selectable/leaf.svg", "img/icon_32.png")
+        page = re.sub(r'  <meta http-equiv="Content-Security-Policy"[^>]*>\n', "", page)
+        page = page.replace('  <div class="mark"></div>\n', "").replace('url("sky/luno-day.svg")', "none").replace('url("sky/luno-night.svg")', "none")
+        if name == "lull.html":
+            page = page.replace('  <script type="module"', '  <script src="prefs.js"></script>\n  <script type="module"')
+        if "chrome://" in page:
+            sys.exit(f"pack-chrome: {source} uses something that only luno has")
+        held[name] = page.encode()
+    calendar = text(MODULES, "LunoCalendar.sys.mjs")
+    held["calendar.mjs"] = (LICENCE + "const DAY = 86_400_000;\n" + cut(calendar, "// The names that Outlook gives", "let timer = null;")).encode()
+    clip = text(MODULES, "LunoClipboard.sys.mjs")
+    held["clip.mjs"] = (LICENCE + cut(clip, "export function kindOf", "function read(")).encode()
+    spaces = sorted(name[:-4] for name in os.listdir(os.path.join(ICONS, "spaces")))
+    held["icons.mjs"] = f"{LICENCE}export const ICONS = {json.dumps(spaces)};\n".encode()
+    for name in spaces:
+        held[f"icons/spaces/{name}.svg"] = drawing(os.path.join(ICONS, "spaces", f"{name}.svg"))
+    sources = "".join(data.decode() for name, data in held.items() if name.endswith((".mjs", ".css", ".html")) and "/" not in name and name != "icons.mjs")
+    for kind, prefix in (("interface", ""), ("island", "island/"), ("spaces", "")):
+        for name in sorted(os.listdir(os.path.join(ICONS, kind))):
+            if re.search(rf'["/(]{re.escape(prefix + name[:-4])}(\.svg)?"', sources):  # only those that are used
+                held.setdefault(f"icons/{prefix}{name}", drawing(os.path.join(ICONS, kind, name)))
+    return held
+
+
+ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno}
+
+
+def main():
+    check = sys.argv[1:] == ["--check"]
+    out = EXTENSIONS if check or len(sys.argv) < 2 else sys.argv[1]
+    for name, collect in ALL.items():
+        held = collect()
+        if check:
+            with zipfile.ZipFile(os.path.join(out, name)) as z:
+                if {one: z.read(one) for one in z.namelist()} != held:
+                    sys.exit(f"extensions/{name} is old: run scripts/pack-chrome")
+            print(f"extensions/{name} is up to date")
+            continue
+        with zipfile.ZipFile(os.path.join(out, name), "w") as z:
+            for one in sorted(held):  # one date for all, so that the same files give the same zip
+                kind = zipfile.ZIP_STORED if one.endswith((".jpg", ".webp", ".png")) else zipfile.ZIP_DEFLATED
+                z.writestr(zipfile.ZipInfo(one, (2026, 1, 1, 0, 0, 0)), held[one], kind, 9)
+        print(f"{name}: {len(held)} files, {os.path.getsize(os.path.join(out, name)) // 1024} KB")
+
+
+main()

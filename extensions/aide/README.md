@@ -72,4 +72,4 @@ and press the round arrow on Aide's card in `chrome://extensions`.
     node --test tests/aide/*.test.mjs                  # the agent, and the extension in Chromium (needs Playwright)
     scripts/test-fork test_aide                        # in the built luno
     node extensions/aide/make-providers.mjs https://models.dev/api.json   # a newer list of providers
-    scripts/pack-aide                                  # extensions/aide-for-chrome.zip, after every change here
+    scripts/pack-chrome                                  # extensions/aide-for-chrome.zip, after every change here
