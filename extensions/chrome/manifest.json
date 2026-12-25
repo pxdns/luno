@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "luno for Chrome",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Spaces, a new tab, an ad blocker, a player for everything that is playing, Lull, Keepsake and Aide.",
   "homepage_url": "https://thebrowserluno.vercel.app",
   "minimum_chrome_version": "144",

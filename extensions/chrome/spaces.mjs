@@ -223,8 +223,35 @@ async function show(windowId, id, state, now, along) {
   await withoutDoors(windowId, state, now);
 }
 
+/** After a crash Chrome may open fewer of the waiting tabs than there were. luno noted them, and opens the rest again. */
+async function again(state) {
+  const noted = state.waiting.tabs, [place] = await rooms(state);
+  const known = new Set((await chrome.tabs.query({})).map(tab => tab.id));
+  if (place === undefined || noted.some(one => known.has(one.id))) { // only luno has started anew
+    return;
+  }
+  const here = (await inWindow(place)).filter(isOwn), urls = here.map(addressOf), gone = [];
+  for (const one of noted) {
+    const i = urls.indexOf(one.url);
+    if (i >= 0) {
+      urls.splice(i, 1);
+    } else if (isPage(one.url)) {
+      gone.push(one);
+    }
+  }
+  const list = await waiting(state), short = noted.length - here.length;
+  for (const { url, space } of short > 0 ? gone.slice(0, short) : []) {
+    list.push({ tab: await act(() => chrome.tabs.create({ windowId: place, url, active: false })), space });
+  }
+  note(state, place, list);
+}
+
 /** Puts everything in order: one window for what waits, and none if nothing does. */
 async function arrange(state, now) {
+  if (!now.whole) { // the first time since Chrome was opened
+    now.whole = true;
+    await again(state);
+  }
   const found = await rooms(state), seen = await windows(state);
   if (found.length) {
     const list = await waiting(state);
