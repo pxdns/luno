@@ -20,7 +20,6 @@ const ask = (what, more = {}) => chrome.runtime.sendMessage({ what, ...more });
 async function set(next) {
   level = await ask("setFilteringMode", { hostname: site.hostname, level: next });
   draw();
-  await new Promise(done => setTimeout(done, 450)); // Chrome needs a moment until its new rules count for every request
   await chrome.tabs.reload(tab.id);
 }
 
@@ -51,7 +50,8 @@ function draw() {
   }
   $("site").textContent = site.hostname;
   $("power").setAttribute("aria-pressed", level > 0);
-  $("power").title = $("power").ariaLabel = level ? "Turn off on this site" : "Turn on on this site";
+  $("power").title = level ? "Turn off on this site" : "Turn on on this site";
+  $("state").textContent = level ? "On. Press the sky to turn it off here." : "Off. Press the clouds to turn it on.";
   $("about").textContent = ABOUT[level];
   for (const node of $("levels").children) {
     node.setAttribute("aria-pressed", node.value == level);

@@ -1,0 +1,102 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+/* Keepsake: what was copied, as cards on the sky. A colour is a card in that colour, code is on glass. */
+
+:root { --card: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.11)); }
+body { height: 100vh; }
+
+#off {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  & h1 { margin: 0; max-width: 11ch; font-size: 32px; font-weight: 680; line-height: 1.08; letter-spacing: -0.035em; }
+  & p { margin: 0 0 6px; max-width: 42ch; color: var(--quiet); }
+}
+
+#history {
+  height: 100%;
+  max-width: 900px;
+  margin: auto;
+  display: grid;
+  grid-template: "head" auto "list" 1fr "foot" auto / minmax(0, 1fr);
+  & header { grid-area: head; display: grid; gap: 9px; padding: 8px 10px; }
+  & footer { grid-area: foot; display: flex; align-items: center; gap: 5px; margin: 0 10px 10px; padding: 5px 5px 5px 17px; border-radius: 22px; font-size: 12.5px; color: var(--soft); & span { flex: 1; } & button { padding: 7px 13px; border-radius: 17px; font-weight: 550; color: var(--on-glass); &:hover { background: var(--wash); } } }
+}
+#find {
+  width: 100%;
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 22px;
+  outline: none;
+  &::placeholder { color: var(--soft); opacity: 1; }
+  &:focus { box-shadow: inset 0 0 0 1.5px var(--edge), var(--float); }
+}
+#kinds button { padding-inline: 4px; }
+
+#list {
+  grid-area: list;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  grid-auto-rows: 128px;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 10px 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  list-style: none;
+
+  & li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 13px 14px 11px;
+    overflow: hidden;
+    border-radius: 21px;
+    background: var(--card);
+    cursor: pointer;
+    transition: transform 0.25s var(--ease);
+
+    &:hover { transform: translateY(-2px); }
+    &[aria-selected="true"] { box-shadow: inset 0 0 0 2.5px var(--accent); }
+    & .what { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+    & small { flex: none; font-size: 11.5px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .tools {
+      position: absolute;
+      inset: auto 6px 6px;
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 16px;
+      font-size: 12px;
+      color: var(--on-glass);
+      background: var(--thick);
+      opacity: 0;
+      transition: opacity 0.15s;
+      & > * { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 7px; border: none; border-radius: 13px; font-weight: 550; background: none; &:hover { background: var(--wash); } }
+      & select { flex: 1 1 0; }
+      & option { background: #141827; }
+    }
+    &:hover .tools, &:focus-within .tools { opacity: 1; }
+  }
+
+  & .code { color: var(--on-glass); background: var(--glass); & .what { font: 11.5px/1.45 ui-monospace, monospace; white-space: pre-wrap; -webkit-line-clamp: 5; } & small { color: var(--soft); } }
+  & .link .what { font-weight: 550; color: var(--accent); }
+  & .colour {
+    background: none;
+    & i { position: absolute; inset: 0; }
+    & .what, & small { position: relative; align-self: flex-start; padding: 3px 10px; border-radius: 12px; color: var(--on-glass); background: var(--glass); }
+    & .what { font-weight: 600; }
+  }
+}
+#empty { grid-area: list; place-self: center; max-width: 24ch; margin: 0; padding: 20px; font-size: 16px; font-weight: 550; text-align: center; text-wrap: balance; }

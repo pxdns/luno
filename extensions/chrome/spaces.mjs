@@ -310,7 +310,7 @@ export const fromGroups = () => edit(async (state, now) => {
   await arrange(state, now);
 });
 
-// ---- what the sidebar shows ----
+// ---- what the player shows ----
 
 export async function look(windowId) {
   const state = await load(), now = await loadNow();
@@ -327,7 +327,7 @@ export async function look(windowId) {
     }
     return { ...page, tab: own };
   });
-  return { state, space, active: all.find(tab => tab.active), essentials: all.filter(tab => tab.pinned), kept, tabs: here.filter(tab => !used.has(tab.id)), groups: await chrome.tabGroups.query({ windowId }) };
+  return { state, space, active: all.find(tab => tab.active), kept, tabs: here.filter(tab => !used.has(tab.id)) };
 }
 
 // ---- what a person does ----
