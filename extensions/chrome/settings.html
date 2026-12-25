@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <meta name="color-scheme" content="light dark">
+  <title>luno Settings</title>
+  <link rel="stylesheet" href="luno.css">
+  <link rel="stylesheet" href="settings.css">
+  <script type="module" src="settings.mjs"></script>
+</head>
+<body class="sky">
+  <main>
+    <h1>Settings</h1>
+    <section>
+      <h2>Look</h2>
+      <div class="row"><span>Light or dark</span><div class="segments" id="mode" role="group" aria-label="Light or dark"></div></div>
+      <div class="row"><span>Font <small id="fontname"></small></span><div><input type="file" id="fontfile" accept=".woff2,.woff,.ttf,.otf" hidden><button type="button" id="font">Choose a file</button><button type="button" id="nofont">Remove</button></div></div>
+      <form class="row" id="google"><label for="family">A font from Google Fonts</label><div><input id="family" placeholder="Nunito" autocomplete="off" required><button>Add</button></div></form>
+      <p class="note">Each Space has its own colour: open its menu in the sidebar and choose Edit.</p>
+    </section>
+    <section>
+      <h2>New tab</h2>
+      <div class="row"><span>Where Spaces are <small>Chrome's tab groups follow Chrome's own setting.</small></span><div class="segments" id="where" role="group" aria-label="Where Spaces are"></div></div>
+      <label class="row">The sites you visit most <input type="checkbox" id="tiles"></label>
+      <div class="row"><span>The sky in dark mode</span><div class="segments" id="sky" role="group" aria-label="The sky in dark mode"></div></div>
+      <label class="row">Blur of the sky <input type="range" id="blur" min="0" max="40"></label>
+      <div class="row"><span>Your own picture</span><div><input type="file" id="picturefile" accept="image/*" hidden><button type="button" id="picture">Choose</button><button type="button" id="nopicture">Remove</button></div></div>
+    </section>
+    <section>
+      <h2>Halo</h2>
+      <p class="note" id="helper"></p>
+    </section>
+    <section>
+      <h2>Keepsake</h2>
+      <label class="row">Remember what I copy on web pages <input type="checkbox" id="keepsake"></label>
+    </section>
+    <section>
+      <h2>Calendars in Halo</h2>
+      <ul id="calendars"></ul>
+      <form class="row" id="addcalendar"><input id="calendar" type="text" placeholder="https://… .ics" aria-label="Address of a calendar" autocomplete="off" required><button>Add</button></form>
+      <p class="note">Google, Apple and Outlook each give a private address for a calendar, in its sharing settings. It stays on this computer.</p>
+    </section>
+    <section id="saved">
+      <h2>Saved Spaces</h2>
+      <ul id="savedlist"></ul>
+      <p class="note" id="nosaved">None yet. Save a copy of a Space, or put it away, from its menu in the sidebar.</p>
+    </section>
+    <section>
+      <h2>More</h2>
+      <p class="note">Chrome keeps these to itself, so here is the way there.</p>
+      <div class="row"><span>Put the side panel on the left, as in luno</span><button type="button" data-go="chrome://settings/appearance">Open</button></div>
+      <div class="row"><span>Change luno's keys</span><button type="button" data-go="chrome://extensions/shortcuts">Open</button></div>
+      <div class="row"><span>Filter lists of the ad blocker</span><button type="button" data-go="dashboard.html">Open</button></div>
+      <div class="row"><span>A terminal, locked Spaces and Halo at the top of the screen</span><button type="button" data-go="https://thebrowserluno.vercel.app">Get luno</button></div>
+    </section>
+  </main>
+</body>
+</html>

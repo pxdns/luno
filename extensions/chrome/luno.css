@@ -1,0 +1,172 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+/* luno's glass, after fork/overlay/content/luno.css: a quiet sky in the Space's colour, and panes floating in it. */
+
+:root {
+  --h: 247;
+  --h2: var(--h);
+  --h3: var(--h);
+  --s: 0.6;
+  --font: system-ui;
+  --ink: light-dark(oklch(0.27 0.06 var(--h)), oklch(0.96 0.012 var(--h)));
+  --quiet: light-dark(oklch(0.42 0.05 var(--h)), oklch(0.8 0.03 var(--h)));
+  --accent: light-dark(oklch(0.47 0.16 var(--h)), oklch(0.82 0.1 var(--h)));
+  --on-accent: light-dark(#fff, oklch(0.2 0.05 var(--h)));
+  --glass: light-dark(rgb(255 255 255 / 0.38), rgb(255 255 255 / 0.075));
+  --glass-hover: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
+  --glass-solid: light-dark(rgb(255 255 255 / 0.76), rgb(255 255 255 / 0.17));
+  --pane: light-dark(oklch(0.985 0.008 var(--h)), oklch(0.24 calc(0.045 * var(--s)) var(--h)));
+  --edge: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.16));
+  --line: light-dark(rgb(15 35 71 / 0.13), rgb(255 255 255 / 0.13));
+  --rim: inset 0 1px 0 var(--edge), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.07));
+  --float: 0 1px 2px rgb(15 35 75 / 0.07), 0 6px 16px rgb(15 35 75 / 0.07);
+  --lift: 0 2px 6px rgb(15 35 75 / 0.08), 0 22px 56px rgb(15 35 75 / 0.17);
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font: 13.5px/1.4 var(--font);
+  color: var(--ink);
+}
+
+.sky {
+  background:
+    url("sky/clouds.webp") center bottom / cover no-repeat,
+    linear-gradient(165deg,
+      light-dark(oklch(0.86 calc(0.12 * var(--s)) var(--h)), oklch(0.27 calc(0.09 * var(--s)) var(--h))),
+      light-dark(oklch(0.92 calc(0.08 * var(--s)) var(--h2)), oklch(0.23 calc(0.08 * var(--s)) var(--h2))) 55%,
+      light-dark(oklch(0.95 calc(0.05 * var(--s)) var(--h3)), oklch(0.2 calc(0.07 * var(--s)) var(--h3))));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .sky { background-image: linear-gradient(165deg, oklch(0.27 calc(0.09 * var(--s)) var(--h)), oklch(0.23 calc(0.08 * var(--s)) var(--h2)) 55%, oklch(0.2 calc(0.07 * var(--s)) var(--h3))); }
+}
+:root[data-mode="dark"] .sky { background-image: linear-gradient(165deg, oklch(0.27 calc(0.09 * var(--s)) var(--h)), oklch(0.23 calc(0.08 * var(--s)) var(--h2)) 55%, oklch(0.2 calc(0.07 * var(--s)) var(--h3))); }
+
+button, input, select { font: inherit; color: inherit; }
+button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon {
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+.favicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+.emoji {
+  width: 18px;
+  text-align: center;
+  line-height: 18px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  margin: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 180px;
+  max-width: calc(100vw - 12px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--pane);
+  box-shadow: var(--lift);
+
+  & button {
+    display: block;
+    width: 100%;
+    padding: 7px 11px;
+    border-radius: 9px;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:is(:hover, :focus-visible) { background: var(--line); }
+  }
+
+  & hr {
+    margin: 5px 8px;
+    border: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.tell {
+  position: fixed;
+  z-index: 9;
+  inset: auto 12px 12px;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 9px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--pane);
+  box-shadow: var(--lift);
+}
+
+/* What luno's search found, in the sidebar and on the new tab. */
+.found {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    cursor: default;
+
+    & span {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & small {
+      flex: none;
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--quiet);
+    }
+    &[aria-selected="true"] { background: var(--glass-solid); box-shadow: var(--rim); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

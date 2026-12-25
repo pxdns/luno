@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <meta name="color-scheme" content="light dark">
+  <title>Blocker</title>
+  <link rel="stylesheet" href="luno.css">
+  <link rel="stylesheet" href="shield.css">
+  <script type="module" src="shield.mjs"></script>
+</head>
+<body>
+  <main id="on" hidden>
+    <h1 id="site"></h1>
+    <button type="button" id="power"></button>
+    <p class="many"><strong id="count">0</strong><span>blocked on this page</span></p>
+    <div id="levels" class="segments" role="group" aria-label="How much is blocked here"></div>
+    <p id="about"></p>
+    <div id="tools"></div>
+    <button type="button" id="lists">Filter lists and all settings</button>
+  </main>
+  <p id="off" hidden>This page is Chrome's own. Go to a website to see what is blocked there.</p>
+  <footer>The blocking is <a href="https://github.com/uBlockOrigin/uBOL-home" target="_blank">uBlock Origin Lite</a> by Raymond Hill, free software under the GPL 3.</footer>
+</body>
+</html>

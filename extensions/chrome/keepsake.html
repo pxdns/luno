@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <meta name="color-scheme" content="light dark">
+  <title>Keepsake</title>
+  <link rel="stylesheet" href="clipboard.css">
+  <script type="module" src="keepsake.mjs"></script>
+</head>
+<body>
+  <section id="off" hidden>
+    <h1>Remember what you copy?</h1>
+    <p>Keepsake holds the text, links, colours and code you copy on web pages in Chrome, kept on this computer only. Anything in a password field or a private window is left out. What you copy in other apps, and with a page's own Copy button, may not be there: Chrome does not tell.</p>
+    <button type="button" id="on">Turn on</button>
+  </section>
+  <main id="history" hidden>
+    <header>
+      <input type="search" id="find" placeholder="Search what you copied" aria-label="Search what you copied">
+      <div id="kinds" role="group" aria-label="Kind"></div>
+    </header>
+    <ul id="list" role="listbox" aria-label="Copied"></ul>
+    <p id="empty" hidden></p>
+    <footer><span id="help">Enter copies. Arrows move.</span><button type="button" id="clear">Clear</button><button type="button" id="stop">Turn off</button></footer>
+  </main>
+</body>
+</html>

@@ -99,7 +99,7 @@ async function after(id) {
 async function inside(tabId, what, data, frameIds) {
   let ready;
   try {
-    ready = await chrome.scripting.executeScript({ target: { tabId, ...(frameIds ? { frameIds } : { allFrames: true }) }, files: ["page.js"] });
+    ready = await chrome.scripting.executeScript({ target: { tabId, ...(frameIds ? { frameIds } : { allFrames: true }) }, files: [new URL("page.js", import.meta.url).pathname.slice(1)] });
   } catch (e) {
     throw new Error("Chrome does not let extensions use this page.");
   }

@@ -289,7 +289,7 @@ impl Drop for Cover {
 }
 
 #[cfg(any(test, windows, target_os = "macos"))]
-fn address(file: &std::path::Path) -> String {
+pub fn address(file: &std::path::Path) -> String {
     let path = file.to_string_lossy().replace('\\', "/");
     let mut out = String::from(if path.starts_with('/') {
         "file://"
