@@ -203,7 +203,22 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await page.locator("#side").waitFor({ state: "hidden" });
       await page.locator("#fold").click();
       await page.locator("#side").waitFor();
-      await page.close();
+
+      // After a new start of Chrome it may load in the window where tabs wait, and come to the one in front later.
+      const other = await worker.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ url: ["chrome://newtab/", chrome.runtime.getURL("newtab.html")] });
+        const { id } = await chrome.windows.create({ url: "http://tea.example/other" });
+        await chrome.tabs.move(tab.id, { windowId: id, index: -1 });
+        await chrome.tabs.update(tab.id, { active: true });
+        return id;
+      });
+      await until(async () => {
+        const wanted = await worker.evaluate(async id => (await chrome.tabs.query({ windowId: id })).length, other);
+        const names = await beside.locator("#open .tab").evaluateAll(all => all.map(one => one.textContent));
+        return wanted == names.length && names.some(name => /tea|other/i.test(name));
+      }, "the side with the tabs of the window it is in");
+      await worker.evaluate(id => chrome.windows.remove(id), other).catch(() => {});
+      await page.close().catch(() => {});
     });
 
     await t.test("ads are blocked, and not where that is off", async () => {

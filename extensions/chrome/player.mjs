@@ -11,7 +11,7 @@ import { $, button, favicon, icon, make, mark, menu, paint, scrolling, tell } fr
 import { addressOf, alter, create, go, isNew, isPage, keep, look, moveTab, openKept, order, remove, reopen, save, step, unkeep } from "./spaces.mjs";
 import { changed } from "./store.mjs";
 
-const { id: windowId } = await chrome.windows.getCurrent();
+let { id: windowId } = await chrome.windows.getCurrent(); // a new tab goes from one window to another with its Space
 const open = page => chrome.tabs.create({ windowId, url: chrome.runtime.getURL(page) });
 const doing = action => event => Promise.resolve(action(event)).catch(tell);
 const word = textContent => make("span", { textContent });
@@ -99,6 +99,7 @@ function row(tab) {
 let drawing = 0, dragged = null;
 async function draw() {
   const mine = ++drawing;
+  windowId = (await chrome.windows.getCurrent()).id;
   const next = await look(windowId);
   if (mine != drawing || dragged || document.hidden) {
     return;

@@ -59,7 +59,7 @@ export async function find(words, windowId, here) {
 }
 
 /** Joins a field and a list: what is typed is looked for, arrows choose and Enter opens. */
-export function searching(field, list, { windowId, here = false, shown }) {
+export function searching(field, list, { here = false, shown }) {
   let found = [], chosen = 0, turn = 0;
   const choose = i => {
     chosen = (i + found.length) % found.length;
@@ -74,7 +74,7 @@ export function searching(field, list, { windowId, here = false, shown }) {
   };
   async function look() {
     const mine = ++turn;
-    const next = await find(field.value, windowId, here);
+    const next = await find(field.value, (await chrome.windows.getCurrent()).id, here);
     if (mine != turn) {
       return;
     }
@@ -104,7 +104,7 @@ export function searching(field, list, { windowId, here = false, shown }) {
       choose(chosen + (event.key == "ArrowDown" ? 1 : -1));
     } else if (event.key == "Enter" && !event.isComposing && field.value.trim()) {
       event.preventDefault();
-      await run((await find(field.value, windowId, here))[found.length ? chosen : 0] ?? found[0]); // Enter may come before the list does
+      await run((await find(field.value, (await chrome.windows.getCurrent()).id, here))[found.length ? chosen : 0] ?? found[0]); // Enter may come before the list does
     }
   });
 }

@@ -10,7 +10,6 @@ import { searching } from "./search.mjs";
 import { look } from "./spaces.mjs";
 import { changed, edit, load } from "./store.mjs";
 
-const { id: windowId } = await chrome.windows.getCurrent();
 const night = matchMedia("(prefers-color-scheme: dark)");
 
 function tick() {
@@ -24,7 +23,7 @@ function tick() {
 tick();
 
 async function draw() {
-  paint((await look(windowId)).space.colour);
+  paint((await look((await chrome.windows.getCurrent()).id)).space.colour);
   const { mode, newtab } = await load();
   document.body.classList.toggle("dark", mode == "dark" || (mode == "auto" && night.matches));
   document.body.dataset.sky = newtab.sky;
@@ -49,12 +48,13 @@ $("fold").append(icon("sidebar"));
 $("fold").addEventListener("click", () => edit(state => { state.newtab.side = state.newtab.side === false; }));
 const wide = matchMedia("(min-width: 900px)");
 halo($("island"), () => !wide.matches || !document.body.hasAttribute("data-side")); // else the side shows it
-searching($("find"), $("found"), { windowId, here: true, shown(any) {
+searching($("find"), $("found"), { here: true, shown(any) {
   $("found").hidden = !any;
   $("find").setAttribute("aria-expanded", any);
 } });
 changed(() => draw().catch(tell));
 chrome.storage.local.onChanged.addListener(({ picture }) => picture && draw().catch(tell));
 night.addEventListener("change", draw);
+document.addEventListener("visibilitychange", () => document.hidden || draw().catch(tell)); // it may be in another window now, with another Space
 await draw();
 document.body.dataset.ready = "true";
