@@ -56,8 +56,8 @@ def aide():
     return folder(os.path.join(EXTENSIONS, "aide")) | {"LICENSE": read(ROOT, "LICENSE")}
 
 
-def theme():
-    return folder(os.path.join(EXTENSIONS, "chrome-theme")) | {"LICENSE": read(ROOT, "LICENSE")}
+def theme(kind):
+    return folder(os.path.join(EXTENSIONS, "chrome-theme", kind)) | {"LICENSE": read(ROOT, "LICENSE")}
 
 
 def ublock():
@@ -153,7 +153,7 @@ def luno():
     return held
 
 
-ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, "luno-theme-for-chrome.zip": theme}
+ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, **{f"luno-theme-{kind}.zip": lambda kind=kind: theme(kind) for kind in ("day", "night")}}
 
 
 def main():

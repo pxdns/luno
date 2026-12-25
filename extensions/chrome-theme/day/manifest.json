@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Sky by day, a theme from luno",
+  "version": "1.0.0",
+  "description": "Chrome's tabs and toolbar on luno's sky, for light mode.",
+  "theme": {
+    "images": {
+      "theme_frame": "img/sky.png",
+      "theme_frame_inactive": "img/sky_away.png",
+      "theme_toolbar": "img/bar.png"
+    },
+    "colors": {
+      "frame": [132, 190, 246],
+      "frame_inactive": [181, 215, 247],
+      "frame_incognito": [22, 28, 46],
+      "frame_incognito_inactive": [32, 39, 60],
+      "tab_background_text_incognito": [226, 234, 250],
+      "toolbar": [201, 227, 253],
+      "toolbar_text": [14, 30, 62],
+      "toolbar_button_icon": [24, 44, 84],
+      "tab_text": [14, 30, 62],
+      "tab_background_text": [10, 26, 58],
+      "tab_background_text_inactive": [30, 50, 90],
+      "bookmark_text": [14, 30, 62],
+      "omnibox_background": [232, 244, 255],
+      "omnibox_text": [14, 30, 62],
+      "ntp_background": [92, 172, 246],
+      "ntp_text": [14, 30, 62]
+    }
+  }
+}

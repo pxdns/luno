@@ -73,6 +73,7 @@ checksums there, and stops if a change it wants to make no longer fits.
 | `fork/launcher` | The small Rust program that starts luno and runs the terminal, Halo and Aide |
 | `extensions/aide` | Aide: the agent, its panel and its terminal version, for luno and for Chrome |
 | `extensions/chrome` | luno for Chrome: Spaces, the new tab, a blocker, Halo, Lull, Keepsake and Aide as one extension |
+| `extensions/chrome-theme` | Two themes that put Chrome's own tabs and toolbar on the same sky, by day and by night |
 | `fork/brand`, `fork/icons` | The logo and the icons |
 | `fork/package` | The installers |
 | `site`, `art` | The website, the films and the music. [art/fall](art/fall/README.md) shows how the falling film was edited |
