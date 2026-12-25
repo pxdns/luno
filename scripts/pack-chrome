@@ -22,7 +22,7 @@ EXTENSIONS = os.path.join(ROOT, "extensions")
 CONTENT = os.path.join(ROOT, "fork", "overlay", "content")
 MODULES = os.path.join(ROOT, "fork", "overlay", "modules")
 ICONS = os.path.join(ROOT, "fork", "icons")
-NOT = {"make-providers.mjs", "tui.mjs", "README.md", "ublock.json"}  # not used in Chrome
+NOT = {"Cached Theme.pak", "make-providers.mjs", "tui.mjs", "README.md", "ublock.json"}  # not used in Chrome
 LICENCE = "/* SPDX-License-Identifier: GPL-3.0-or-later\n * luno, Copyright (C) 2026 luno contributors. */\n"
 
 
@@ -153,7 +153,7 @@ def luno():
     return held
 
 
-ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, **{f"luno-theme-{kind}.zip": lambda kind=kind: theme(kind) for kind in ("day", "night")}}
+ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, **{f"luno-theme-{kind}.zip": lambda kind=kind: theme(kind) for kind in ("day", "night", "metal-day", "metal-night")}}
 
 
 def main():

@@ -9,6 +9,7 @@
   <meta name="color-scheme" content="light dark">
   <title>luno Settings</title>
   <link rel="stylesheet" href="luno.css">
+  <link rel="stylesheet" href="deck.css">
   <link rel="stylesheet" href="settings.css">
   <script type="module" src="settings.mjs"></script>
 </head>
@@ -21,6 +22,9 @@
     <section id="looks">
       <h2>Look</h2>
       <div class="row"><span>Light or dark</span><div class="segments" id="mode" role="group" aria-label="Light or dark"></div></div>
+      <div class="row"><span>Tabs</span><div class="segments" id="tabs" role="group" aria-label="Tabs"></div></div>
+      <div class="tab trial shown" aria-hidden="true"><span class="to"><span>A tab in this look</span></span></div>
+      <p class="note">This is for the tabs in luno. For Chrome's own row of tabs, add one of luno's themes: sky or metal, by day or by night.</p>
       <div class="row"><span>Font <small id="fontname"></small></span><div><input type="file" id="fontfile" accept=".woff2,.woff,.ttf,.otf" hidden><button type="button" id="font">Choose a file</button><button type="button" id="nofont">Remove</button></div></div>
       <form class="row" id="google"><label for="family">A font from Google Fonts</label><div><input id="family" placeholder="Nunito" autocomplete="off" required><button>Add</button></div></form>
       <p class="note">Each Space has its own colour: press its name on the new tab, and a colour wheel opens.</p>

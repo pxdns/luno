@@ -35,6 +35,7 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
   `chrome://extensions/shortcuts`.
 - **New tab.** Your sites and the player on a sky with real clouds, in the colour of the Space. The glass is clear in
   light mode and black in dark mode.
+- **Tabs of glass, tinted glass or brushed metal**, in the colour of the Space: choose in Settings, under Look.
 - **Blocker.** [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill, with a panel of our
   own. The lists for single countries are left out to keep the download small.
 - **Halo, the player.** It is behind the button and on the new tab, beside Chrome's own media button, which no
@@ -52,10 +53,15 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 
 ## What Chrome does not allow
 
-- An extension cannot change how Chrome's own tab strip, address bar, media button or menus look. A theme can colour
-  the first two, so there are two that put them on the same sky: [`luno-theme-day.zip`](../luno-theme-day.zip) for light
-  mode and [`luno-theme-night.zip`](../luno-theme-night.zip) for dark mode. Load one the same way. Chrome's settings,
-  under Appearance, take it off again.
+- An extension cannot change how Chrome's own tab strip, address bar, media button or menus look. A theme can change the
+  look of the first two, but not with each Space. There are four:
+
+  | | Light mode | Dark mode |
+  |---|---|---|
+  | Glass tabs on the sky | [`luno-theme-day.zip`](../luno-theme-day.zip) | [`luno-theme-night.zip`](../luno-theme-night.zip) |
+  | Brushed metal | [`luno-theme-metal-day.zip`](../luno-theme-metal-day.zip) | [`luno-theme-metal-night.zip`](../luno-theme-metal-night.zip) |
+
+  Load one the same way as luno for Chrome. Chrome's settings, under Appearance, take it off again.
 - An extension cannot hide tabs, so the tabs of your other Spaces wait in a minimised window. Leave it open: closing it
   closes them.
 - An extension cannot draw above the address bar, replace Chrome's row of tabs or notice scrolling over it.

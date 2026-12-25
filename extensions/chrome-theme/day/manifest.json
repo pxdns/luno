@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Sky by day, a theme from luno",
-  "version": "1.0.0",
-  "description": "Chrome's tabs and toolbar on luno's sky, for light mode.",
+  "version": "1.1.0",
+  "description": "Chrome's tabs in glass and its toolbar on luno's sky, for light mode.",
   "theme": {
     "images": {
       "theme_frame": "img/sky.png",
       "theme_frame_inactive": "img/sky_away.png",
+      "theme_tab_background": "img/tab.png",
       "theme_toolbar": "img/bar.png"
     },
     "colors": {

@@ -81,16 +81,36 @@
   mask: linear-gradient(#000 calc(100% - 22px), transparent);
   &::after { content: ""; display: block; height: 14px; }
 }
+.tabs > li + li { margin-top: 4px; }
 .tab {
   display: flex;
   align-items: center;
   border-radius: 17px;
-  transition: background-color 0.2s;
-  &:hover { background: var(--wash); }
-  &.shown { background: var(--lit); box-shadow: var(--rim); }
+  background: var(--face);
+  box-shadow: var(--sheen);
+  transition: filter 0.2s;
+  &:hover { filter: brightness(var(--glow, 1.07)); }
+  &.shown { background: var(--front); box-shadow: var(--sheen), 0 3px 10px rgb(4 10 28 / 0.2); }
   & .to { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 12px; border-radius: 17px; text-align: start; & span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   & > button:not(.to) { display: grid; place-items: center; width: 26px; height: 26px; margin-inline-end: 6px; border-radius: 50%; & .icon { width: 14px; height: 14px; } &:hover { background: var(--wash); } &.close { opacity: 0; } }
   &:is(:hover, :focus-within) > .close { opacity: 1; }
+}
+
+/* What tabs are made of: clear glass, glass in the Space's colour, or brushed metal with a breath of it */
+:root {
+  --face: var(--glass);
+  --front: var(--lit);
+  --sheen: var(--rim);
+}
+[data-tabs="tint"] :is(.tab, .part) {
+  --face: linear-gradient(light-dark(oklch(0.9 calc(0.11 * var(--s)) var(--h) / 0.62), oklch(0.42 calc(0.13 * var(--s)) var(--h) / 0.55)), light-dark(oklch(0.83 calc(0.15 * var(--s)) var(--h) / 0.5), oklch(0.3 calc(0.11 * var(--s)) var(--h) / 0.6)));
+  --front: linear-gradient(light-dark(oklch(0.985 calc(0.03 * var(--s)) var(--h) / 0.95), oklch(0.6 calc(0.17 * var(--s)) var(--h) / 0.85)), light-dark(oklch(0.93 calc(0.08 * var(--s)) var(--h) / 0.85), oklch(0.46 calc(0.16 * var(--s)) var(--h) / 0.85)));
+}
+[data-tabs="metal"] :is(.tab, .part) {
+  --grain: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="90"><filter id="a" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .85" numOctaves="3" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .55 0 0 0 -.2"/></filter><filter id="b" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".003 .7" numOctaves="3" seed="21" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .8 0 0 0 -.3"/></filter><rect width="600" height="90" filter="url(%23a)"/><rect width="600" height="90" filter="url(%23b)"/></svg>');
+  --face: var(--grain), linear-gradient(100deg, light-dark(oklch(0.84 calc(0.074 * var(--s)) var(--h)), oklch(0.36 calc(0.074 * var(--s)) var(--h))), light-dark(oklch(0.91 calc(0.053 * var(--s)) var(--h)), oklch(0.44 calc(0.063 * var(--s)) var(--h))) 32%, light-dark(oklch(0.79 calc(0.084 * var(--s)) var(--h)), oklch(0.31 calc(0.084 * var(--s)) var(--h))) 68%, light-dark(oklch(0.87 calc(0.063 * var(--s)) var(--h)), oklch(0.39 calc(0.063 * var(--s)) var(--h))));
+  --front: var(--grain), linear-gradient(100deg, light-dark(oklch(0.94 calc(0.042 * var(--s)) var(--h)), oklch(0.47 calc(0.126 * var(--s)) var(--h))), light-dark(#fff, oklch(0.52 calc(0.126 * var(--s)) var(--h))) 32%, light-dark(oklch(0.9 calc(0.063 * var(--s)) var(--h)), oklch(0.42 calc(0.147 * var(--s)) var(--h))) 68%, light-dark(oklch(0.97 calc(0.042 * var(--s)) var(--h)), oklch(0.49 calc(0.126 * var(--s)) var(--h))));
+  --sheen: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.4)), inset 0 -1px 0 rgb(0 0 0 / 0.22), 0 1px 3px rgb(4 10 28 / 0.25);
 }
 
 /* The wheel under a Space's name */

@@ -45,11 +45,12 @@ export function paint({ h, s, n }, root = document.documentElement) {
   root.style.setProperty("--s", s);
 }
 
-/** Light or dark, and the person's font. */
+/** Light or dark, what tabs are made of, and the person's font. */
 export async function dress() {
-  const { mode, font } = await load();
+  const { mode, font, tabs } = await load();
   document.documentElement.style.colorScheme = mode == "auto" ? "light dark" : mode;
   document.documentElement.dataset.mode = mode;
+  document.documentElement.dataset.tabs = tabs;
   dress.sheet?.remove();
   if (font) {
     const { fontFile } = await chrome.storage.local.get("fontFile");
