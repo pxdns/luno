@@ -56,6 +56,21 @@ def aide():
     return folder(os.path.join(EXTENSIONS, "aide")) | {"LICENSE": read(ROOT, "LICENSE")}
 
 
+def newtab():
+    """The look of the new tab alone, from the same files as luno for Chrome."""
+    held = folder(os.path.join(EXTENSIONS, "chrome-newtab")) | {"LICENSE": read(ROOT, "LICENSE"), "phosphor-icons.txt": read(ROOT, "fork", "licenses", "phosphor-icons.txt")}
+    for name in ("address.mjs", "luno.css", "newtab.css", "parts.mjs", "picture.mjs", "sky.mjs", "store.mjs", "wheel.mjs"):
+        held[name] = read(EXTENSIONS, "chrome", name)
+    held["wheel.css"] = (LICENCE + cut(text(EXTENSIONS, "chrome", "deck.css"), ".wheel {", "#icons {")).encode()
+    for name in ("cloud_a.webp", "cloud_b.webp", *(f"icon_{size}.png" for size in (16, 32, 64, 128))):
+        held[f"img/{name}"] = read(EXTENSIONS, "chrome", "img", name)
+    for name in ("sky-day.jpg", "sky-night.jpg"):
+        held[f"sky/{name}"] = read(CONTENT, name)
+    for name in ("palette", "search-glass"):
+        held[f"icons/{name}.svg"] = drawing(os.path.join(ICONS, "interface", f"{name}.svg"))
+    return held
+
+
 def theme(kind):
     return folder(os.path.join(EXTENSIONS, "chrome-theme", kind)) | {"LICENSE": read(ROOT, "LICENSE")}
 
@@ -153,7 +168,7 @@ def luno():
     return held
 
 
-ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, **{f"luno-theme-{kind}.zip": lambda kind=kind: theme(kind) for kind in ("day", "night", "metal-day", "metal-night")}}
+ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, "luno-newtab-for-chrome.zip": newtab, **{f"luno-theme-{kind}.zip": lambda kind=kind: theme(kind) for kind in ("day", "night", "metal-day", "metal-night")}}
 
 
 def main():

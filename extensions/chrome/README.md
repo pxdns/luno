@@ -14,6 +14,8 @@ Without that, Chrome goes on with the old version.
 
 Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in this one.
 
+Only want the look of the new tab? There is a [small extension with just that](../chrome-newtab/README.md).
+
 ## What is in it
 
 - **Spaces.** Chrome's own row of tabs shows one Space at a time, and only its tabs. Change the Space, and its tabs take

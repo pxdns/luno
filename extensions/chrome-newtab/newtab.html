@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+   - luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+   - version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <meta name="color-scheme" content="light dark">
+  <title>chrome</title>
+  <link rel="stylesheet" href="luno.css">
+  <link rel="stylesheet" href="newtab.css">
+  <link rel="stylesheet" href="wheel.css">
+  <link rel="stylesheet" href="look.css">
+  <script type="module" src="look.mjs"></script>
+</head>
+<body>
+  <main id="home">
+    <h1>chrome</h1>
+    <form class="ask"><i class="icon"></i><input type="search" id="find" placeholder="Search or type an address" aria-label="Search or type an address" autocomplete="off" spellcheck="false"></form>
+  </main>
+  <div id="world" aria-hidden="true">
+    <div class="scene" data-shown><i class="photo"></i><b class="word"></b><div class="clouds"><i></i><i></i></div></div>
+  </div>
+  <button type="button" id="change" class="glass" popovertarget="look" title="Change the look" aria-label="Change the look"></button>
+  <div id="look" class="menu" popover>
+    <div id="wheel" class="wheel" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359"></div>
+    <div id="many" class="segments"></div>
+    <div id="mode" class="segments" role="group" aria-label="Light or dark"></div>
+    <div id="sky" class="segments" role="group" aria-label="The sky in dark mode"></div>
+    <label>Blur <input type="range" id="blur" min="0" max="40"></label>
+    <label>The sites you visit most <input type="checkbox" id="sites"></label>
+    <div class="ends"><input type="file" id="picturefile" accept="image/*" hidden><button type="button" class="pill" id="picture">Your own picture</button><button type="button" class="pill" id="nopicture">Remove it</button></div>
+  </div>
+  <footer id="shore">
+    <div id="corner" class="glass"><time id="clock"></time><div><span id="day"></span></div></div>
+    <nav id="tiles" class="glass" aria-label="The sites you visit most"></nav>
+  </footer>
+</body>
+</html>

@@ -4,23 +4,12 @@
 
 /** luno's search: open tabs, Spaces, bookmarks, what was visited, luno's own places, or the web with the person's search engine. */
 
+import { address } from "./address.mjs";
 import { favicon, icon, make, mark } from "./parts.mjs";
 import { load } from "./store.mjs";
 import { go, reveal } from "./spaces.mjs";
 
 export const PLACES = { Lull: ["lull.html", "leaf"], Keepsake: ["keepsake.html", "clipboard"], "Filter lists": ["dashboard.html", "security"], "Saved Spaces": ["settings.html#saved", "library"], Settings: ["settings.html", "settings"] };
-
-/** The address that the words are, or null when they are to be searched for. */
-export function address(words) {
-  const text = words.trim();
-  if (/^https?:\/\/\S+$/i.test(text)) {
-    return URL.parse(text)?.href ?? null;
-  }
-  if (/^(localhost|[\w-]+(\.[\w-]+)*\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3}|\[[\da-f:]+\])(:\d+)?([/?#]\S*)?$/i.test(text)) {
-    return URL.parse(`${/^(localhost|\d|\[)/.test(text) ? "http" : "https"}://${text}`)?.href ?? null;
-  }
-  return null;
-}
 
 /** Where a page opens: in this tab if it is a new one, else in one of its own. */
 async function visit(windowId, url, here) {
