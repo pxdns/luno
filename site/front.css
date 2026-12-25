@@ -1140,6 +1140,21 @@ main {
   padding-block: 12vh;
   text-align: center;
 
+  & video {
+    display: block;
+    width: min(1320px, 100%, 132svh);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: clamp(10px, 1.3vw, 20px);
+    background: #050a1c;
+    box-shadow: 0 60px 120px -40px rgb(0 0 0 / 0.7);
+  }
+
+  & .tall {
+    width: min(420px, 100%, 46svh);
+    aspect-ratio: 9 / 16;
+  }
+
   & .downloads .btn {
     align-self: center;
     background: #fff;
