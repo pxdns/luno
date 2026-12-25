@@ -59,6 +59,7 @@ body {
 }
 @media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .sky::after { opacity: 0.13; } }
 :root[data-mode="dark"] .sky::after { opacity: 0.13; }
+[data-inside] { scrollbar-width: none; }
 [data-inside] .sky { background: none; &::before, &::after { display: none; } }
 @keyframes drift { from { transform: translateX(-46px); } to { transform: translateX(46px); } }
 

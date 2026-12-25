@@ -43,8 +43,9 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 ## What Chrome does not allow
 
 - An extension cannot change how Chrome's own tab strip, address bar, media button or menus look. A theme can colour
-  the first two: [`luno-theme-for-chrome.zip`](../luno-theme-for-chrome.zip) puts them on the same sky. Load it the same
-  way; Settings, Appearance takes it off again.
+  the first two, so there are two that put them on the same sky: [`luno-theme-day.zip`](../luno-theme-day.zip) for light
+  mode and [`luno-theme-night.zip`](../luno-theme-night.zip) for dark mode. Load one the same way. Chrome's settings,
+  under Appearance, take it off again.
 - An extension cannot hide tabs, so the tabs of your other Spaces wait in a minimised window. Leave it open: closing it
   closes them.
 - An extension cannot notice scrolling over Chrome's row of tabs. What works there is Chrome's own doing, on Linux.

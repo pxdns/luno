@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Sky by night, a theme from luno",
+  "version": "1.0.0",
+  "description": "Chrome's tabs and toolbar on luno's sky, for dark mode.",
+  "theme": {
+    "images": {
+      "theme_frame": "img/sky.png",
+      "theme_frame_inactive": "img/sky_away.png",
+      "theme_toolbar": "img/bar.png"
+    },
+    "colors": {
+      "frame": [34, 60, 112],
+      "frame_inactive": [25, 41, 76],
+      "frame_incognito": [22, 28, 46],
+      "frame_incognito_inactive": [32, 39, 60],
+      "tab_background_text_incognito": [226, 234, 250],
+      "toolbar": [12, 18, 34],
+      "toolbar_text": [245, 248, 255],
+      "toolbar_button_icon": [214, 225, 246],
+      "tab_text": [245, 248, 255],
+      "tab_background_text": [222, 232, 252],
+      "tab_background_text_inactive": [176, 190, 220],
+      "bookmark_text": [226, 234, 250],
+      "omnibox_background": [30, 38, 60],
+      "omnibox_text": [245, 248, 255],
+      "ntp_background": [8, 14, 32],
+      "ntp_text": [245, 248, 255]
+    }
+  }
+}

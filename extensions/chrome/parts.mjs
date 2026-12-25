@@ -91,13 +91,6 @@ export function scrolling(row, go) {
   }, { passive: false });
 }
 
-/** Lets `node` come in from the side that the person went to. */
-export function slide(node, by) {
-  if (by && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    node.animate([{ transform: `translateX(${by * 28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
-  }
-}
-
 /** A menu beside what was pressed: `[[words, action], …]`, with null for a line between. */
 export function menu(event, lines) {
   event.preventDefault();
