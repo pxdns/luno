@@ -8,13 +8,6 @@ html { height: 100%; background: #5cacf6; }
 body {
   --word: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 150"><text x="260" y="122" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="150" font-weight="700" letter-spacing="-7" textLength="510" lengthAdjust="spacingAndGlyphs">chrome</text></svg>');
   --rims: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 150"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="white" stop-opacity="1"/><stop offset=".45" stop-color="white" stop-opacity=".14"/><stop offset="1" stop-color="white" stop-opacity=".6"/></linearGradient><linearGradient id="s" x2=".25" y2="1"><stop stop-color="white" stop-opacity=".36"/><stop offset=".4" stop-color="white" stop-opacity=".04"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient></defs><text x="260" y="122" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="150" font-weight="700" letter-spacing="-7" textLength="510" lengthAdjust="spacingAndGlyphs" fill="url(%23s)" stroke="url(%23g)" stroke-width="1.1">chrome</text></svg>');
-  /* The Space's colour lies over the sky and its clouds: first the hue of it all, then a thin wash that the white takes on too. */
-  --hue: oklch(0.65 calc(0.22 * var(--s)) var(--h) / 0.8);
-  --hue2: oklch(0.65 calc(0.22 * var(--s)) var(--h2) / 0.8);
-  --hue3: oklch(0.65 calc(0.22 * var(--s)) var(--h3) / 0.8);
-  --tint: oklch(0.86 calc(0.12 * var(--s)) var(--h));
-  --tint2: oklch(0.89 calc(0.1 * var(--s)) var(--h2));
-  --tint3: oklch(0.93 calc(0.07 * var(--s)) var(--h3));
   --side: 0px;
   height: 100%;
   overflow: hidden;
@@ -22,22 +15,12 @@ body {
   color-scheme: light;
   --bend: brightness(1.08);
 
-  &::before {
-    content: "";
-    position: fixed;
-    inset: calc(var(--blur, 6px) * -2);
-    z-index: -1;
-    background: linear-gradient(168deg, var(--tint), var(--tint2) 55%, var(--tint3)), linear-gradient(168deg, var(--hue), var(--hue2) 55%, var(--hue3)), var(--light, none), var(--picture, url("sky/sky-day.jpg")) 47.8% 35% / cover no-repeat;
-    background-blend-mode: multiply, color, normal, normal;
-    filter: blur(var(--blur, 6px)) var(--dim,);
-  }
   /* Early and late, the light is warm. */
   &:not([data-own])[data-light="early"] { --light: linear-gradient(rgb(255 190 150 / 0.12), rgb(255 160 130 / 0.55)); }
   &:not([data-own])[data-light="late"] { --light: linear-gradient(rgb(70 50 130 / 0.42), rgb(255 130 90 / 0.5)); }
   &.dark[data-sky="night"] { --picture: url("sky/sky-night.jpg"); --clouds: brightness(0.34) saturate(4) opacity(0.8); }
   &.dark[data-sky="dimmed"] { --dim: brightness(0.55) saturate(0.8); --clouds: brightness(0.6); }
   &.dark { color-scheme: dark; --bend: brightness(1); --light: none !important; }
-  &[data-own] { --tint: #fff; --tint2: #fff; --tint3: #fff; --hue: transparent; --hue2: transparent; --hue3: transparent; }
 }
 
 .glass, .halo, .ask input { --glass: light-dark(rgb(255 255 255 / 0.3), rgb(9 12 21 / 0.66)); }
@@ -45,8 +28,39 @@ body[data-own] :is(.glass, .halo, .ask input) { --glass: light-dark(rgb(255 255 
 
 #home { height: 100%; display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 11vh, 130px) 24px 0 calc(24px + var(--side)); }
 
-/* The word itself is the glass: the sky shows through it, blurred, and by night dark. */
-h1 {
+/* The world of a Space: its sky, the word and the clouds. There are two, so that one can come in while the other leaves. */
+#world { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+.scene {
+  /* The Space's colour lies over the sky and its clouds: first the hue of it all, then a thin wash that the white takes on too. */
+  --hue: oklch(0.65 calc(0.22 * var(--s)) var(--h) / 0.8);
+  --hue2: oklch(0.65 calc(0.22 * var(--s)) var(--h2) / 0.8);
+  --hue3: oklch(0.65 calc(0.22 * var(--s)) var(--h3) / 0.8);
+  --tint: oklch(0.86 calc(0.12 * var(--s)) var(--h));
+  --tint2: oklch(0.89 calc(0.1 * var(--s)) var(--h2));
+  --tint3: oklch(0.93 calc(0.07 * var(--s)) var(--h3));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(24px, 11vh, 130px) 24px 0 calc(24px + var(--side));
+  transform: translateX(calc(var(--off, 0) * 100%));
+  &:not([data-shown]) { visibility: hidden; }
+  body[data-own] & { --tint: #fff; --tint2: #fff; --tint3: #fff; --hue: transparent; --hue2: transparent; --hue3: transparent; }
+}
+.photo {
+  position: absolute;
+  inset: calc(var(--blur, 6px) * -2);
+  left: calc(var(--blur, 6px) * -2 - 22vw); /* its left edge reaches over the Space before and fades into it, on the way */
+  mask: linear-gradient(90deg, transparent calc(22vw * (1 - var(--soft, 0))), #000 calc(22vw + 1px));
+  background: linear-gradient(168deg, var(--tint), var(--tint2) 55%, var(--tint3)), linear-gradient(168deg, var(--hue), var(--hue2) 55%, var(--hue3)), var(--light, none), var(--picture, url("sky/sky-day.jpg")) 47.8% 35% / cover no-repeat;
+  background-blend-mode: multiply, color, normal, normal;
+  filter: blur(var(--blur, 6px)) var(--dim,);
+}
+
+/* The word itself is the glass: the sky shows through it, blurred, and by night dark. The heading is the same word for those who cannot see it. */
+h1 { opacity: 0; }
+h1, .word {
   position: relative;
   flex: none;
   width: min(1060px, (100vw - var(--side)) * 0.86, 150vh);
@@ -65,10 +79,9 @@ h1 {
 }
 
 /* Real clouds, out of the same photo, that pass slowly in front of the word */
-#clouds {
-  position: fixed;
+.clouds {
+  position: absolute;
   inset: 0 0 0 var(--side);
-  z-index: 1;
   pointer-events: none;
   filter: var(--clouds,);
 
@@ -76,7 +89,7 @@ h1 {
   & i:nth-child(1) { left: 1vw; top: calc(clamp(24px, 11vh, 130px) + min(306px, (100vw - var(--side)) * 0.248, 43vh) * 0.44); width: min(560px, 44vw); }
   & i:nth-child(2) { right: -5vw; top: calc(clamp(24px, 11vh, 130px) - 40px); width: min(420px, 32vw); aspect-ratio: 760 / 512; --cloud: url("img/cloud_b.webp"); animation-duration: 190s; animation-direction: alternate-reverse; }
 }
-body[data-own] #clouds { display: none; }
+body[data-own] .clouds { display: none; }
 @keyframes pass { from { transform: translateX(-5vw); } to { transform: translateX(16vw); } }
 
 .ask {
@@ -105,6 +118,7 @@ body[data-own] #clouds { display: none; }
 }
 
 /* The Spaces and tabs are a part of the page: the same sky, without an edge. */
+#over { position: fixed; z-index: 9; inset: 0; width: 100%; height: 100%; border: none; }
 #side { position: fixed; z-index: 2; inset: 0 auto 0 0; width: 326px; height: 100%; border: none; transition: transform 0.35s var(--ease); body:not([data-side]) & { transform: translateX(-100%); visibility: hidden; } }
 #fold { position: fixed; z-index: 3; top: 14px; left: calc(14px + var(--side)); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; }
 @media (min-width: 900px) { body[data-side] { --side: 326px; & #island { display: none; } } }

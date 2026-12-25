@@ -117,8 +117,8 @@ def luno():
     mine = json.loads(held["manifest.json"])
     rules = theirs["declarative_net_request"]["rule_resources"]
     mine["declarative_net_request"] = {"rule_resources": [one for one in rules if one["path"].lstrip("/") in held]}
-    for key in ("web_accessible_resources", "storage"):
-        mine[key] = theirs[key]
+    mine["web_accessible_resources"] += theirs["web_accessible_resources"]
+    mine["storage"] = theirs["storage"]
     held["manifest.json"] = (json.dumps(mine, indent=1) + "\n").encode()
     held |= {f"aide/{name}": data for name, data in aide().items() if name not in ("manifest.json", "background.js", "LICENSE")}
     held["LICENSE"] = read(ROOT, "LICENSE")

@@ -7,13 +7,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
   <meta name="color-scheme" content="light dark">
-  <title>Space</title>
-  <link rel="icon" id="sign" href="img/icon_32.png">
+  <title>All Spaces</title>
   <link rel="stylesheet" href="luno.css">
-  <link rel="stylesheet" href="settings.css">
-  <script type="module" src="space.mjs"></script>
+  <link rel="stylesheet" href="deck.css">
+  <link rel="stylesheet" href="all.css">
+  <script type="module" src="all.mjs"></script>
 </head>
-<body class="sky">
-  <main class="door"><div id="hole" class="hole"></div><h1 id="name"></h1></main>
+<body>
+  <main>
+    <div id="spaces" class="glass" role="tablist" aria-label="Spaces"></div>
+    <div id="deck" class="deck"></div>
+    <label id="size" class="glass">Tab size <input type="range" id="width" min="120" max="460" step="10"></label>
+  </main>
 </body>
 </html>

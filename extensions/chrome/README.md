@@ -16,16 +16,23 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
 
 ## What is in it
 
-- **Spaces.** Chrome's own row of tabs shows one Space at a time. Every other Space is one tab at its end, with its
-  name and icon: those before yours on the left, those after it on the right. Press it, and its tabs take the place of
-  these. On Linux Chrome also goes through its tabs when you scroll over the row at the top, so there you scroll right or
-  left into the next Space. `Alt+Shift+.` and `Alt+Shift+,` do the same everywhere, and vertical tabs work too. It makes
-  no tab groups, and your own stay as they are. Each Space has its own colour, icon, kept pages and download folder.
-- **The side of the new tab.** Your Spaces, their tabs, the player and the rest are a part of the new tab itself, on the
-  same sky. The round button at the top folds them away.
-- **One button.** On websites, pin the extension (puzzle piece, then the pin): its button, or `Alt+Shift+L`,
-  opens a small window with your Spaces, the player, the blocker, Keepsake, a timer and Lull. Right-click a Space there
-  to edit it or to move a tab to it. Only Aide opens beside the page, in Chrome's side panel, as a chat has to stay open while you look at it.
+- **Spaces.** Chrome's own row of tabs shows one Space at a time, and only its tabs. Change the Space, and its tabs take
+  their place. It makes no tab groups, and your own stay as they are. Each Space has its own colour, icon, kept pages and
+  download folder. There are three ways to go from one to the next:
+  - **At the top of the new tab**, or over its tabs on the left, move two fingers left or right (or turn the mouse wheel
+    with Shift). Below that, and on websites, the same move is still Chrome's own back and forward. The whole page goes along: the
+    sky, the word, the name and the tabs. On the left are the Space's tabs, the player and the rest. Press the Space's
+    name for the colour wheel. The round button at the top folds the side away.
+  - **Over any website**, press `Alt+Shift+S`, or Spaces under luno's button. All Spaces lie side by side: move left and
+    right between them, scroll through the tabs, and press one to go there. The slider below sets how wide the tabs are.
+    Escape closes it. Chrome lets no extension onto its own pages, such as its settings; there luno's button opens.
+  - **luno's button** beside the address bar has the icon and colour of the Space you are in. Pin it (puzzle piece, then
+    the pin). It, or `Alt+Shift+L`, opens a small window with your Spaces, the player, the blocker, Keepsake, a timer
+    and Lull.
+
+  `Alt+Shift+.` and `Alt+Shift+,` go to the next Space and the one before, anywhere. Right-click a Space to edit it or to
+  move a tab to it. Aide opens beside the page, in Chrome's side panel. If you want a shortcut for it, set one at
+  `chrome://extensions/shortcuts`.
 - **New tab.** Your sites and the player on a sky with real clouds, in the colour of the Space. The glass is clear in
   light mode and black in dark mode.
 - **Blocker.** [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) by Raymond Hill, with a panel of our
@@ -51,7 +58,7 @@ Turn off any other ad blocker, and Aide for Chrome if you have it: Aide is in th
   under Appearance, take it off again.
 - An extension cannot hide tabs, so the tabs of your other Spaces wait in a minimised window. Leave it open: closing it
   closes them.
-- An extension cannot notice scrolling over Chrome's row of tabs. What works there is Chrome's own doing, on Linux.
+- An extension cannot draw above the address bar, replace Chrome's row of tabs or notice scrolling over it.
 - Incognito windows are left alone.
 - A terminal, locked Spaces and Halo at the top of the screen are only in luno.
 

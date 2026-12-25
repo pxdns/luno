@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+/* All Spaces over the page. The page shows through, dimmed (over.js blurs it). */
+
+html { height: 100%; background: transparent; }
+body { height: 100%; overflow: hidden; color: var(--on-glass); background: light-dark(rgb(12 26 58 / 0.3), rgb(2 4 10 / 0.55)); animation: in 0.22s var(--ease); user-select: none; }
+@keyframes in { from { opacity: 0; } }
+main { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: 22px; padding: 26px 0; }
+
+#spaces { margin: 0; height: 60px; padding: 0 16px; border-radius: 30px; max-width: 90vw; gap: 10px; background: var(--thick); }
+#size { display: flex; align-items: center; gap: 14px; padding: 11px 20px; border-radius: 22px; background: var(--thick); & input { width: 190px; accent-color: var(--accent); } }
+
+/* A Space is a piece of its own sky; the next ones look in from the sides. */
+#deck { width: 100%; margin: 0; justify-items: center; overflow: visible; }
+.part {
+  --wide: min(1040px, 76vw);
+  position: relative;
+  isolation: isolate;
+  width: var(--wide);
+  gap: 16px;
+  padding: 26px 26px 0;
+  border-radius: 40px;
+  overflow: hidden;
+  background: linear-gradient(168deg, var(--top), var(--middle) 58%, var(--bottom));
+  box-shadow: var(--rim), 0 40px 110px rgb(3 8 24 / 0.5);
+  transform: translateX(calc(var(--off, 0) * (var(--wide) + 34px))) scale(calc(1 - var(--far, 0) * 0.07));
+  opacity: calc(1 - var(--far, 0) * 0.28);
+
+  &::before { content: ""; position: absolute; z-index: -1; inset: 0; background: url("img/cloud_a.webp") -60px calc(100% + 90px) / 720px no-repeat, url("img/cloud_b.webp") calc(100% + 130px) 30px / 460px no-repeat; opacity: 0.85; }
+  .dark &::before { opacity: 0.16; }
+  & .name { font-size: 40px; gap: 14px; & .hole { flex: none; display: grid; width: 52px; height: 52px; & .icon { width: 26px; height: 26px; } & .emoji { width: auto; font-size: 25px; line-height: 1; } } }
+  & .kept { align-self: start; border-radius: 25px; padding: 7px; background: var(--glass); & button { width: 52px; height: 44px; border-radius: 18px; } & .favicon { width: 22px; height: 22px; } }
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tab), 100%), 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+.tab {
+  border-radius: 22px;
+  background: var(--glass);
+  box-shadow: var(--rim);
+  &:is(:hover, .shown) { background: var(--lit); }
+  &:has(.to:focus-visible) { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+  & .to { outline: none; height: 58px; padding: 0 18px; border-radius: 22px; font-size: 14.5px; }
+  & > button:not(.to) { width: 32px; height: 32px; margin-inline-end: 10px; }
+}
+#edit { inset: 0 auto 0 50%; width: 400px; margin: auto; height: min(690px, 100vh - 40px); transform: translateX(-50%); border-radius: 36px; box-shadow: 0 40px 110px rgb(3 8 24 / 0.6); &::before, &::after { position: absolute; } }

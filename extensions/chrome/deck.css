@@ -1,0 +1,164 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+/* The Spaces side by side, and the form for one. */
+
+/* The Spaces, each a round window onto its own sky */
+#spaces {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 48px;
+  margin-top: -6px;
+  padding: 0 4px;
+  overflow: auto;
+  scrollbar-width: none;
+
+  & button { flex: none; width: 32px; height: 32px; transition: width 0.3s var(--ease), height 0.3s var(--ease); }
+  & .hole {
+    & .icon { width: 16px; height: 16px; }
+    &:hover { filter: brightness(1.1); }
+    &[aria-selected="true"] { width: 40px; height: 40px; outline: 2.5px solid light-dark(rgb(9 12 21 / 0.85), #fff); outline-offset: 1.5px; & .icon { width: 20px; height: 20px; } }
+    &:focus-visible, &.over { outline: 2.5px solid var(--accent); outline-offset: 1.5px; }
+  }
+  & button:not(.hole) { display: grid; place-items: center; border-radius: 50%; &:hover { background: var(--veil-hover); } }
+}
+
+/* All Spaces lie in the same place, each moved by how far it is from the one in front. */
+.deck { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); margin: 0 -10px; overflow: hidden; touch-action: pan-y; }
+.part {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 10px;
+  transform: translateX(calc(var(--off, 0) * 100%));
+  opacity: calc(1 - var(--far, 0) * 0.6);
+  &[inert] { pointer-events: none; }
+
+  & header { display: flex; align-items: center; gap: 8px; }
+  & header > button:not(.name, .pill) { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; opacity: 0.6; }
+  &:is(:hover, :focus-within) header > button:not(.name, .pill) { opacity: 1; background: var(--veil); }
+  & .name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 1px 6px;
+    border-radius: 14px;
+    text-align: start;
+    font-size: 27px;
+    font-weight: 680;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    & span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .hole { display: none; }
+    &:hover { background: var(--wash); }
+  }
+}
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 21px;
+  background: var(--veil);
+  & button { display: grid; place-items: center; width: 36px; height: 32px; border-radius: 16px; &:hover { background: var(--veil-hover); } &[aria-current="true"] { background: var(--lit); } & .favicon { width: 18px; height: 18px; } }
+}
+.tabs {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+  mask: linear-gradient(#000 calc(100% - 22px), transparent);
+  &::after { content: ""; display: block; height: 14px; }
+}
+.tab {
+  display: flex;
+  align-items: center;
+  border-radius: 17px;
+  transition: background-color 0.2s;
+  &:hover { background: var(--wash); }
+  &.shown { background: var(--lit); box-shadow: var(--rim); }
+  & .to { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 12px; border-radius: 17px; text-align: start; & span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  & > button:not(.to) { display: grid; place-items: center; width: 26px; height: 26px; margin-inline-end: 6px; border-radius: 50%; & .icon { width: 14px; height: 14px; } &:hover { background: var(--wash); } &.close { opacity: 0; } }
+  &:is(:hover, :focus-within) > .close { opacity: 1; }
+}
+
+/* The wheel under a Space's name */
+.hue { width: 236px; padding: 20px 14px 12px; overflow: visible; & .segments { margin-top: 18px; } & .segments button { width: auto; padding: 6px 4px; font-size: 12px; text-align: center; } }
+.wheel {
+  position: relative;
+  width: min(190px, 66vw);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  touch-action: none;
+  background:
+    radial-gradient(closest-side, oklch(0.93 0 0), transparent),
+    conic-gradient(from 90deg in oklch longer hue, oklch(0.8 0.13 0), oklch(0.8 0.13 360));
+  box-shadow: 0 0 0 7px var(--veil), var(--float);
+
+  & b {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    margin: -14px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 6px rgb(15 35 75 / 0.4);
+    pointer-events: none;
+    &:not(:first-child) { width: 18px; height: 18px; margin: -9px; }
+  }
+}
+#icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 2px;
+  max-height: 160px;
+  overflow: auto;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--sheet);
+  scrollbar-width: thin;
+
+  & button { display: grid; place-items: center; height: 36px; border-radius: 14px; &:hover { background: var(--veil-hover); } &[aria-pressed="true"] { color: var(--on-glass); background: var(--lit); box-shadow: var(--rim); } }
+}
+
+#edit {
+  scrollbar-width: none;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 18px;
+
+  & > * { flex: none; }
+  & #sample { width: 108px; height: 108px; margin: 0 auto -4px; & .icon { width: 50px; height: 50px; } & .emoji { width: auto; font-size: 48px; line-height: 1; } & .dot { width: 20px; height: 20px; } }
+  & h2 { margin: 0; text-align: center; font-size: 24px; font-weight: 680; letter-spacing: -0.03em; }
+  & label { display: grid; gap: 6px; font-weight: 550; }
+  & fieldset { margin: 0; padding: 0; border: none; display: grid; gap: 10px; }
+  & legend { padding: 0; font-weight: 550; margin-bottom: 7px; }
+  & input {
+    height: 42px;
+    padding: 0 15px;
+    border: none;
+    border-radius: 21px;
+    background: var(--sheet);
+    font-weight: 400;
+    user-select: text;
+    &::placeholder { color: var(--quiet); opacity: 1; }
+  }
+}
+.wheel + .segments { margin-top: 8px; }
+.ends { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
