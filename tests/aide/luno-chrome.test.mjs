@@ -119,6 +119,18 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       const left = await place("left"), above = await place("top");
       assert.ok(left.x < 20 && left.y > 200, "down the left");
       assert.ok(above.y < 20 && above.x > 200, "along the top");
+      const front = async () => (await groups()).find(one => !one.collapsed).title;
+      await page.locator("h1").hover();
+      const before = await front();
+      for (let i = 0; i < 6; i++) { // one long move of the fingers
+        await page.mouse.wheel(40, 0);
+      }
+      await until(async () => (await front()) != before, "the next Space after scrolling right");
+      await new Promise(done => setTimeout(done, 400));
+      assert.notEqual(await front(), before, "one move is one Space");
+      await page.bringToFront();
+      await page.mouse.wheel(-120, 0);
+      await until(async () => (await front()) == before, "the Space before after scrolling left");
       await page.close();
     });
 

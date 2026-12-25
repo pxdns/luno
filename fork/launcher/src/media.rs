@@ -86,7 +86,24 @@ pub fn say(line: &str) -> bool {
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
 }
 
-pub fn serve() -> Result<ExitCode, String> {
+/// Whether this is one of the browsers that luno's extension runs in, which knows better itself what they play.
+fn is_chrome(name: &str) -> bool {
+    let name = name.to_lowercase();
+    [
+        "chrom",
+        "msedge",
+        "microsoft edge",
+        "microsoft-edge",
+        "brave",
+        "vivaldi",
+    ]
+    .iter()
+    .any(|one| name.contains(one))
+}
+
+/// `luno --media others` leaves those browsers out.
+pub fn serve(args: &[String]) -> Result<ExitCode, String> {
+    let others = args == ["others"];
     let (send, commands) = mpsc::channel();
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
@@ -98,7 +115,7 @@ pub fn serve() -> Result<ExitCode, String> {
     let listening = Arc::new(AtomicBool::new(false));
     let measuring = Arc::new(AtomicBool::new(false));
     crate::computer::watch();
-    let mut player = system::Player::new()
+    let mut player = system::Player::new(others)
         .map_err(|e| eprintln!("luno: {e}"))
         .ok();
     let mut last = None;
@@ -318,6 +335,7 @@ mod system {
 
     pub struct Player {
         bus: Connection,
+        others: bool,
         /// The player that is shown, so that a pause does not make another one jump in.
         now: Option<String>,
     }
@@ -347,9 +365,13 @@ mod system {
     }
 
     impl Player {
-        pub fn new() -> Result<Self, String> {
+        pub fn new(others: bool) -> Result<Self, String> {
             let bus = Connection::session().map_err(|e| format!("no session bus: {e}"))?;
-            Ok(Self { bus, now: None })
+            Ok(Self {
+                bus,
+                others,
+                now: None,
+            })
         }
 
         fn proxy(&self, name: &str, part: &'static str) -> zbus::Result<Proxy<'static>> {
@@ -389,6 +411,7 @@ mod system {
                 .iter()
                 .map(|n| n.to_string())
                 .filter(|n| n.starts_with("org.mpris.MediaPlayer2.") && !n.ends_with(".playerctld"))
+                .filter(|n| !self.others || !super::is_chrome(n))
                 .filter_map(|n| self.track(&n).map(|t| (n, t)))
                 .collect();
             // Playing before paused, and what was shown before the rest.
@@ -441,7 +464,7 @@ mod system {
     };
     use windows::Storage::Streams::DataReader;
 
-    pub struct Player(Manager, Cover);
+    pub struct Player(Manager, Cover, bool);
 
     fn save_cover(session: &Session, file: &std::path::Path) -> windows::core::Result<bool> {
         let about = session.TryGetMediaPropertiesAsync()?.join()?;
@@ -473,15 +496,32 @@ mod system {
     }
 
     impl Player {
-        pub fn new() -> Result<Self, String> {
+        pub fn new(others: bool) -> Result<Self, String> {
             Manager::RequestAsync()
                 .and_then(|r| r.join())
-                .map(|manager| Self(manager, Cover::default()))
+                .map(|manager| Self(manager, Cover::default(), others))
                 .map_err(|e| format!("no media controls: {e}"))
         }
 
+        /// The one that Windows shows, or among the other apps the first that plays.
+        fn session(&self) -> Option<Session> {
+            if !self.2 {
+                return self.0.GetCurrentSession().ok();
+            }
+            let mut found: Vec<Session> = self.0.GetSessions().ok()?.into_iter().collect();
+            found.retain(|one| {
+                one.SourceAppUserModelId()
+                    .is_ok_and(|name| !super::is_chrome(&name.to_string()))
+            });
+            let plays = |one: &Session| {
+                one.GetPlaybackInfo().and_then(|info| info.PlaybackStatus()) == Ok(Status::Playing)
+            };
+            let first = found.iter().position(plays).unwrap_or(0);
+            found.into_iter().nth(first)
+        }
+
         pub fn current(&mut self) -> Option<Track> {
-            let session = self.0.GetCurrentSession().ok()?;
+            let session = self.session()?;
             let mut track = track(&session).ok()?;
             let song = format!("{}\t{}\t{}", track.source, track.title, track.artist);
             if !track.title.is_empty() {
@@ -492,7 +532,7 @@ mod system {
         }
 
         pub fn send(&mut self, command: Command) {
-            let Ok(session) = self.0.GetCurrentSession() else {
+            let Some(session) = self.session() else {
                 return;
             };
             let _ = match command {
@@ -543,7 +583,7 @@ function run() {
   return !picture.isNil() && picture.writeToFileAtomically(args[0], true) ? 'yes' : 'no';
 }";
     #[derive(Default)]
-    pub struct Player(Cover);
+    pub struct Player(Cover, bool);
 
     pub fn script(source: &str, args: &[&str]) -> Option<String> {
         let out = Run::new("/usr/bin/osascript")
@@ -561,8 +601,8 @@ function run() {
     }
 
     impl Player {
-        pub fn new() -> Result<Self, String> {
-            Ok(Self::default())
+        pub fn new(others: bool) -> Result<Self, String> {
+            Ok(Self(Cover::default(), others))
         }
 
         pub fn current(&mut self) -> Option<Track> {
@@ -571,7 +611,8 @@ function run() {
             let &[source, title, artist, playing, position, length] = part.as_slice() else {
                 return None;
             };
-            (!title.is_empty()).then(|| Track {
+            // macOS knows only one app that plays.
+            (!title.is_empty() && !(self.1 && super::is_chrome(source))).then(|| Track {
                 source: source.into(),
                 title: title.into(),
                 artist: artist.into(),

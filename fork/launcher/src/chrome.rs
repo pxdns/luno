@@ -144,7 +144,7 @@ mod system {
 pub fn serve() -> Result<ExitCode, String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut media = Command::new(me)
-        .arg("--media")
+        .args(["--media", "others"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
+ * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
+
+/* The player under the button at the top of Chrome: Halo, and three small ways on. */
+
+html { color-scheme: dark; }
+body { width: 288px; min-height: 0; font-size: 13px; color: #f3f7ff; background: #0f131e; }
+
+.halo {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  &:not([data-empty]) { display: none; }
+  & .others { max-height: 98px; overflow: auto; }
+}
+
+#quiet { display: none; margin: 0; padding: 20px 16px; text-align: center; color: #a9b9da; .halo:is([data-empty="true"], :not([data-empty])) + & { display: block; } }
+
+#more {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 5px;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  & button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 9px; font-size: 12px; color: #a9b9da; & .icon { width: 14px; height: 14px; } &:hover { color: #f3f7ff; background: rgb(255 255 255 / 0.1); } &:focus-visible { outline: 2px solid #8fc3ff; outline-offset: -2px; } }
+}
