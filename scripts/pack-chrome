@@ -83,8 +83,10 @@ def ublock():
         with urllib.request.urlopen(pin["url"], timeout=60) as answer:
             data = answer.read()
         os.makedirs(os.path.dirname(cached), exist_ok=True)
-        with open(cached, "wb") as f:
+        mine = f"{cached}.{os.getpid()}"  # the tests pack at the same time, and none may read half a file
+        with open(mine, "wb") as f:
             f.write(data)
+        os.replace(mine, cached)
     data = read(cached)
     if hashlib.sha256(data).hexdigest() != pin["sha256"]:
         os.remove(cached)
