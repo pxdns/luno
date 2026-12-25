@@ -4,6 +4,7 @@
 
 /** The door to a Space: a tab with its name and icon. The background opens the Space when somebody goes to it. */
 
+import { $, mark, paint } from "./parts.mjs";
 import { changed, load } from "./store.mjs";
 
 async function sign({ icon, colour }) {
@@ -39,7 +40,9 @@ async function sign({ icon, colour }) {
 async function draw() {
   const space = (await load()).spaces.find(one => one.id == location.hash.slice(1));
   if (space) {
-    document.title = space.name;
+    document.title = $("name").textContent = space.name;
+    $("hole").replaceChildren(mark(space.icon));
+    paint(space.colour);
     document.getElementById("sign").href = await sign(space);
   }
 }

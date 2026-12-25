@@ -6,7 +6,7 @@
 
 import { calendar } from "./halo.mjs";
 import { turn } from "./copied.mjs";
-import { $, make, tell } from "./parts.mjs";
+import { $, icon, make, tell } from "./parts.mjs";
 import { forget, reopen } from "./spaces.mjs";
 import { changed, edit, load } from "./store.mjs";
 
@@ -19,6 +19,10 @@ const dataOf = blob => new Promise((done, failed) => {
   reader.onerror = () => failed(new Error("The file could not be read."));
   reader.readAsDataURL(blob);
 });
+
+for (const [id, drawing, words] of [["looks", "palette", "Look"], ["newtab", "tab", "New tab"], ["player", "music", "Halo"], ["copied", "clipboard", "Keepsake"], ["dates", "island/calendar", "Calendars"], ["saved", "folder", "Saved Spaces"], ["more", "sliders", "More"]]) {
+  $("index").append(make("a", { href: `#${id}` }, icon(drawing), words));
+}
 
 const CHOICES = {
   mode: [{ auto: "As Chrome", light: "Light", dark: "Dark" }, state => state.mode, (state, value) => { state.mode = value; }],

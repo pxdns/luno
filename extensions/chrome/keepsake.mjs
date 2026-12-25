@@ -83,9 +83,11 @@ $("find").addEventListener("input", () => {
   show();
 });
 $("find").addEventListener("keydown", event => {
-  if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+  const across = getComputedStyle($("list")).gridTemplateColumns.split(" ").length;
+  const by = { ArrowDown: across, ArrowUp: -across, ...($("find").value ? {} : { ArrowRight: 1, ArrowLeft: -1 }) }[event.key];
+  if (by) {
     event.preventDefault();
-    chosen += event.key == "ArrowDown" ? 1 : -1;
+    chosen += by;
     show();
   } else if (event.key == "Enter" && shown[chosen]) {
     copy(shown[chosen]);

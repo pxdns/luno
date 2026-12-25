@@ -57,6 +57,7 @@ export async function dress() {
     document.head.append(dress.sheet);
   }
 }
+document.documentElement.toggleAttribute("data-inside", parent != window); // in the window under the button, whose sky shows through
 dress();
 changed(dress);
 

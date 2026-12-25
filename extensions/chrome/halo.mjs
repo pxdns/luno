@@ -112,8 +112,8 @@ function when({ start, end, day }) {
 
 // ---- the player ----
 
-/** Draws Halo in `box` and keeps it up to date while the page is looked at. */
-export function halo(box) {
+/** Draws Halo in `box` and keeps it up to date while the page is looked at and it is `wanted`. */
+export function halo(box, wanted = () => true) {
   let tabs = [], app = null, picked = null, track = null, events = [], timer = null, dragging = false, helped = false;
   const back = make("div", { className: "back" });
   const art = make("img", { alt: "" });
@@ -121,10 +121,9 @@ export function halo(box) {
   const cover = make("div", { className: "art" }, icon("music"), art);
   const title = make("strong"), artist = make("span");
   const words = make("button", { type: "button", className: "words", title: "Show the tab" }, title, artist);
-  const bars = make("span", { className: "bars", ariaHidden: "true" }, ...[1, 2, 3, 4].map(() => make("i")));
   const seek = make("input", { type: "range", min: 0, step: 1, ariaLabel: "Place in the track" });
   const gone = make("small"), length = make("small");
-  const line = make("div", { className: "line" }, gone, seek, length);
+  const line = make("div", { className: "line" }, gone, make("div", { className: "wave" }, make("i"), seek), length);
   const run = (what, value) => async () => {
     picked = track.key;
     if (track.app) {
@@ -144,7 +143,7 @@ export function halo(box) {
   const mute = button("volume-high", "Mute", () => chrome.tabs.update(track.tab.id, { muted: !track.tab.mutedInfo.muted }).then(tick));
   const small = button("popup", "Picture in picture", () => run("small")());
   const keys = make("div", { className: "keys" }, mute, before, play, after, small);
-  const music = make("div", { className: "music" }, back, make("div", { className: "top" }, cover, words, bars), line, keys);
+  const music = make("div", { className: "music" }, back, cover, words, keys, line);
   const others = make("ul", { className: "others" });
   const left = make("strong", { className: "left" });
   const clockRow = make("div", { className: "clock" }, icon("island/timer"), left, make("span"), button("close", "Stop the timer", () => time(0)));
@@ -181,7 +180,7 @@ export function halo(box) {
         back.style.backgroundImage = picture ? `url("${CSS.escape(picture)}")` : "";
       }
       words.disabled = !track.tab;
-      bars.toggleAttribute("data-on", track.playing);
+      music.toggleAttribute("data-on", track.playing);
       play.title = play.ariaLabel = track.playing ? "Pause" : "Play";
       play.replaceChildren(icon(track.playing ? "media-pause" : "media-play"));
       before.disabled = !track.previous;
@@ -198,7 +197,7 @@ export function halo(box) {
         gone.textContent = clock(track.position);
         length.textContent = clock(track.length);
       }
-      seek.style.setProperty("--done", `${track.length ? (seek.value / track.length) * 100 : 0}%`);
+      line.style.setProperty("--done", track.length ? seek.value / track.length : 0);
     }
     const rest = JSON.stringify(found.map(one => one != track && [one.key, one.title, one.playing]));
     if (others.dataset.of != rest) { // so that one that is about to be pressed stays the same one
@@ -221,7 +220,7 @@ export function halo(box) {
 
   let busy = false;
   async function tick() {
-    if (document.hidden || busy) {
+    if (document.hidden || busy || !wanted()) {
       return;
     }
     busy = true;

@@ -56,6 +56,10 @@ def aide():
     return folder(os.path.join(EXTENSIONS, "aide")) | {"LICENSE": read(ROOT, "LICENSE")}
 
 
+def theme():
+    return folder(os.path.join(EXTENSIONS, "chrome-theme")) | {"LICENSE": read(ROOT, "LICENSE")}
+
+
 def ublock():
     """uBlock Origin Lite's files, without its panel and icons, and with only the lists for all countries."""
     pin = json.loads(read(EXTENSIONS, "chrome", "ublock.json"))
@@ -95,6 +99,14 @@ def ublock():
 };
 
 """).encode()
+    # Where blocking is off, Chrome sometimes learns that too late for a page's first requests. This rule goes by who
+    # asks and not by the tab, so it is always in time.
+    file = "js/ext-compat.js"
+    script = held[file].decode()
+    only = "                tabIds: [ webext.tabs.TAB_ID_NONE ],\n"
+    if script.count(only) != 1:
+        sys.exit(f"pack-chrome: {file} is not as it was reviewed")
+    held[file] = script.replace(only, "").encode()
     return held
 
 
@@ -111,10 +123,10 @@ def luno():
     held |= {f"aide/{name}": data for name, data in aide().items() if name not in ("manifest.json", "background.js", "LICENSE")}
     held["LICENSE"] = read(ROOT, "LICENSE")
     held["phosphor-icons.txt"] = read(ROOT, "fork", "licenses", "phosphor-icons.txt")
-    for name in ("clouds.webp", "sky-day.jpg", "sky-night.jpg"):
+    for name in ("sky-day.jpg", "sky-night.jpg"):
         held[f"sky/{name}"] = read(CONTENT, name)
     # Lull and Keepsake's look are luno's own, with other addresses.
-    for name, source in (("lull.html", "break.html"), ("break.css", "break.css"), ("break.mjs", "break.mjs"), ("clipboard.css", "clipboard.css")):
+    for name, source in (("lull.html", "break.html"), ("break.css", "break.css"), ("break.mjs", "break.mjs")):
         page = text(CONTENT, source)
         page = re.sub(r"chrome://browser/content/luno/((?:sky|luno)-\w+\.\w+)", r"sky/\1", page)
         page = page.replace("chrome://browser/content/luno/", "").replace("chrome://browser/skin/zen-icons/selectable/leaf.svg", "img/icon_32.png")
@@ -141,7 +153,7 @@ def luno():
     return held
 
 
-ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno}
+ALL = {"aide-for-chrome.zip": aide, "luno-for-chrome.zip": luno, "luno-theme-for-chrome.zip": theme}
 
 
 def main():

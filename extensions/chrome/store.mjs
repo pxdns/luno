@@ -2,7 +2,7 @@
  * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
  * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
 
-/** What luno for Chrome remembers. Every change goes through a lock, as the sidebar, the new tab and the background all make them. */
+/** What luno for Chrome remembers. Every change goes through a lock, as the player, the new tab and the background all make them. */
 
 const USUAL = {
   spaces: [{ id: "first", name: "Space", icon: "", colour: { h: 247, s: 0.6, n: 1 }, folder: "", kept: [] }], // the first holds every tab that is in no other

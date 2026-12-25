@@ -12,15 +12,15 @@
   <link rel="stylesheet" href="shield.css">
   <script type="module" src="shield.mjs"></script>
 </head>
-<body>
+<body class="sky">
   <main id="on" hidden>
     <h1 id="site"></h1>
-    <button type="button" id="power"></button>
-    <p class="many"><strong id="count">0</strong><span>blocked on this page</span></p>
+    <button type="button" id="power" class="hole"><i></i><i></i><i></i><strong id="count">0</strong><span>blocked on this page</span></button>
+    <p id="state"></p>
     <div id="levels" class="segments" role="group" aria-label="How much is blocked here"></div>
     <p id="about"></p>
-    <div id="tools"></div>
-    <button type="button" id="lists">Filter lists and all settings</button>
+    <div id="tools" class="glass"></div>
+    <button type="button" id="lists" class="pill">Filter lists and all settings</button>
   </main>
   <p id="off" hidden>This page is Chrome's own. Go to a website to see what is blocked there.</p>
   <footer>The blocking is <a href="https://github.com/uBlockOrigin/uBOL-home" target="_blank">uBlock Origin Lite</a> by Raymond Hill, free software under the GPL 3.</footer>

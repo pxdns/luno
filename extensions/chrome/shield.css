@@ -2,25 +2,48 @@
  * luno, Copyright (C) 2026 luno contributors. Free software under the GNU General Public License,
  * version 3 or later, without any warranty: see LICENSE or https://www.gnu.org/licenses/. */
 
-body { min-height: 100vh; display: flex; flex-direction: column; background: var(--pane); }
-main, #off { flex: 1; width: 100%; max-width: 420px; margin: 0 auto; padding: 22px 18px; text-align: center; }
-h1 { margin: 0 0 20px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+/* The blocker is a round window onto the sky: clear while it blocks, and clouded over where it is off. */
+
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main, #off { flex: 1; width: 100%; max-width: 420px; margin: 0 auto; padding: 14px 16px; text-align: center; }
+#off { display: grid; place-content: center; max-width: 300px; font-size: 15px; font-weight: 550; }
+h1 { margin: 0 0 16px; font-size: 24px; font-weight: 680; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
+
 #power {
-  display: grid;
-  place-items: center;
-  width: 132px;
-  height: 132px;
-  margin: 0 auto 16px;
-  border-radius: 50%;
-  color: var(--quiet);
-  background: var(--line);
-  transition: background-color 0.25s, color 0.25s;
-  & .icon { width: 62px; height: 62px; }
-  &[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); box-shadow: 0 10px 34px color-mix(in srgb, var(--accent) 38%, transparent); }
+  width: min(196px, 56vw);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto 12px;
+  align-content: center;
+  background: linear-gradient(#1b57b3, #4b93e3 62%, #a5d2f8);
+  box-shadow: 0 0 0 9px var(--veil), var(--float), inset 0 6px 18px rgb(4 10 28 / 0.45);
+  text-shadow: 0 1px 8px rgb(4 10 28 / 0.4);
+  transition: filter 0.6s;
+
+  &:focus-visible { outline-offset: 11px; }
+  & strong, & span { z-index: 1; transition: opacity 0.4s; }
+  & strong { font-size: 60px; font-weight: 700; line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+  & span { margin-top: 4px; font-size: 13.5px; font-weight: 550; }
+  & > .icon { position: absolute; z-index: 2; width: 58px; height: 58px; color: #0b1830; opacity: 0; transition: opacity 0.4s; }
+  & i:not(.icon) { position: absolute; width: 150%; aspect-ratio: 900 / 412; background: url("img/cloud_a.webp") center / contain no-repeat; transition: transform 1.1s var(--ease); }
+  & i:nth-of-type(1) { left: -22%; top: -14%; transform: translate(-58%, -22%); }
+  & i:nth-of-type(2) { left: -34%; top: 22%; transform: translate(84%, 20%); }
+  & i:nth-of-type(3) { left: -14%; top: 50%; transform: translate(-46%, 34%); }
+
+  &[aria-pressed="false"] {
+    & strong, & > span { opacity: 0; }
+    & > .icon { opacity: 0.85; }
+    & i:not(.icon) { transform: none; }
+  }
 }
-.many { margin: 0 0 20px; & strong { display: block; font-size: 34px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; } & span { color: var(--quiet); } }
-.segments { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--line); & button { flex: 1; padding: 8px 4px; font-weight: 500; &[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); } } }
-#about { min-height: 2.8em; color: var(--quiet); }
-#tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; & button { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; background: var(--line); font-weight: 500; &:hover { color: var(--on-accent); background: var(--accent); } } }
-#lists { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 44px; border-radius: 14px; background: var(--line); font-weight: 500; &:hover { color: var(--on-accent); background: var(--accent); } }
-footer { padding: 14px 18px; text-align: center; font-size: 12px; color: var(--quiet); & a { color: var(--accent); } }
+#state { margin: 0 0 14px; color: var(--quiet); }
+#about { min-height: 2.8em; margin: 10px 8px 14px; color: var(--quiet); text-wrap: balance; }
+#tools {
+  display: flex;
+  padding: 5px;
+  margin-bottom: 8px;
+  border-radius: 24px;
+  & button { flex: 1; display: grid; justify-items: center; gap: 5px; padding: 11px 4px 9px; border-radius: 19px; font-weight: 550; &:hover { background: var(--wash); } }
+}
+#lists { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 46px; }
+footer { padding: 6px 22px 16px; text-align: center; font-size: 12px; color: var(--quiet); & a { color: inherit; } }

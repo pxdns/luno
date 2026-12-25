@@ -80,7 +80,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       throw new Error(`Never happened: ${what}`);
     };
     const side = watched(await context.newPage());
-    await side.goto(own("sidebar.html"));
+    await side.goto(own("player.html"));
     await side.locator("body[data-ready]").waitFor();
 
     await t.test("no logo of luno's anywhere", async () => {
@@ -89,7 +89,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
     });
 
     await t.test("a Space's tabs take the place of the others in the row", async () => {
-      const here = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("sidebar.html") }))[0].windowId);
+      const here = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("player.html") }))[0].windowId);
       await worker.evaluate(async id => { for (const one of await chrome.windows.getAll()) { if (one.id != id) { await chrome.windows.remove(one.id); } } }, here);
       /** The row of the window: a door as its Space in brackets, and the tab in front with a star. */
       const row = (id = here) => worker.evaluate(async windowId => {
@@ -114,9 +114,9 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
         await side.locator("#name").fill(name);
         await side.locator("#name").press("Enter");
       };
-      await worker.evaluate(async () => chrome.tabs.remove((await chrome.tabs.query({})).filter(tab => !tab.url.includes("sidebar.html")).map(tab => tab.id)));
-      const pin = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("sidebar.html") }))[0].id);
-      await worker.evaluate(id => chrome.tabs.update(id, { pinned: true }), pin); // it stands for the side panel, which stays
+      await worker.evaluate(async () => chrome.tabs.remove((await chrome.tabs.query({})).filter(tab => !tab.url.includes("player.html")).map(tab => tab.id)));
+      const pin = await worker.evaluate(async () => (await chrome.tabs.query({ url: chrome.runtime.getURL("player.html") }))[0].id);
+      await worker.evaluate(id => chrome.tabs.update(id, { pinned: true }), pin); // it stands for the window under the button
       const a = await add("http://tea.example/a"), b = await add("http://tea.example/b");
       const group = await worker.evaluate(async id => { const groupId = await chrome.tabs.group({ tabIds: [id] }); await chrome.tabGroups.update(groupId, { title: "Mine" }); return groupId; }, a);
       await is("a *b");
@@ -180,13 +180,21 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await worker.evaluate(id => chrome.tabs.remove(id), a);
     });
 
-    await t.test("the new tab says Chrome", async () => {
+    await t.test("the new tab says chrome, with the Spaces and tabs in it", async () => {
       const page = watched(await context.newPage());
       await page.goto(own("newtab.html"));
       await page.locator("body[data-ready]").waitFor();
-      assert.equal(await page.title(), "Chrome");
-      assert.equal(await page.locator("h1").textContent(), "Chrome");
-      assert.equal(await page.locator("iframe, img[src*=luno]").count(), 0);
+      assert.equal(await page.title(), "chrome");
+      assert.equal(await page.locator("h1").textContent(), "chrome");
+      assert.equal(await page.locator("img[src*=luno]").count(), 0);
+      const beside = page.frameLocator("#side");
+      await beside.locator("#open .tab.shown").getByText("New Tab").waitFor();
+      await beside.getByRole("button", { name: "Aide" }).click();
+      await beside.frameLocator('iframe[title="Aide"]').locator("#words").waitFor();
+      await page.locator("#fold").click();
+      await page.locator("#side").waitFor({ state: "hidden" });
+      await page.locator("#fold").click();
+      await page.locator("#side").waitFor();
       await page.close();
     });
 
@@ -226,7 +234,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       await film.locator("#go").click();
       const page = watched(await context.newPage());
       await page.goto(own("newtab.html"));
-      const box = page.locator("#island");
+      const box = page.frameLocator("#side").locator("#player");
       await box.locator(".words strong").getByText("Film").waitFor(); // the last one to start
       await box.locator(".others button").filter({ hasText: "First song" }).click();
       await box.locator(".words strong").getByText("First song").waitFor();
@@ -263,8 +271,8 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
 
     await t.test("Aide and Lull open", async () => {
       await side.bringToFront();
-      await side.getByRole("button", { name: "Aide" }).click();
-      await side.frameLocator('iframe[title="Aide"]').locator("#words").waitFor();
+      await side.goto(own("aide/panel.html"));
+      await side.locator("#words").waitFor();
       const lull = watched(await context.newPage());
       await lull.goto(own("lull.html"));
       await lull.getByRole("button", { name: "Start" }).waitFor();

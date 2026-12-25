@@ -43,11 +43,8 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 chrome.windows.onRemoved.addListener(windowId => { closed(windowId).catch(console.error); });
 
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command == "sidebar" && tab) {
-    chrome.sidePanel.open({ windowId: tab.windowId });
-  } else if (command == "aide" && tab) {
+  if (command == "aide" && tab) {
     chrome.sidePanel.open({ windowId: tab.windowId }); // at once: Chrome allows it only right after the keys
-    chrome.storage.session.set({ view: { name: "aide", at: Date.now() } });
   } else if (tab && command.endsWith("-space")) {
     step(tab.windowId, command == "next-space" ? 1 : -1).catch(console.error);
   }
