@@ -146,7 +146,8 @@ let n = 0; const ok = (m) => console.log(`ok ${++n} - ${m}`);
   // ---- command bar ----
   await page.keyboard.press("Control+k");
   await page.fill("#palette-input", "term");
-  await page.waitForFunction(() => [...document.querySelectorAll("#palette-list li .ttl")].some((e) => e.textContent === "New Terminal"));
+  // The list for no words has New Terminal too, and Archive Tab, which "term" does not find: wait for the answer to "term".
+  await page.waitForFunction(() => { const all = [...document.querySelectorAll("#palette-list li .ttl")].map((e) => e.textContent); return all.includes("New Terminal") && !all.includes("Archive Tab"); });
   const top = await page.locator("#palette-list li .ttl").evaluateAll((l) => l.slice(0, 3).map((e) => e.textContent));
   assert.ok(top.includes("New Terminal"), `top3: ${top}`);
   await shot("03-palette");
