@@ -47,6 +47,20 @@ export function edit(change) {
   });
 }
 
+/** Runs `work`. A window may close while luno looks at it: then it looks once more, at the windows that are left. */
+export async function steady(work, more = 5) {
+  try {
+    await work();
+  } catch (e) {
+    if (!more || !/^No (window|tab) with id/.test(e.message)) {
+      console.error(e);
+      return;
+    }
+    await new Promise(done => setTimeout(done, 80));
+    await steady(work, more - 1);
+  }
+}
+
 /** Calls `heard` when any of it changes. */
 export function changed(heard) {
   chrome.storage.onChanged.addListener(changes => {

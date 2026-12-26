@@ -8,7 +8,7 @@ import { deck } from "./deck.mjs";
 import { spaceForm } from "./form.mjs";
 import { $, tell } from "./parts.mjs";
 import { go, lookAll } from "./spaces.mjs";
-import { changed, edit, load } from "./store.mjs";
+import { changed, edit, load, steady } from "./store.mjs";
 import { blend, swiping } from "./swipe.mjs";
 
 const home = location.ancestorOrigins[0] == location.origin; // over the new tab, and not over a website
@@ -99,7 +99,7 @@ async function draw() {
 let soon;
 const later = () => {
   clearTimeout(soon);
-  soon = setTimeout(() => draw().catch(console.error), 40);
+  soon = setTimeout(() => steady(draw), 40);
 };
 for (const event of ["onCreated", "onRemoved", "onUpdated", "onMoved", "onActivated", "onAttached", "onDetached"]) {
   chrome.tabs[event].addListener(later);
