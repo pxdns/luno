@@ -100,19 +100,21 @@ enum ChromePackage {
         let files = FileManager.default
         try? files.removeItem(at: folder)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        var names: [String] = []
         for (name, body) in try Zip.entries(zip) where !name.hasSuffix("/") && !name.hasPrefix("_metadata/") {
             guard !name.hasPrefix("/"), !name.split(separator: "/").contains("..") else { throw Problem("The extension's package is damaged.") }
             let file = folder.appending(path: name)
             try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try body.write(to: file)
+            names.append(name)
         }
         let file = folder.appending(path: "manifest.json")
         guard var manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: file), options: .json5Allowed) as? [String: Any] else { throw Problem("The extension has no manifest.") }
-        adapt(&manifest) { (try? String(contentsOf: folder.appending(path: $0), encoding: .utf8)) ?? "" }
+        adapt(&manifest, names: names) { (try? String(contentsOf: folder.appending(path: $0), encoding: .utf8)) ?? "" }
         try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .withoutEscapingSlashes]).write(to: file)
         try preludeSource.write(to: folder.appending(path: prelude), atomically: true, encoding: .utf8)
         // The panel and the settings need the same names as the background.
-        try (names + watch).write(to: folder.appending(path: "luno-names.js"), atomically: true, encoding: .utf8)
+        try (missing + watch).write(to: folder.appending(path: "luno-names.js"), atomically: true, encoding: .utf8)
         let panel = (manifest["action"] as? [String: Any])?["default_popup"], options = (manifest["options_ui"] as? [String: Any])?["page"] ?? manifest["options_page"]
         for case let page as String in [panel, options] {
             let file = folder.appending(path: String(page.prefix { $0 != "?" && $0 != "#" }))
@@ -122,47 +124,65 @@ enum ChromePackage {
         }
     }
 
+    /// What each pair of brackets in `pattern` matched, for every match. Extensions hold single lines of several megabytes.
+    private static func groups(_ pattern: String, _ text: String) -> [[String]] {
+        let all = text as NSString
+        return try! NSRegularExpression(pattern: pattern).matches(in: text, range: NSRange(location: 0, length: all.length)).map { found in
+            (0..<found.numberOfRanges).map { found.range(at: $0).location == NSNotFound ? "" : all.substring(with: found.range(at: $0)) }
+        }
+    }
+
+    /// Workers built with webpack fetch their parts with importScripts() when they need them. A page
+    /// cannot do that, so its parts are loaded beforehand and the prelude below hands them over.
+    private static func webpackParts(_ source: String, _ folder: String, _ names: [String]) -> [String] {
+        guard !groups(#"importScripts\(\w+\.p\s*\+\s*\w+\.u\("#, source).isEmpty,
+              let end = groups(#"\.u\s*=\s*\(?(\w+)\)?\s*=>\s*(?:""\s*\+\s*)?\1\s*\+\s*"([^"]+\.js)""#, source).first?[2] else { return [] }
+        return names.filter { $0.hasPrefix(folder) && $0.hasSuffix(end) && $0.count > folder.count + end.count
+            && $0.dropFirst(folder.count).dropLast(end.count).allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } }.sorted()
+    }
+
     /// Background service workers run as background pages here. Scripts that a worker pulls in with
     /// importScripts() become ordinary scripts in front of it; module workers import for themselves.
-    static func adapt(_ manifest: inout [String: Any], read: (String) -> String) {
+    static func adapt(_ manifest: inout [String: Any], names: [String], read: (String) -> String) {
         for name in ["key", "update_url", "minimum_chrome_version"] { manifest[name] = nil }
         guard var background = manifest["background"] as? [String: Any], let named = background["service_worker"] as? String else { return }
         let worker = String(named.drop { $0 == "/" }), module = background["type"] as? String == "module"
         var scripts = [prelude]
         if !module {
-            let folder = URL(filePath: "/" + worker).deletingLastPathComponent()
-            for call in read(worker).matches(of: /\bimportScripts\s*\(([^)]*)\)/) {
-                for path in call.1.matches(of: /["'`]([^"'`$]+)["'`]/) {
-                    let one = String(path.1.hasPrefix("/") ? URL(filePath: String(path.1)).path().dropFirst() : folder.appending(path: String(path.1)).standardized.path().dropFirst())
+            let folder = URL(filePath: "/" + worker).deletingLastPathComponent(), source = read(worker)
+            for call in groups(#"\bimportScripts\s*\(([^)]*)\)"#, source) {
+                for path in groups(#"["'`]([^"'`$]+)["'`]"#, call[1]) {
+                    let one = String(path[1].hasPrefix("/") ? URL(filePath: path[1]).path().dropFirst() : folder.appending(path: path[1]).standardized.path().dropFirst())
                     if !scripts.contains(one) { scripts.append(one) }
                 }
             }
+            scripts += webpackParts(source, String(worker.prefix(upTo: worker.lastIndex(of: "/").map(worker.index(after:)) ?? worker.startIndex)), names)
         }
         background = ["scripts": scripts + [worker], "persistent": false]
         if module { background["type"] = "module" }
         manifest["background"] = background
     }
 
-    private static let names = (try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? ""
+    private static let missing = (try? String(contentsOf: Bundle.main.url(forResource: "background", withExtension: "js")!, encoding: .utf8)) ?? ""
     private static let preludeSource = """
         // Added by luno: a few names that exist in service workers but not in background pages.
-        globalThis.importScripts ??= () => {};
+        globalThis.importScripts ??= () => {
+          // The files are loaded already. webpack only notices parts that arrive after it asks for them.
+          for (const name of Object.keys(globalThis).filter(key => key.startsWith("webpackChunk"))) {
+            const parts = globalThis[name];
+            if (Array.isArray(parts) && Object.hasOwn(parts, "push")) {
+              for (const part of parts.splice(0)) {
+                parts.push(part);
+              }
+            }
+          }
+        };
         globalThis.skipWaiting ??= () => Promise.resolve();
         globalThis.clients ??= { claim: async () => {}, matchAll: async () => [], openWindow: url => chrome.tabs.create({ url }) };
         globalThis.registration ??= { scope: chrome.runtime.getURL("") };
-        """ + "\n" + names + watch
+        """ + "\n" + missing + watch
     #if TEST
-    // The test wants to know what goes wrong inside an extension.
-    private static let watch = """
-
-        {
-          const seen = [], note = text => { seen.push(String(text).slice(0, 300)); chrome.storage.local.set({ [document.querySelector('script[src="/luno-names.js"]') ? 'lunoPanel' : 'lunoSeen']: seen.slice(0, 12) }); };
-          addEventListener("error", e => note(e.message + " " + e.filename + ":" + e.lineno));
-          addEventListener("unhandledrejection", e => note("promise: " + (e.reason?.stack ?? e.reason)));
-          note("started " + new Date().toISOString().slice(11, 19));
-          chrome.runtime.onMessage.addListener((message, sender) => { if (seen.length < 4) note("heard " + JSON.stringify(message).slice(0, 70) + " tab=" + sender.tab?.id + " frame=" + sender.frameId + " document=" + sender.documentId); });
-        }
-        """
+    private static let watch = (try? String(contentsOf: Bundle.main.url(forResource: "trace", withExtension: "js")!, encoding: .utf8)) ?? ""
     #else
     private static let watch = ""
     #endif

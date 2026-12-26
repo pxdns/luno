@@ -26,7 +26,23 @@ xcrun actool Assets.xcassets --compile "$app" --platform $sdk --minimum-deployme
 cp ../sounds/*.wav ../engine/background.js ../../LICENSE "$app/"
 rm -rf out/lite; unzip -q "$lite" -d out/lite
 mv "$(dirname "$(find out/lite -name manifest.json -not -path '*/_*' | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)")" "$app/ublock"
-if [ "${1:-}" != test ]; then
+if [ "${1:-}" = test ]; then # the test also wants to know what goes wrong inside an extension
+  cp trace.js "$app/trace.js"; cp trace.js "$app/ublock/luno-trace.js"
+  python3 - "$app/ublock" <<'END'
+import json, sys
+place = sys.argv[1]
+with open(place + "/manifest.json") as f:
+    manifest = json.load(f)
+manifest["background"]["scripts"].insert(0, "/luno-trace.js")
+with open(place + "/manifest.json", "w") as f:
+    json.dump(manifest, f)
+with open(place + "/popup.html") as f:
+    text = f.read()
+assert text.count("<head>") == 1
+with open(place + "/popup.html", "w") as f:
+    f.write(text.replace("<head>", '<head><script src="/luno-trace.js" data-panel></script>'))
+END
+else
   (cd out && rm -f luno-iphone.ipa && zip -qry luno-iphone.ipa Payload)
   ls -l out/luno-iphone.ipa
 fi
