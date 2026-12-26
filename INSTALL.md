@@ -64,18 +64,18 @@ without a paid certificate. The script: [fix.ps1](site/fix/fix.ps1).
 
 ## Download it yourself
 
-Version 1.0.1:
+Version 1.0.2:
 
 | Your computer | File | Virus check |
 |---|---|---|
-| Mac, M chip | [`luno-macos-arm64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-macos-arm64.dmg) | [Check](https://www.virustotal.com/gui/file/ef19e0d79dee8a8077907babd055167eb4a2771bf61aa9ccefc05e648a4bf9c4) |
-| Mac, Intel chip | [`luno-macos-x64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-macos-x64.dmg) | [Check](https://www.virustotal.com/gui/file/cb52a409552bcd392e3d698cd8d102a3943fb67061e988a3dc39c825bb5e829b) |
-| Windows | [`luno-windows-x64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-windows-x64.msi) | [Check](https://www.virustotal.com/gui/file/2173066efb0c29cb3654a0069e1bb1027bc73619e46c2266ed2d04c1f205c160) |
-| Windows on ARM | [`luno-windows-arm64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-windows-arm64.msi) | [Check](https://www.virustotal.com/gui/file/36cda1bdca4ff5beb50db1946bc3cce6653e1c3e7881479c892893d905f1acae) |
-| Ubuntu, Debian, Mint | [`luno-linux-x64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-x64.deb) | [Check](https://www.virustotal.com/gui/file/8ddba80dd934eedf8b52c3d4205ab24afa4a627b7376cd3c1fb85a1dbe27ad6d) |
-| Ubuntu, Debian on ARM | [`luno-linux-arm64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-arm64.deb) | [Check](https://www.virustotal.com/gui/file/25011595a39e5487cda1c67b3ddc7295f2e2a4646550777d376d4c818881c56c) |
-| Other Linux | [`luno-linux-x64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-x64.tar.xz) | [Check](https://www.virustotal.com/gui/file/4f057e5dae566a97d566e622438a73a56b344e50c4928bc5ee5d0f6e79bdffcf) |
-| Other Linux on ARM | [`luno-linux-arm64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.1/luno-linux-arm64.tar.xz) | [Check](https://www.virustotal.com/gui/file/8b18396c8f89090f05ca6fb3d2ef1fdd6fff469ac73caedd5b7220fac7259bba) |
+| Mac, M chip | [`luno-macos-arm64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-macos-arm64.dmg) | [Check](https://www.virustotal.com/gui/file/8b6d5f3896ac62aad2a8c09b97387fd88e8141b7ee49eaa51f6670772a338999) |
+| Mac, Intel chip | [`luno-macos-x64.dmg`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-macos-x64.dmg) | [Check](https://www.virustotal.com/gui/file/824c570ed930b158c08a57114a68329bc49845f04b6458e3c3d4b75a66cdfb8a) |
+| Windows | [`luno-windows-x64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-windows-x64.msi) | [Check](https://www.virustotal.com/gui/file/00cb28fc443633634a3d8956a7c06e7bc6a7f13d6bf22b5a267f512d0f01f8ce) |
+| Windows on ARM | [`luno-windows-arm64.msi`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-windows-arm64.msi) | [Check](https://www.virustotal.com/gui/file/2801e2005df6499569242626e29c80f6cbe98f43f0212834bc00d2d1692e6efd) |
+| Ubuntu, Debian, Mint | [`luno-linux-x64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-linux-x64.deb) | [Check](https://www.virustotal.com/gui/file/0a0a1bfe9be0092d653118b84c4536c74c0b926aa9dd7836853b962e7be7b2e1) |
+| Ubuntu, Debian on ARM | [`luno-linux-arm64.deb`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-linux-arm64.deb) | [Check](https://www.virustotal.com/gui/file/a010179ba16332d86b7a40e94562bd84fc88a52e0bdcd0439d3faf7d9fb61d1a) |
+| Other Linux | [`luno-linux-x64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-linux-x64.tar.xz) | [Check](https://www.virustotal.com/gui/file/c0bc0281c71c973083156dde3e3b9b2c67cb4a5c259e5272541b95148b5aff31) |
+| Other Linux on ARM | [`luno-linux-arm64.tar.xz`](https://github.com/pxdns/luno/releases/download/v1.0.2/luno-linux-arm64.tar.xz) | [Check](https://www.virustotal.com/gui/file/3a98e752e42c8c12dd59942eeb89aa607cd501e8e65045a73a0aec60fdc03dbc) |
 
 ## Check it for viruses
 
