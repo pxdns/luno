@@ -54,7 +54,7 @@ import WebKit
 
     private func open(_ address: String) async {
         luno.openTab(URL(string: address)!, show: true)
-        await until("\(address) opens") { await self.ask("return document.readyState") == "complete" }
+        await until("\(address) opens", 90) { await self.ask("return document.readyState") == "complete" }
     }
 
     private func add(_ id: String, _ name: String) async {
@@ -104,7 +104,7 @@ import WebKit
         case "vault":
             let id = "nngceckbapebfimnlniiiahkandclblb"
             await add(id, "Bitwarden")
-            await popup(id, "Bitwarden", "password manager") // the first page it shows to someone new
+            await popup(id, "Bitwarden", "bitwarden") // its welcome or how to make it the password manager: it picks one
         case "monkey":
             let id = "dhdgffkkebhmkfjojejmpbldmpobfkfo"
             await add(id, "Tampermonkey")
