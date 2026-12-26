@@ -27,7 +27,7 @@ Firefox and its Gecko engine. It is not made, endorsed or supported by either pr
 - **Halo**, around a Mac's notch or at the top of the screen: what is playing, timers, your calendar.
 - **Keepsake**, a clipboard history kept on your computer, with an icon in the Mac's menu bar or the tray.
 - **Lull**: soft sound and a slow breath, at `luno://lull`.
-- **Aide** (not in 1.0.2 yet): an agent beside your tabs, or in the terminal with `luno aide`. It uses your own key from OpenCode Zen, NVIDIA
+- **Aide** (new in 1.0.2): an agent beside your tabs, or in the terminal with `luno aide`. It uses your own key from OpenCode Zen, NVIDIA
   or one of over 300 other providers, or a model on your computer. It can read and use pages, change files and run commands in a folder you choose,
   and asks first. It is also [an extension for Chrome](extensions/aide/README.md), and most of luno is [another one](extensions/chrome/README.md). Assistants from other apps can use luno through MCP, off until you turn it on.
 - **Your own look**: the colour wheel, your picture on the new tab, your fonts.

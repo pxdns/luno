@@ -2,6 +2,8 @@ New in this version:
 
 - **A security fix; please update.** luno runs extensions from the Chrome Web Store without Mozilla's signature, because it checks Google's instead. It recognised them by their ID alone, so an unsigned extension from somewhere else with such an ID could have been added too, if you agreed to it. That is refused now.
 - Extensions you already have keep working.
+- **Aide**, an agent beside your tabs (main menu, Aide) or in the terminal with `luno aide`. It works with your own account at an AI provider, or a model on your computer, and sends nothing until you add one and write to it. It can read and use pages, change files and run commands in a folder you choose, and asks first.
+- `luno --chrome on` lets luno's extension for Chrome show what other apps play.
 
 | Your computer | Download |
 |---|---|
