@@ -9,7 +9,7 @@ import { badge } from "./badge.mjs";
 import { remember } from "./copied.mjs";
 import { ask as askHelper, watch } from "./helper.mjs";
 import { closed, folderOf, fromGroups, looked, run, start, step, tidy } from "./spaces.mjs";
-import { changed, edit, load } from "./store.mjs";
+import { changed, edit, load, steady } from "./store.mjs";
 
 // Keys and copied texts are for luno's own pages, not for what runs beside a website.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -18,21 +18,21 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason == "install") {
     chrome.tabs.create({ url: "welcome.html" });
   } else if (reason == "update") {
-    fromGroups().then(start).catch(console.error);
+    steady(() => fromGroups().then(start));
   }
 });
-chrome.runtime.onStartup.addListener(() => { start().catch(console.error); });
-chrome.windows.onCreated.addListener(() => { setTimeout(() => start().catch(console.error), 600); }); // when its tabs are there
+chrome.runtime.onStartup.addListener(() => { steady(start); });
+chrome.windows.onCreated.addListener(() => { setTimeout(() => steady(start), 600); }); // when its tabs are there
 
 let soon;
 const later = () => {
   clearTimeout(soon);
-  soon = setTimeout(() => tidy().catch(console.error), 60);
+  soon = setTimeout(() => steady(tidy), 60);
 };
 for (const event of ["onCreated", "onMoved", "onAttached", "onRemoved"]) {
   chrome.tabs[event].addListener(later);
 }
-chrome.tabs.onActivated.addListener(({ tabId }) => { looked(tabId).catch(console.error); });
+chrome.tabs.onActivated.addListener(({ tabId }) => { steady(() => looked(tabId)); });
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if ("pinned" in change) {
     later();
@@ -41,7 +41,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
     edit((state, now) => { now.heard = [tabId, ...now.heard.filter(id => id != tabId)].slice(0, 8); });
   }
 });
-chrome.windows.onRemoved.addListener(windowId => { closed(windowId).catch(console.error); });
+chrome.windows.onRemoved.addListener(windowId => { steady(() => closed(windowId)); });
 
 changed(badge);
 chrome.windows.onFocusChanged.addListener(badge);

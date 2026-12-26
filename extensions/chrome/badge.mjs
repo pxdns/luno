@@ -5,7 +5,7 @@
 /** luno's button beside the address bar: the icon of the Space in front, in its colour. */
 
 import { look } from "./spaces.mjs";
-import { load } from "./store.mjs";
+import { load, steady } from "./store.mjs";
 
 async function drawing({ icon, colour: { h, s } }, size) {
   const canvas = new OffscreenCanvas(size, size), pen = canvas.getContext("2d", { willReadFrequently: true });
@@ -58,5 +58,5 @@ async function show() {
 let soon;
 export const badge = () => {
   clearTimeout(soon);
-  soon = setTimeout(() => show().catch(console.error), 80);
+  soon = setTimeout(() => steady(show), 80);
 };

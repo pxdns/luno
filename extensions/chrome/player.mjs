@@ -10,7 +10,7 @@ import { spaceForm } from "./form.mjs";
 import { halo, timers } from "./halo.mjs";
 import { $, button, make, paint, tell } from "./parts.mjs";
 import { go, lookAll } from "./spaces.mjs";
-import { changed } from "./store.mjs";
+import { changed, steady } from "./store.mjs";
 import { blend, swiping } from "./swipe.mjs";
 
 let { id: windowId } = await chrome.windows.getCurrent(); // a new tab goes from one window to another with its Space
@@ -106,7 +106,7 @@ async function draw() {
 let soon;
 const later = () => {
   clearTimeout(soon);
-  soon = setTimeout(() => draw().catch(console.error), 40);
+  soon = setTimeout(() => steady(draw), 40);
 };
 for (const event of ["onCreated", "onRemoved", "onUpdated", "onMoved", "onActivated", "onAttached", "onDetached", "onReplaced"]) {
   chrome.tabs[event].addListener(later);

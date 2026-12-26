@@ -39,7 +39,7 @@ const PAGES = {
   "/plain": `<title>Film</title><button id="go" onclick="a.play()">Play</button><audio id="a" src="/tone.wav" controls></audio>`,
 };
 
-test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is not installed", timeout: 45000 }, async t => {
+test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is not installed", timeout: 60000 }, async t => {
   const top = await fs.mkdtemp(path.join(os.tmpdir(), "luno-chrome-"));
   const extension = path.join(top, "luno");
   execFileSync(path.join(import.meta.dirname, "..", "..", "scripts", "pack-chrome"), [top]);
@@ -437,6 +437,22 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
         return result;
       });
       assert.equal(said, "refused");
+    });
+
+    await t.test("a window that closes at any moment is no trouble", async () => {
+      const count = () => worker.evaluate(async () => (await chrome.windows.getAll()).length);
+      const before = await count();
+      await worker.evaluate(async () => {
+        const wait = time => new Promise(done => setTimeout(done, time));
+        for (let i = 0; i < 24; i++) { // luno looks at a new window after 600 ms
+          const { id } = await chrome.windows.create({ url: i % 2 ? "player.html" : "http://tea.example/", focused: false });
+          setTimeout(() => chrome.windows.remove(id), 560 + i * 9);
+          await wait(120);
+        }
+        await wait(1500);
+      });
+      assert.equal(await count(), before);
+      assert.deepEqual(wrong, []);
     });
     assert.deepEqual(wrong, []);
   } finally {
