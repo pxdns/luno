@@ -1,0 +1,22 @@
+{
+ "images": [
+  {
+   "filename": "day.png",
+   "idiom": "universal"
+  },
+  {
+   "filename": "night.png",
+   "idiom": "universal",
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "dark"
+    }
+   ]
+  }
+ ],
+ "info": {
+  "author": "luno",
+  "version": 1
+ }
+}

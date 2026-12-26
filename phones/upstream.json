@@ -1,0 +1,12 @@
+{
+  "geckoview": {
+    "version": "162.0.20261218144139",
+    "url": "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-omni/162.0.20261218144139/geckoview-omni-162.0.20261218144139.aar",
+    "sha256": "1e6fdd485916942e587a868f2e083a5fecae7d96ffb4fee79d3e52c9682e74fc"
+  },
+  "ublock-lite": {
+    "version": "2026.1223.54",
+    "url": "https://github.com/uBlockOrigin/uBOL-home/releases/download/2026.1223.54/uBOLite_2026.1223.54.safari.zip",
+    "sha256": "53a276b05d2e1201ba235427c2ebbf4a0b55f6c15e63b390407fe751a00a075f"
+  }
+}

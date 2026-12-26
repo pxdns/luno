@@ -1,32 +1,70 @@
 name: release
+# The release bot. It builds and tests luno for every computer and phone, and publishes only when the
+# computers passed; a phone that failed is left out. Three things start it:
+#  1. Someone chooses "Run workflow" on its page: it releases the version in fork/upstream.json.
+#  2. That version changes on main, once the owner has set the repository variable AUTO_RELEASE to "yes"
+#     (Settings -> Secrets and variables -> Actions -> Variables). Without it, nothing is published by itself.
+#  3. A release or tag made on GitHub's own page, as before.
 on:
+  workflow_dispatch:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+    branches: [main]
+    paths: ["fork/upstream.json"]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+
 jobs:
-  verify:
-    # Build -> Test -> Package -> Checksum -> GitHub Release -> Upload binaries
+  decide:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || vars.AUTO_RELEASE == 'yes'
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      go: ${{ steps.tag.outputs.go }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag must match the browser's version
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           have=$(jq -r .version fork/upstream.json)
-          want="${GITHUB_REF_NAME#v}"
-          [ "${want%%-*}" = "$have" ] || { echo "tag $GITHUB_REF_NAME is not version $have" >&2; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            want="${GITHUB_REF_NAME#v}"
+            [ "${want%%-*}" = "$have" ] || { echo "tag $GITHUB_REF_NAME is not version $have" >&2; exit 1; }
+            tag=$GITHUB_REF_NAME go=yes
+          else
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "releases are made from main" >&2; exit 1; }
+            tag=v$have go=yes
+            if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+              echo "::notice::$tag is out already. Raise the version in fork/upstream.json for a new release."
+              go=no
+            fi
+          fi
+          printf 'tag=%s\ngo=%s\n' "$tag" "$go" >> "$GITHUB_OUTPUT"
   package:
-    needs: verify
+    needs: decide
+    if: needs.decide.outputs.go == 'yes'
     uses: ./.github/workflows/_package.yml
     with:
       retention-days: 30
+  phones:
+    needs: decide
+    if: needs.decide.outputs.go == 'yes'
+    uses: ./.github/workflows/phones.yml
+    secrets: inherit
   publish:
-    needs: package
+    needs: [decide, package, phones]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.decide.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -42,23 +80,26 @@ jobs:
           sha256sum -c SHA256SUMS
           ls -la
       - name: A virus check for every file, by its own fingerprint
+        env:
+          PHONES: ${{ needs.phones.result }}
         run: |
           {
             cat fork/package/NOTES.md
             printf '\n**Check a file for viruses** on VirusTotal. If it says not found, nobody has checked it there yet: choose your download on its front page.\n\n'
+            if [ "$PHONES" != success ]; then printf 'A phone version did not pass its tests this time, so its file may be missing.\n\n'; fi
             awk '{ sub(/^\*/, "", $2); printf "- [%s](https://www.virustotal.com/gui/file/%s)\n", $2, $1 }' dist/SHA256SUMS
           } > notes.md
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=(--notes-file notes.md --title "luno ${GITHUB_REF_NAME}" --verify-tag)
-          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease);; esac
+          flags=(--notes-file notes.md --title "luno ${TAG}" --target "$GITHUB_SHA")
+          case "$TAG" in *-*) flags+=(--prerelease);; esac
           export GH_REPO="$GITHUB_REPOSITORY"
           # Published from GitHub's own page, the release is there already and only lacks its files.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --title "luno ${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file notes.md --title "luno ${TAG}"
           else
-            gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}"
+            gh release create "$TAG" dist/* "${flags[@]}"
           fi
