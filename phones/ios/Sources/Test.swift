@@ -104,7 +104,7 @@ import WebKit
         case "vault":
             let id = "nngceckbapebfimnlniiiahkandclblb"
             await add(id, "Bitwarden")
-            await popup(id, "Bitwarden", "log in")
+            await popup(id, "Bitwarden", "password manager") // the first page it shows to someone new
         case "monkey":
             let id = "dhdgffkkebhmkfjojejmpbldmpobfkfo"
             await add(id, "Tampermonkey")
