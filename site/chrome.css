@@ -69,6 +69,12 @@
 
 .chrome .mark {
   white-space: nowrap;
+
+  @media (max-width: 1080px) {
+    & span {
+      display: none;
+    }
+  }
 }
 
 /* big words on the left, the sentence on the right */

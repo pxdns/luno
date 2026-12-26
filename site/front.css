@@ -189,6 +189,35 @@ header {
   }
 }
 
+/* one press between the browser and the extension */
+.which {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(8 27 61 / 0.1);
+
+  & a {
+    padding: 6px 13px;
+    border-radius: 999px;
+    text-decoration: none;
+
+    &:hover {
+      background: rgb(255 255 255 / 0.5);
+    }
+
+    &[aria-current] {
+      background: #fff;
+      box-shadow: 0 1px 4px rgb(8 27 61 / 0.25);
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  header .btn {
+    display: none;
+  }
+}
+
 .btn.quiet {
   background: rgb(255 255 255 / 0.72);
   color: var(--ink);
@@ -1026,7 +1055,7 @@ footer {
 
 @media (max-width: 900px) {
   header {
-    gap: 14px;
+    gap: 8px;
     justify-content: space-between;
     width: calc(100% - 24px);
 
