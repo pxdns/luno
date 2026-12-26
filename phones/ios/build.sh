@@ -26,6 +26,17 @@ xcrun actool Assets.xcassets --compile "$app" --platform $sdk --minimum-deployme
 cp ../sounds/*.wav ../engine/background.js ../../LICENSE "$app/"
 rm -rf out/lite; unzip -q "$lite" -d out/lite
 mv "$(dirname "$(find out/lite -name manifest.json -not -path '*/_*' | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)")" "$app/ublock"
+# On its first start it turns on the list for phones itself, which can take longer than iOS lets it run. So it is on from the beginning.
+python3 - "$app/ublock/manifest.json" <<'END'
+import json, sys
+with open(sys.argv[1]) as f:
+    manifest = json.load(f)
+lists = [one for one in manifest["declarative_net_request"]["rule_resources"] if one["id"] == "adguard-mobile"]
+assert len(lists) == 1
+lists[0]["enabled"] = True
+with open(sys.argv[1], "w") as f:
+    json.dump(manifest, f)
+END
 if [ "${1:-}" = test ]; then # the test also wants to know what goes wrong inside an extension
   cp trace.js "$app/trace.js"; cp trace.js "$app/ublock/luno-trace.js"
   python3 - "$app/ublock" <<'END'

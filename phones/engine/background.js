@@ -68,5 +68,29 @@
         console.warn("luno: " + name + " could not be added", e);
       }
     }
+    try {
+      if (space.scripting) {
+        space.scripting.ExecutionWorld ??= { ISOLATED: "ISOLATED", MAIN: "MAIN" };
+      }
+      // Asked about a permission it has never heard of, Chrome's answer is no. This engine throws.
+      for (const name of ["contains", "request"]) {
+        const real = space.permissions[name].bind(space.permissions);
+        space.permissions[name] = (asked, callback) => {
+          const answer = (async () => real(asked))().catch(e => {
+            if (asked?.permissions?.length) {
+              return false;
+            }
+            throw e;
+          });
+          if (typeof callback == "function") {
+            answer.then(callback, () => callback(false));
+            return undefined;
+          }
+          return answer;
+        };
+      }
+    } catch (e) {
+      console.warn("luno: answers about permissions stay as they are", e);
+    }
   }
 }

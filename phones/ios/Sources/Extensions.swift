@@ -29,6 +29,7 @@ import WebKit
         settings.webViewConfiguration.applicationNameForUserAgent = "Chrome/146.0.0.0 " + Browser.kind // these are Chrome's extensions, and some ask which browser they are in
         controller = WKWebExtensionController(configuration: settings)
         super.init()
+        WKWebExtension.MatchPattern.registerCustomURLScheme("chrome-extension")
         controller.delegate = self
         list = (try? JSONDecoder().decode([One].self, from: UserDefaults.standard.data(forKey: "extensions") ?? Data())) ?? []
         if !list.contains(where: { $0.id == Self.ublock }) { list.insert(One(id: Self.ublock), at: 0) }
@@ -59,6 +60,8 @@ import WebKit
     private func load(_ found: WKWebExtension, _ id: String) throws {
         let context = WKWebExtensionContext(for: found)
         context.uniqueIdentifier = id
+        // Its pages have the address they have in Chrome: some extensions only trust their own panel there.
+        if id != Self.ublock, let address = URL(string: "chrome-extension://\(id)/") { context.baseURL = address }
         context.isInspectable = true
         // What it needs was agreed to when it was added. Optional things are asked for when it wants them.
         for permission in found.requestedPermissions { context.setPermissionStatus(.grantedExplicitly, for: permission) }
@@ -155,7 +158,7 @@ import WebKit
 
     func webExtensionController(_: WKWebExtensionController, openNewTabUsing wish: WKWebExtension.TabConfiguration, for context: WKWebExtensionContext) async throws -> (any WKWebExtensionTab)? {
         // Many open a page about themselves as soon as they are added. It waits among the tabs.
-        browser.openTab(wish.url, show: wish.shouldBeActive && -added.timeIntervalSinceNow > 20, in: wish.url?.scheme == "webkit-extension" ? context : nil)
+        browser.openTab(wish.url, show: wish.shouldBeActive && -added.timeIntervalSinceNow > 20, in: ["webkit-extension", "chrome-extension"].contains(wish.url?.scheme) ? context : nil)
     }
 
     func webExtensionController(_: WKWebExtensionController, openOptionsPageFor context: WKWebExtensionContext) async throws { openOptions(context) }

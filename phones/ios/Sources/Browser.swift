@@ -139,7 +139,7 @@ import WebKit
     static func url(for typed: String) -> URL? {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return nil }
-        if text.wholeMatch(of: /(https?|webkit-extension):\/\/\S+/.ignoresCase()) != nil { return URL(string: text) }
+        if text.wholeMatch(of: /(https?|webkit-extension|chrome-extension):\/\/\S+/.ignoresCase()) != nil { return URL(string: text) }
         if text.wholeMatch(of: /([\w-]+\.)+[a-z]{2,}([:\/?#]\S*)?/.ignoresCase()) != nil { return URL(string: "https://" + text) }
         var search = URLComponents(string: "https://duckduckgo.com/")!
         search.queryItems = [.init(name: "q", value: text)]
