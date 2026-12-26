@@ -144,6 +144,13 @@
   }
 }
 
+.chrome .first video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #050a1c;
+  scroll-margin-top: 90px;
+}
+
 .chrome .film {
   display: block;
   text-align: left;
