@@ -264,7 +264,7 @@ test("luno for Chrome", { skip: !chromium && !process.env.CI && "Playwright is n
       // The wheel under the name colours the Space at once.
       const hue = () => worker.evaluate(async () => (await chrome.storage.local.get("luno")).luno.spaces[0].colour.h);
       const was = await hue();
-      await side.locator(".part:not([inert]) .name").click();
+      await side.locator(".part:not([inert]) .name", { hasText: /^Space$/ }).click();
       await side.locator(".hue .wheel").press("ArrowRight");
       await until(async () => (await hue()) == (was + 6) % 360, "the new colour kept");
       await side.keyboard.press("Escape");
