@@ -774,10 +774,13 @@ addEventListener("unload", () => {
 for (const one of settings.accounts ?? []) {
   look(one).then(show, () => {}); // a server on this computer may be off
 }
+document.body.inert = false; // until here a press would have been lost
 if (settings.folder && settings.trusted?.includes(settings.folder)) {
   await host.work(settings.folder).then(at => at == settings.folder || host.rest(), () => {});
 }
 agent.setup().catch(console.error);
-view("chat");
+if (!view.now) {
+  view("chat"); // unless the person has opened something meanwhile
+}
 begin();
 globalThis.aide = { agent, host }; // for the tests

@@ -66,6 +66,13 @@ test("the Chrome extension", { skip: !chromium && !process.env.CI && "Playwright
     const wrong = [];
     panel.on("pageerror", e => wrong.push(e.message));
     panel.on("console", m => m.type() == "error" && wrong.push(m.text()));
+    // A slow start: a press on Settings before the panel is ready has to count all the same.
+    await panel.addInitScript(() => {
+      const get = chrome.storage?.local.get.bind(chrome.storage.local);
+      if (get) {
+        chrome.storage.local.get = async key => { await new Promise(done => setTimeout(done, 800)); return get(key); };
+      }
+    });
     await panel.addInitScript(() => { globalThis.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("work", { create: true }); });
     await panel.goto(`chrome-extension://${new URL(worker.url()).host}/panel.html`);
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
