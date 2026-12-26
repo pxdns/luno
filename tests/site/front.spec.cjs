@@ -83,7 +83,7 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   ok("every picture loads and has a description, or is marked as decoration");
 
   let links = 0;
-  for (const page of ["index.html", "legal.html", "privacy.html", "terms.html"]) {
+  for (const page of ["index.html", "chrome.html", "help.html", "legal.html", "privacy.html", "terms.html"]) {
     const q = await open(1000, 800, page);
     assert.equal(await q.locator("h1").count(), 1);
     for (const l of await q.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")))) {
@@ -106,6 +106,27 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   assert.deepEqual(offered.map((a) => a.replace(latest, "")).sort(), made.sort());
   ok(`every download is offered, by its real name (${offered.length})`);
 
+  const c = await open(1440, 900, "chrome.html");
+  const space = () => c.evaluate(() => [document.body.dataset.space, document.querySelector(".pick [aria-pressed=true]").innerText]);
+  await c.mouse.move(700, 700);
+  await c.mouse.wheel(1300, 0);
+  await c.waitForFunction(() => document.body.dataset.space == 1);
+  assert.deepEqual(await space(), ["1", "Work"]);
+  await c.click(".pick button:last-child");
+  await c.waitForFunction(() => document.body.dataset.space == 3);
+  await c.waitForTimeout(1200);
+  assert.deepEqual(await space(), ["3", "Garden"]);
+  assert.equal(await c.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(6, 53, 29)");
+  await c.locator(".wipe input").scrollIntoViewIfNeeded();
+  const box = await c.locator(".wipe").boundingBox();
+  await c.mouse.click(box.x + box.width * 0.2, box.y + box.height / 2);
+  assert.ok(Math.abs(await c.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".wipe"), "::after").left)) / box.width - 0.2) < 0.02);
+  await c.evaluate(async () => { for (const i of document.images) { i.loading = "eager"; await i.decode(); } });
+  const zips = await c.$$eval("#get .btn", (all) => all.map((a) => a.href.replace("https://github.com/pxdns/luno/raw/main/", "")));
+  assert.equal(zips.length, 2);
+  for (const zip of zips) assert.ok(fs.existsSync(path.join(root, "..", zip)), zip);
+  ok("the extension's own page: a swipe changes the Space and the page's colour, the line uncovers the ads, and its downloads exist");
+
   // The scripts are only read here; tests/fork/installers.py runs them on the build machines.
   const { execFileSync } = require("node:child_process");
   for (const script of ["install.sh", "fix/fix.sh"]) execFileSync("sh", ["-n", path.join(root, script)]);
@@ -125,7 +146,7 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   ok("the pages the browser links to exist, and name the versions it is built from");
 
   for (const [w, h] of [[1920, 1080], [768, 1024], [390, 844], [360, 640]]) {
-    for (const page of ["", "privacy.html"]) {
+    for (const page of ["", "chrome.html", "privacy.html"]) {
       const m = await open(w, h, page);
       assert.equal(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `overflow at ${w} ${page}`);
       await m.close();

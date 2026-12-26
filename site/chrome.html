@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>luno for Chrome</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An extension that gives the Chrome you have Spaces for your tabs, a sky in every new tab, an ad blocker and one small player. Free and open source.">
+<meta property="og:title" content="luno for Chrome">
+<meta property="og:description" content="Keep Chrome. Swipe between Spaces, each with its own tabs and colour.">
+<meta property="og:image" content="https://thebrowserluno.vercel.app/assets/chrome/space-home.webp">
+<meta name="theme-color" content="#071f4f">
+<link rel="icon" href="assets/luno-icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="front.css">
+<link rel="stylesheet" href="chrome.css">
+</head>
+<body class="chrome">
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <a class="mark" href="#main">luno for Chrome</a>
+  <nav aria-label="Main"><a href="#film">Film</a><a href="#ads">Ad blocking</a><a href="#look">Glass or metal</a><a href="help.html">Help</a><a href="index.html">The luno browser</a></nav>
+  <a class="btn small" href="#get">Download</a>
+</header>
+
+<main id="main">
+  <section class="first">
+    <div class="say">
+      <h1>Keep Chrome. Add Spaces.</h1>
+      <div>
+        <p>Home, work, the weekend: each gets its own tabs and its own colour. Swipe left or right to change. It works on the picture too.</p>
+        <p class="go"><a class="btn" href="https://github.com/pxdns/luno/raw/main/extensions/luno-for-chrome.zip">Download</a><a href="help.html">How to add it</a></p>
+      </div>
+    </div>
+    <div class="swipe" tabindex="0" role="group" aria-label="The new tab in four Spaces. Scroll sideways.">
+      <img src="assets/chrome/space-home.webp" width="1920" height="1080" alt="A new tab in the Space called Home: a blue sky, the word chrome in glass, and Home’s tabs on the left" fetchpriority="high">
+      <img src="assets/chrome/space-work.webp" width="1920" height="1080" loading="lazy" alt="The same page in the Space called Work, in violet, with other tabs">
+      <img src="assets/chrome/space-weekend.webp" width="1920" height="1080" loading="lazy" alt="The Space called Weekend, in orange">
+      <img src="assets/chrome/space-garden.webp" width="1920" height="1080" loading="lazy" alt="The Space called Garden, in green">
+    </div>
+    <div class="pick" role="group" aria-label="Choose a Space" hidden>
+      <button type="button" aria-pressed="true">Home</button><button type="button" aria-pressed="false">Work</button><button type="button" aria-pressed="false">Weekend</button><button type="button" aria-pressed="false">Garden</button>
+    </div>
+  </section>
+
+  <section class="film" id="film">
+    <h2>See it move.</h2>
+    <video controls playsinline preload="none" poster="assets/film/chrome-day.webp" width="1920" height="1080" aria-label="luno for Chrome by day, 51 seconds, with music and no speech">
+      <source src="assets/film/chrome-day.mp4" type="video/mp4">
+    </video>
+  </section>
+
+  <section class="over" id="over">
+    <div class="say">
+      <h2>Every Space, over any website.</h2>
+      <p>Press <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>S</kbd>. Swipe through your Spaces, scroll through their tabs, and press the one you want. Escape puts it away.</p>
+    </div>
+    <img class="shot" src="assets/chrome/over.webp" width="1920" height="1080" loading="lazy" alt="The Space called Work lies over a website, with its tabs in a row and the next Space at the edge">
+  </section>
+
+  <section class="ads" id="ads">
+    <div class="say">
+      <h2>Ads off.</h2>
+      <p>The blocker inside is uBlock Origin Lite by Raymond Hill, with a panel of our own. Pull the line across the page.</p>
+    </div>
+    <div class="wipe shot">
+      <img src="assets/chrome/clean.webp" width="1920" height="1080" loading="lazy" alt="A made-up news page without ads">
+      <img class="with" src="assets/chrome/ads.webp" width="1920" height="1080" loading="lazy" alt="The same page with four loud ads">
+      <input type="range" min="0" max="100" value="50" aria-label="How much of the page shows ads" hidden>
+    </div>
+  </section>
+
+  <section class="player">
+    <img src="assets/chrome/player.webp" width="780" height="492" loading="lazy" alt="The small player on the new tab: a cover, the song, pause and skip">
+    <div>
+      <h2>One player for every tab.</h2>
+      <p>Music, a video, a podcast: pause it and skip from the new tab or from the button beside the address bar.</p>
+      <dl>
+        <div><dt>Lull</dt><dd>Rain, waves and a slow breath, for a break.</dd></div>
+        <div><dt>Timer</dt><dd>Counts down while you do something else.</dd></div>
+        <div><dt>Keepsake</dt><dd>Remembers what you copy on web pages. Off until you turn it on.</dd></div>
+        <div><dt>Aide</dt><dd>An assistant beside the page. It uses an AI key of your own.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="look" id="look">
+    <div class="say">
+      <h2>Glass or metal.</h2>
+      <p>Choose in Settings what your tabs are made of. Four <a href="help.html#tabs">themes</a> do the same for Chrome’s own row of tabs, by day and by night.</p>
+    </div>
+    <div class="two">
+      <figure><img class="shot" src="assets/chrome/glass.webp" width="1200" height="804" loading="lazy" alt="Tabs of tinted glass on a night sky"><figcaption>Glass</figcaption></figure>
+      <figure><img class="shot" src="assets/chrome/metal.webp" width="1200" height="804" loading="lazy" alt="The same tabs in brushed metal"><figcaption>Brushed metal</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="take" id="get">
+    <h2>Add it to Chrome.</h2>
+    <ul>
+      <li><div><h3>luno for Chrome</h3><p>Everything on this page.</p></div><a class="btn" href="https://github.com/pxdns/luno/raw/main/extensions/luno-for-chrome.zip">Download</a></li>
+      <li><div><h3>Only the new tab</h3><p>The sky, the clock and your sites. Nothing else changes.</p></div><a class="btn" href="https://github.com/pxdns/luno/raw/main/extensions/luno-newtab-for-chrome.zip">Download</a></li>
+    </ul>
+    <div class="know">
+      <h3>Good to know</h3>
+      <p>It needs Chrome 144 or newer on a computer. It is not in the Chrome Web Store, so you add it by hand: <a href="help.html">eight small steps, with pictures</a>.</p>
+      <p>Chrome lets no extension hide tabs. The tabs of your other Spaces wait in a minimised window. Leave that window open.</p>
+      <p>Want all of this without Chrome? That is <a href="index.html">luno, the browser</a>.</p>
+    </div>
+  </section>
+
+  <section class="night" id="night">
+    <video controls playsinline preload="none" poster="assets/film/chrome-night.webp" width="1080" height="1920" aria-label="luno for Chrome at night, 15 seconds, with music and no speech">
+      <source src="assets/film/chrome-night.mp4" type="video/mp4">
+    </video>
+    <div>
+      <h2>And at night.</h2>
+      <p>When your computer goes dark, so does the sky.</p>
+      <p><small>Music in both films: “Skyward” by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened. The window is a recording of the extension. The clouds and the camera were added. The websites and the song in the pictures are made up.</small></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <nav aria-label="Footer"><a href="index.html">The luno browser</a><a href="help.html">Help</a><a href="legal.html">Licences</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/pxdns/luno/tree/main/extensions/chrome">Source code</a></nav>
+  <p>luno for Chrome is free and open source. It is not made or endorsed by Google. Chrome is a trademark of Google LLC.</p>
+</footer>
+<script src="chrome.js"></script>
+</body>
+</html>
