@@ -6,6 +6,10 @@
   },
   "rewrites": [
     {
+      "source": "/chrome",
+      "destination": "/chrome.html"
+    },
+    {
       "source": "/fix",
       "destination": "/fix/fix.sh"
     }
