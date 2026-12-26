@@ -106,6 +106,21 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
   assert.deepEqual(offered.map((a) => a.replace(latest, "")).sort(), made.sort());
   ok(`every download is offered, by its real name (${offered.length})`);
 
+  // one press from the browser to the extension and back, on a phone too
+  for (const width of [1440, 360]) {
+    const w = await open(width, 800, "index.html");
+    for (const [name, title] of [["Chrome", "luno for Chrome"], ["Browser", /^luno/]]) {
+      await w.click(`.which a:text-is("${name}")`);
+      await w.waitForURL(name == "Chrome" ? /chrome\.html$/ : /index\.html$/);
+      assert.equal(await w.locator('.which [aria-current="page"]').innerText(), name);
+      assert.match(await w.title(), new RegExp(title));
+      const [bar, last] = await w.evaluate(() => [document.querySelector("header"), document.querySelector(".which")].map((e) => e.getBoundingClientRect().right));
+      assert.ok(last <= bar, `the switch fits at ${width}`);
+    }
+    await w.close();
+  }
+  ok("one press leads from the browser to the extension and back");
+
   const c = await open(1440, 900, "chrome.html");
   const space = () => c.evaluate(() => [document.body.dataset.space, document.querySelector(".pick [aria-pressed=true]").innerText]);
   assert.equal(await c.locator("video").first().evaluate((v) => v.closest("section").className), "first", "the trailer comes first");
