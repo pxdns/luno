@@ -19,7 +19,7 @@
 
 <header>
   <a class="mark" href="#main">luno for Chrome</a>
-  <nav aria-label="Main"><a href="#film">Film</a><a href="#ads">Ad blocking</a><a href="#look">Glass or metal</a><a href="help.html">Help</a><a href="index.html">The luno browser</a></nav>
+  <nav aria-label="Main"><a href="#film">Trailer</a><a href="#ads">Ad blocking</a><a href="#look">Glass or metal</a><a href="help.html">Help</a><a href="index.html">The luno browser</a></nav>
   <a class="btn small" href="#get">Download</a>
 </header>
 
@@ -28,12 +28,22 @@
     <div class="say">
       <h1>Keep Chrome. Add Spaces.</h1>
       <div>
-        <p>Home, work, the weekend: each gets its own tabs and its own colour. Swipe left or right to change. It works on the picture too.</p>
+        <p>Home, work, the weekend: each gets its own tabs and its own colour.</p>
         <p class="go"><a class="btn" href="https://github.com/pxdns/luno/raw/main/extensions/luno-for-chrome.zip">Download</a><a href="help.html">How to add it</a></p>
       </div>
     </div>
+    <video id="film" controls playsinline preload="none" poster="assets/film/chrome-trailer.webp" width="1920" height="1080" aria-label="The trailer of luno for Chrome, 62 seconds, with music and captions, no speech">
+      <source src="assets/film/chrome-trailer.mp4" type="video/mp4">
+    </video>
+  </section>
+
+  <section class="spaces" id="spaces">
+    <div class="say">
+      <h2>Swipe to change Space.</h2>
+      <p>It works on this picture too.</p>
+    </div>
     <div class="swipe" tabindex="0" role="group" aria-label="The new tab in four Spaces. Scroll sideways.">
-      <img src="assets/chrome/space-home.webp" width="1920" height="1080" alt="A new tab in the Space called Home: a blue sky, the word chrome in glass, and Home’s tabs on the left" fetchpriority="high">
+      <img src="assets/chrome/space-home.webp" width="1920" height="1080" alt="A new tab in the Space called Home: a blue sky, the word chrome in glass, and Home’s tabs on the left" loading="lazy">
       <img src="assets/chrome/space-work.webp" width="1920" height="1080" loading="lazy" alt="The same page in the Space called Work, in violet, with other tabs">
       <img src="assets/chrome/space-weekend.webp" width="1920" height="1080" loading="lazy" alt="The Space called Weekend, in orange">
       <img src="assets/chrome/space-garden.webp" width="1920" height="1080" loading="lazy" alt="The Space called Garden, in green">
@@ -41,13 +51,6 @@
     <div class="pick" role="group" aria-label="Choose a Space" hidden>
       <button type="button" aria-pressed="true">Home</button><button type="button" aria-pressed="false">Work</button><button type="button" aria-pressed="false">Weekend</button><button type="button" aria-pressed="false">Garden</button>
     </div>
-  </section>
-
-  <section class="film" id="film">
-    <h2>See it move.</h2>
-    <video controls playsinline preload="none" poster="assets/film/chrome-day.webp" width="1920" height="1080" aria-label="luno for Chrome by day, 51 seconds, with music and no speech">
-      <source src="assets/film/chrome-day.mp4" type="video/mp4">
-    </video>
   </section>
 
   <section class="over" id="over">
@@ -109,6 +112,13 @@
     </div>
   </section>
 
+  <section class="film" id="day">
+    <h2>By day.</h2>
+    <video controls playsinline preload="none" poster="assets/film/chrome-day.webp" width="1920" height="1080" aria-label="luno for Chrome by day, 51 seconds, with music and no speech">
+      <source src="assets/film/chrome-day.mp4" type="video/mp4">
+    </video>
+  </section>
+
   <section class="night" id="night">
     <video controls playsinline preload="none" poster="assets/film/chrome-night.webp" width="1080" height="1920" aria-label="luno for Chrome at night, 15 seconds, with music and no speech">
       <source src="assets/film/chrome-night.mp4" type="video/mp4">
@@ -116,7 +126,7 @@
     <div>
       <h2>And at night.</h2>
       <p>When your computer goes dark, so does the sky.</p>
-      <p><small>Music in both films: “Skyward” by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened. The window is a recording of the extension. The clouds and the camera were added. The websites and the song in the pictures are made up.</small></p>
+      <p><small>Music: “Neon” in the trailer and “Skyward” in the other two films, both by <a href="https://www.scottbuckley.com.au">Scott Buckley</a>, released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and shortened. The window is a recording of the extension. The clouds, the stage and the camera were added. The websites and the song in the pictures are made up.</small></p>
     </div>
   </section>
 </main>

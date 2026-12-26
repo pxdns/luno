@@ -108,7 +108,10 @@ const ok = (m) => console.log(`ok ${++n} - ${m}`);
 
   const c = await open(1440, 900, "chrome.html");
   const space = () => c.evaluate(() => [document.body.dataset.space, document.querySelector(".pick [aria-pressed=true]").innerText]);
-  await c.mouse.move(700, 700);
+  assert.equal(await c.locator("video").first().evaluate((v) => v.closest("section").className), "first", "the trailer comes first");
+  for (const file of await c.$$eval("video", (all) => all.flatMap((v) => [v.getAttribute("poster"), v.querySelector("source").getAttribute("src")]))) assert.ok(fs.existsSync(path.join(root, file)), file);
+  await c.locator(".swipe").scrollIntoViewIfNeeded();
+  await c.locator(".swipe").hover();
   await c.mouse.wheel(1300, 0);
   await c.waitForFunction(() => document.body.dataset.space == 1);
   assert.deepEqual(await space(), ["1", "Work"]);
